@@ -46,6 +46,18 @@
       ],
       "title": "Device Id"
     },
+    "target_device_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Device Id"
+    },
     "created_at": {
       "title": "Created At",
       "type": "string"

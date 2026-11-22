@@ -4,7 +4,9 @@ from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
+from . import operations as ops
 from . import schemas as s
+from . import screens
 from . import services as service
 from .errors import APIError
 from .extensions import db
@@ -214,8 +216,17 @@ def revoke_device(object_id):
     lock_account(g.account.id)
     device = owned(Device, object_id, lock=True)
     device.revoked_at = device.revoked_at or now()
+    service.revoke_repair_codes(device)
+    screens.close_revoked_device(device)
     service.audit("device.revoke", device.id)
     return ok(service.device_dict(device))
+
+
+@api.post("/devices/<object_id>/pairing-code")
+@account_required
+def create_repair_pairing(object_id):
+    rate_limit("create-pairing", 30, 600, g.account.id)
+    return ok(service.create_repair_pairing(object_id), 201)
 
 
 @api.get("/pairing-codes")
@@ -388,6 +399,8 @@ def version_content(object_id):
         )
         if not version:
             raise APIError("not_found", "版本不存在", 404)
+        if version.kind == "display_config" and version.format_version not in service.DISPLAY_FORMATS:
+            raise APIError("unsupported_format", "仅支持下发展示配置 v1 或 v2", 422)
     else:
         if not g.account:
             raise APIError("unauthenticated", "请先登录", 401)
@@ -413,6 +426,85 @@ def device_sync():
 @device_required
 def device_receipt():
     return ok(service.receive_receipt(body(s.ReceiptRequest)))
+
+
+@api.get("/devices/<object_id>/operations")
+@account_required
+def device_operations(object_id):
+    return ok(ops.detail(object_id))
+
+
+@api.get("/devices/<object_id>/calendar")
+@account_required
+def device_calendar(object_id):
+    return ok(ops.calendar_day(object_id, request.args.get("date", ""), request.args.get("schedule_id")))
+
+
+@api.post("/devices/<object_id>/operations/preview")
+@account_required
+def preview_operation(object_id):
+    return ok(ops.preview(object_id, body(ops.OperationRequest)))
+
+
+@api.post("/devices/<object_id>/operations")
+@account_required
+def enqueue_operation(object_id):
+    return ok(ops.enqueue(object_id, body(ops.SaveOperation)), 201)
+
+
+@api.post("/device/operations/poll")
+@device_required
+def poll_operation():
+    return ok(ops.poll(body(ops.Telemetry)))
+
+
+@api.post("/device/operations/<object_id>/result")
+@device_required
+def operation_result(object_id):
+    return ok(ops.result(object_id, body(ops.OperationResult)))
+
+
+@api.post("/devices/<object_id>/screen")
+@account_required
+def open_screen(object_id):
+    return ok(screens.start(object_id, body(screens.ScreenOpen)), 201)
+
+
+@api.get("/screen/<object_id>/frame")
+@account_required
+def get_screen_frame(object_id):
+    jpeg = screens.read_frame(object_id)
+    if jpeg is None:
+        return Response(status=204)
+    return Response(jpeg, mimetype="image/jpeg")
+
+
+@api.post("/screen/<object_id>/stop")
+@account_required
+def stop_screen(object_id):
+    return ok(screens.stop_viewer(object_id))
+
+
+@api.post("/device/screen/poll")
+@device_required
+def poll_screen():
+    return ok(screens.poll())
+
+
+@api.post("/device/screen/<object_id>/frame")
+@device_required
+def upload_screen_frame(object_id):
+    if request.mimetype != "image/jpeg":
+        raise APIError("invalid_frame", "截图必须使用 image/jpeg", 415)
+    request.max_content_length = screens.MAX_FRAME_BYTES
+    screens.upload_frame(object_id, request.get_data(cache=False))
+    return Response(status=204)
+
+
+@api.post("/device/screen/<object_id>/stop")
+@device_required
+def stop_device_screen(object_id):
+    return ok(screens.stop_device(object_id, body(screens.ScreenDeviceStop)))
 
 
 @api.get("/openapi.json")

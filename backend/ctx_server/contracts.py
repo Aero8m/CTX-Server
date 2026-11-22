@@ -2,8 +2,10 @@
 
 from flask import current_app, has_app_context
 
+from . import operations as ops
 from . import responses as r
 from . import schemas as s
+from . import screens
 
 OPERATIONS = [
     ("get", "/health/live", None, "none", "存活检查"),
@@ -25,6 +27,7 @@ OPERATIONS = [
     ("post", "/devices/{object_id}/revoke", None, "cookie", "撤销设备"),
     ("get", "/pairing-codes", None, "cookie", "配对码记录"),
     ("post", "/pairing-codes", s.PairCodeCreate, "cookie", "生成配对码（仅此次返回明文）"),
+    ("post", "/devices/{object_id}/pairing-code", None, "cookie", "为原设备生成重新配对码"),
     ("post", "/pairing-codes/{object_id}/revoke", None, "cookie", "撤销配对码"),
     ("get", "/resources", None, "cookie", "资源列表"),
     ("post", "/resources", s.ResourceCreate, "cookie", "创建资源草稿"),
@@ -44,13 +47,39 @@ OPERATIONS = [
     ("post", "/device/pair", s.PairClaim, "none", "一次性配对与安全重试"),
     ("post", "/device/sync", s.SyncRequest, "bearer", "设备同步"),
     ("post", "/device/receipts", s.ReceiptRequest, "bearer", "幂等应用回执"),
+    ("get", "/devices/{object_id}/operations", None, "cookie", "设备运行状态与近期任务"),
+    ("get", "/devices/{object_id}/calendar", None, "cookie", "设备生效档案的日期课表"),
+    ("post", "/devices/{object_id}/operations/preview", ops.OperationRequest, "cookie", "预览设备操作"),
+    ("post", "/devices/{object_id}/operations", ops.SaveOperation, "cookie", "提交设备操作"),
+    ("post", "/device/operations/poll", ops.Telemetry, "bearer", "报告运行状态并领取任务"),
+    ("post", "/device/operations/{object_id}/result", ops.OperationResult, "bearer", "提交幂等任务回执"),
+    ("post", "/devices/{object_id}/screen", screens.ScreenOpen, "cookie", "请求设备截屏"),
+    ("get", "/screen/{object_id}/frame", None, "cookie", "获取设备截屏结果"),
+    ("post", "/screen/{object_id}/stop", None, "cookie", "结束截屏请求并清除临时图片"),
+    ("post", "/device/screen/poll", None, "bearer", "领取当前待处理的截屏请求"),
+    ("post", "/device/screen/{object_id}/frame", None, "bearer", "上传当前截屏请求的一张 JPEG"),
+    ("post", "/device/screen/{object_id}/stop", screens.ScreenDeviceStop, "bearer", "报告截屏失败"),
 ]
+
+OPERATION_RESPONSES = {
+    "device_operations": ops.DeviceOperationsView,
+    "device_calendar": r.DatePreviewView,
+    "preview_operation": ops.OperationPreview,
+    "enqueue_operation": ops.OperationView,
+    "poll_operation": ops.TaskPollView,
+    "operation_result": ops.OperationView,
+    "open_screen": screens.ScreenView,
+    "stop_screen": screens.ScreenView,
+    "poll_screen": screens.ScreenPollView,
+    "stop_device_screen": screens.ScreenView,
+}
 
 
 def wire_schemas():
     classes = {schema.__name__: schema for _, _, schema, _, _ in OPERATIONS if schema}
     classes.update(NativeProfile=s.NativeProfile, DisplayConfig=s.DisplayConfig)
     classes.update({model.__name__: model for model in r.RESPONSE_MODELS})
+    classes.update({model.__name__: model for model in OPERATION_RESPONSES.values()})
     return {name: schema.model_json_schema() for name, schema in classes.items()}
 
 
@@ -76,11 +105,8 @@ def build_openapi():
                 ),
                 "",
             )
-        data_schema = (
-            {"$ref": f"#/components/schemas/{r.RESPONSE_MAP[endpoint].__name__}"}
-            if endpoint in r.RESPONSE_MAP
-            else {"type": "object"}
-        )
+        response = OPERATION_RESPONSES.get(endpoint) or r.RESPONSE_MAP.get(endpoint)
+        data_schema = {"$ref": f"#/components/schemas/{response.__name__}"} if response else {"type": "object"}
         paged = {
             "devices": "DeviceView",
             "groups": "GroupView",
@@ -100,10 +126,13 @@ def build_openapi():
             "register",
             "create_group",
             "create_pairing",
+            "create_repair_pairing",
             "pair_device",
             "create_resource",
             "publish",
             "rollback_release",
+            "enqueue_operation",
+            "open_screen",
         }
         success_schema = {
             "type": "object",
@@ -155,7 +184,7 @@ def build_openapi():
                 }
                 for name, maximum, default in (("page", 2147483647, 1), ("page_size", 100, 20))
             )
-        if path.endswith("/preview") and method == "get":
+        if path.endswith(("/preview", "/calendar")) and method == "get":
             parameters.extend(
                 [
                     {
@@ -167,6 +196,19 @@ def build_openapi():
                     {"name": "schedule_id", "in": "query", "schema": {"type": "string"}},
                 ]
             )
+        if path == "/screen/{object_id}/frame":
+            operation["responses"]["200"] = {
+                "description": "当前请求的 JPEG 截图",
+                "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
+            }
+            operation["responses"]["204"] = {"description": "设备尚未提交截图"}
+        elif path == "/device/screen/{object_id}/frame":
+            del operation["responses"]["200"]
+            operation["responses"]["204"] = {"description": "已接收截图"}
+            operation["requestBody"] = {
+                "required": True,
+                "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
+            }
         filters = {
             "/devices": ["q", "group_id", "revoked"],
             "/resources": ["q", "kind", "archived"],

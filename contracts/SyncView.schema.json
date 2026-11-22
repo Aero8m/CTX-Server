@@ -151,6 +151,16 @@
       },
       "title": "Channels",
       "type": "object"
+    },
+    "qt_power": {
+      "default": false,
+      "title": "Qt Power",
+      "type": "boolean"
+    },
+    "qt_screen_snapshots": {
+      "default": false,
+      "title": "Qt Screen Snapshots",
+      "type": "boolean"
     }
   },
   "required": [

@@ -49,7 +49,7 @@ describe('classroom results', () => {
     expect(resultSummary()).toBe('读取结果中')
     expect(resultSummary([])).toBe('暂无目标教室')
     expect(statusAdvice('blocked', 'unsupported_format')).toContain('升级')
-    expect(statusAdvice('blocked', 'plugin_conflict')).toContain('插件')
+    expect(statusAdvice('blocked', 'plugin_layout_conflict')).toContain('升级')
     expect(classroomLabels.applied).toBe('已生效')
   })
 })

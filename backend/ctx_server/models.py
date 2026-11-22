@@ -79,6 +79,43 @@ class Device(Base):
     revoked_at = db.Column(db.DateTime)
     last_seen_at = db.Column(db.DateTime, index=True)
     client_version = db.Column(db.String(100), nullable=False, default="")
+    supported_formats = db.Column(db.JSON)
+
+
+class DeviceTelemetry(db.Model):
+    __tablename__ = "device_telemetry"
+    __table_args__ = TABLE_OPTIONS
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), primary_key=True)
+    snapshot = db.Column(db.JSON, nullable=False)
+    reported_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class DeviceOperation(Base):
+    __tablename__ = "device_operations"
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), nullable=False)
+    request_id = db.Column(db.String(32), nullable=False)
+    payload = db.Column(db.JSON, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    reason = db.Column(db.String(1000), nullable=False, default="")
+    expires_at = db.Column(db.DateTime, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now)
+    dispatched_at = db.Column(db.DateTime)
+    __table_args__ = (
+        db.UniqueConstraint("device_id", "request_id"),
+        db.Index("ix_device_operations_queue", "device_id", "status", "updated_at"),
+        TABLE_OPTIONS,
+    )
+
+
+class ScreenSession(Base):
+    __tablename__ = "screen_sessions"
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), nullable=False, index=True)
+    viewer_id = db.Column(db.String(32), nullable=False)
+    monitor = db.Column(db.String(256), nullable=False)
+    last_viewer_at = db.Column(db.DateTime, nullable=False, default=now)
+    viewing = db.Column(db.Boolean, nullable=False, default=False)
+    closed_at = db.Column(db.DateTime)
+    reason = db.Column(db.String(100), nullable=False, default="")
 
 
 class PairingCode(Base):
@@ -90,6 +127,7 @@ class PairingCode(Base):
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
     revoked_at = db.Column(db.DateTime)
     device_id = db.Column(db.String(32), db.ForeignKey("devices.id"))
+    target_device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), index=True)
     claim_id = db.Column(db.String(64))
 
 

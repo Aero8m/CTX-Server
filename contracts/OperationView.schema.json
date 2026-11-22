@@ -1,0 +1,69 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "reschedule",
+        "clear",
+        "swap",
+        "substitute",
+        "restore",
+        "notify",
+        "restart_app",
+        "activate_cloud",
+        "shutdown_system",
+        "restart_system"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "blocked",
+        "applied",
+        "conflict",
+        "expired",
+        "failed",
+        "accepted",
+        "restarting"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "dates": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Dates",
+      "type": "array"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "action",
+    "status",
+    "reason",
+    "dates",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "OperationView",
+  "type": "object"
+}

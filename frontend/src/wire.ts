@@ -36,6 +36,7 @@ export type FieldDeviceIds = string[]
  */
 export type FieldGroupIds = string[]
 export type FieldNote = string
+export type FieldRegularProfile = boolean
 /**
  * @maxItems 1000
  */
@@ -45,6 +46,7 @@ export type FieldDeviceIds1 = string[]
  */
 export type FieldGroupIds1 = string[]
 export type FieldNote1 = string
+export type FieldRegularProfile1 = boolean
 export type FieldCode = string
 export type FieldClaimId = string
 export type FieldDeviceSecret = string
@@ -67,10 +69,34 @@ export type FieldVersionId1 = string
 export type FieldAttempt = number
 export type FieldResult = 'applied' | 'failed' | 'blocked'
 export type FieldReason = string
+export type FieldDate = string
+export type FieldWeekId = string
+export type FieldPeriod = number | null
+export type FieldAction =
+  | 'reschedule'
+  | 'clear'
+  | 'swap'
+  | 'substitute'
+  | 'restore'
+  | 'notify'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'shutdown_system'
+  | 'restart_system'
+export type FieldSourceWeek = string
+export type FieldSourceWeekday = number | null
+export type FieldSubject = string
+export type FieldMessage = string
+export type FieldRequestId = string
+export type FieldPreviewToken = string
+export type FieldId1 = string
+export type FieldCommit = string
+export type FieldType = string
+export type FieldBuiltAt = string
 export type FieldStarttime = string
 export type FieldEndtime = string
-export type FieldSubject = string
-export type FieldDate = string
+export type FieldSubject1 = string
+export type FieldDate1 = string
 export type FieldSourceweekscheduleid = string
 export type FieldSourceweekday = number
 /**
@@ -88,15 +114,18 @@ export type FieldEnableday = number
  */
 export type FieldClasses1 = Course[]
 export type FieldName6 = string
-export type FieldSemesterstartdate = string | null
+export type FieldPrimary = boolean
+export type FieldVersion = 1
 export type FieldName7 = string
+export type FieldSemesterstartdate = string | null
+export type FieldName8 = string
 export type FieldSimplifiedname = string
 export type FieldTeacher = string
 /**
  * @maxItems 1000
  */
 export type FieldSubjects = Subject[]
-export type FieldName8 = string
+export type FieldName9 = string
 export type FieldStarttime1 = string
 export type FieldEndtime1 = string
 /**
@@ -107,8 +136,8 @@ export type FieldTimepoints = TimeRange[]
  * @maxItems 100
  */
 export type FieldTimelines = TimeLine[]
-export type FieldName9 = string
-export type FieldId1 = string
+export type FieldName10 = string
+export type FieldId2 = string
 export type FieldMode = 'all' | 'odd' | 'even'
 /**
  * @maxItems 7
@@ -123,8 +152,8 @@ export type FieldActiveweekscheduleid = string
  * @maxItems 1000
  */
 export type FieldDateoverrides = DateOverride[]
-export type FieldId2 = string
-export type FieldName10 = string
+export type FieldId3 = string
+export type FieldName11 = string
 export type FieldEnabled = boolean
 export type FieldText = string
 /**
@@ -133,8 +162,8 @@ export type FieldText = string
  */
 export type FieldWeekdays = [number, ...number[]]
 export type FieldCourse = number
-export type FieldSubject1 = string
-export type FieldPeriod = number
+export type FieldSubject2 = string
+export type FieldPeriod1 = number
 export type FieldTiming = number
 export type FieldTime = string
 export type FieldOffsetminutes = number
@@ -142,7 +171,30 @@ export type FieldOffsetminutes = number
  * @maxItems 1000
  */
 export type FieldReminderrules = ReminderRule[]
-export type FieldVersion = 1
+export type FieldId4 = string
+export type FieldRunning = boolean
+export type FieldProfileId = string
+export type FieldTimezone = string
+export type FieldUtcOffset = number
+/**
+ * @maxItems 64
+ */
+export type FieldMonitors = MonitorInfo[]
+/**
+ * @maxItems 256
+ */
+export type FieldPlugins = PluginState[]
+export type FieldCloudProfileActive = boolean
+export type FieldScreenPreview = boolean
+export type FieldScreenFrames = boolean
+export type FieldScreenSnapshots = boolean
+export type FieldPowerControl = boolean
+export type FieldBootId = string | null
+export type FieldStatus = 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted'
+export type FieldReason1 = string
+export type FieldBootId1 = string | null
+export type FieldMonitor = string
+export type FieldReason2 = 'desktop_unavailable' | 'monitor_unavailable' | 'capture_failed' | 'upload_failed'
 export type FieldThemecolor = string
 export type FieldThememode = 'system' | 'light' | 'dark'
 export type FieldWindoweffect = 'normal' | 'elaMica' | 'mica' | 'micaAlt' | 'acrylic' | 'dwmBlur'
@@ -177,11 +229,11 @@ export type FieldEnabled3 = boolean
  */
 export type FieldRules = WindowInterceptionRule[]
 export type FieldSchemaVersion = 1 | 2
-export type FieldId3 = string
+export type FieldId5 = string
 export type FieldUsername1 = string
 export type FieldCreatedAt = string
-export type FieldId4 = string
-export type FieldName11 = string
+export type FieldId6 = string
+export type FieldName12 = string
 export type FieldCreatedAt1 = string
 export type FieldKind3 = 'profile' | 'display_config'
 export type FieldGeneration2 = number
@@ -190,19 +242,19 @@ export type FieldTargetVersionId = string | null
 export type FieldAppliedVersionId = string | null
 export type FieldAppliedGeneration = number
 export type FieldAttempt1 = number
-export type FieldStatus = 'pending' | 'applied' | 'failed' | 'blocked'
-export type FieldReason1 = string
-export type FieldId5 = string
+export type FieldStatus1 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldReason3 = string
+export type FieldId7 = string
 export type FieldAssignmentId2 = string
 export type FieldKind4 = 'profile' | 'display_config'
 export type FieldGeneration3 = number
 export type FieldVersionId2 = string
 export type FieldAttempt2 = number
 export type FieldResult1 = 'applied' | 'failed' | 'blocked'
-export type FieldReason2 = string
+export type FieldReason4 = string
 export type FieldCreatedAt2 = string
-export type FieldId6 = string
-export type FieldName12 = string
+export type FieldId8 = string
+export type FieldName13 = string
 export type FieldGroupId2 = string | null
 export type FieldCreatedAt3 = string
 export type FieldRevokedAt = string | null
@@ -211,8 +263,8 @@ export type FieldClientVersion2 = string
 export type FieldOnline = boolean
 export type FieldChannels = ChannelView[]
 export type FieldReceipts = ReceiptView[] | null
-export type FieldId7 = string
-export type FieldName13 = string
+export type FieldId9 = string
+export type FieldName14 = string
 export type FieldKind5 = 'profile' | 'display_config'
 export type FieldRevision2 = number
 export type FieldArchived1 = boolean
@@ -221,7 +273,7 @@ export type FieldUpdatedAt = string
 export type FieldContent3 = {
   [k: string]: unknown
 } | null
-export type FieldId8 = string
+export type FieldId10 = string
 export type FieldResourceId = string
 export type FieldKind6 = 'profile' | 'display_config'
 export type FieldSha256 = string
@@ -233,9 +285,9 @@ export type FieldKind7 = 'profile' | 'display_config'
 export type FieldGeneration4 = number
 export type FieldVersionId3 = string
 export type FieldSuperseded = boolean
-export type FieldStatus1 = 'pending' | 'applied' | 'failed' | 'blocked'
-export type FieldReason3 = string
-export type FieldId9 = string
+export type FieldStatus2 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldReason5 = string
+export type FieldId11 = string
 export type FieldCreatedAt5 = string
 export type FieldNote2 = string
 export type FieldRollbackOf = string | null
@@ -249,8 +301,8 @@ export type FieldTargetVersionId1 = string | null
 export type FieldAppliedVersionId1 = string | null
 export type FieldAppliedGeneration1 = number
 export type FieldAttempt3 = number
-export type FieldStatus2 = 'pending' | 'applied' | 'failed' | 'blocked'
-export type FieldReason4 = string
+export type FieldStatus3 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldReason6 = string
 export type FieldVersionId4 = string
 export type FieldSha2561 = string
 export type FieldFormatVersion1 = number
@@ -259,44 +311,51 @@ export type FieldDownloadUrl = string | null
 export type FieldDeviceId1 = string
 export type FieldServerTime = string
 export type FieldSyncAfterSeconds = number
-export type FieldId10 = string
-export type FieldName14 = string
+export type FieldQtPower = boolean
+export type FieldQtScreenSnapshots = boolean
+export type FieldId12 = string
+export type FieldName15 = string
+export type FieldReason7 = 'unknown_capabilities' | 'unsupported_format'
+export type FieldId13 = string
+export type FieldName16 = string
 export type FieldKind9 = 'profile' | 'display_config'
 export type FieldSha2562 = string
-export type FieldPreviewToken = string
+export type FieldPreviewToken1 = string
 export type FieldDevices = PreviewDevice[]
 export type FieldVersions1 = PreviewVersion[]
+export type FieldExcluded = ExcludedDevice[]
 export type FieldCsrfToken = string
 export type FieldWarnings = string[]
 export type FieldReceiptId = string
 export type FieldDuplicate = boolean
-export type FieldId11 = string
-export type FieldName15 = string
+export type FieldId14 = string
+export type FieldName17 = string
 export type FieldGroupId3 = string | null
 export type FieldExpiresAt = string
 export type FieldRevokedAt1 = string | null
 export type FieldDeviceId2 = string | null
+export type FieldTargetDeviceId = string | null
 export type FieldCreatedAt6 = string
 export type FieldCode1 = string | null
 export type FieldDeviceId3 = string
-export type FieldName16 = string
+export type FieldName18 = string
 export type FieldCsrfToken1 = string
 export type FieldAuthenticated = boolean
-export type FieldId12 = string
+export type FieldId15 = string
 export type FieldImage = string
 export type FieldExpiresAt1 = string
 export type FieldWarnings1 = string[]
 export type FieldSpecial = boolean | null
 export type FieldScheduleId = string | null
-export type FieldName17 = string | null
+export type FieldName19 = string | null
 export type FieldError = string | null
 export type FieldMatches = string[] | null
 export type FieldClasses2 = {
   [k: string]: unknown
 }[]
-export type FieldStatus3 = 'ok' | 'ready'
+export type FieldStatus4 = 'ok' | 'ready'
 export type FieldCode2 = string
-export type FieldMessage = string
+export type FieldMessage1 = string
 export type FieldDetails =
   | {
       [k: string]: unknown
@@ -304,13 +363,74 @@ export type FieldDetails =
   | unknown[]
   | string
   | null
-export type FieldRequestId = string
+export type FieldRequestId1 = string
 export type FieldItems = {
   [k: string]: unknown
 }[]
 export type FieldTotal = number
 export type FieldPage = number
 export type FieldPageSize = number
+export type FieldId16 = string
+export type FieldAction1 =
+  | 'reschedule'
+  | 'clear'
+  | 'swap'
+  | 'substitute'
+  | 'restore'
+  | 'notify'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'shutdown_system'
+  | 'restart_system'
+export type FieldStatus5 =
+  'pending' | 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'restarting'
+export type FieldReason8 = string
+export type FieldDates = string[]
+export type FieldCreatedAt7 = string
+export type FieldUpdatedAt1 = string
+export type FieldReportedAt = string | null
+export type FieldOperations = OperationView[]
+export type FieldPowerAvailable = boolean
+export type FieldScreenAvailable = boolean
+export type FieldSpecial1 = boolean
+export type FieldSourceId = string
+export type FieldSourceWeekday1 = number
+export type FieldSourceClasses = Course[]
+export type FieldClasses3 = Course[]
+export type FieldError1 = boolean
+export type FieldDate2 = string
+export type FieldWeekId1 = string
+export type FieldPreviewToken2 = string
+export type FieldProfileId1 = string
+export type FieldChanges = DateChange[]
+export type FieldId17 = string
+export type FieldAction2 =
+  | 'reschedule'
+  | 'clear'
+  | 'swap'
+  | 'substitute'
+  | 'restore'
+  | 'notify'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'shutdown_system'
+  | 'restart_system'
+export type FieldStatus6 =
+  'pending' | 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'restarting'
+export type FieldReason9 = string
+export type FieldDates1 = string[]
+export type FieldCreatedAt8 = string
+export type FieldUpdatedAt2 = string
+export type FieldProfileId2 = string
+export type FieldChanges1 = DateChange[]
+export type FieldExpiresAt2 = string
+export type FieldScreenEnabled = boolean
+export type FieldId18 = string
+export type FieldMonitor1 = string
+export type FieldClosed = boolean
+export type FieldReason10 = string
+export type FieldId19 = string
+export type FieldMonitor2 = string
 
 export interface WireContracts {
   Credentials?: Credentials
@@ -329,16 +449,26 @@ export interface WireContracts {
   SupportedFormats?: SupportedFormats
   SyncRequest?: SyncRequest
   ReceiptRequest?: ReceiptRequest
+  DatePoint?: DatePoint
+  OperationRequest?: OperationRequest
+  SaveOperation?: SaveOperation
+  BuildInfo?: BuildInfo
   Course?: Course
   DateOverride?: DateOverride
   DaySchedule?: DaySchedule
+  MonitorInfo?: MonitorInfo
+  NativeProfile?: NativeProfile
+  PluginState?: PluginState
   Profile?: Profile
   ReminderRule?: ReminderRule
   Subject?: Subject
   TimeLine?: TimeLine
   TimeRange?: TimeRange
   WeekSchedule?: WeekSchedule
-  NativeProfile?: NativeProfile
+  Telemetry?: Telemetry
+  OperationResult?: OperationResult
+  ScreenOpen?: ScreenOpen
+  ScreenDeviceStop?: ScreenDeviceStop
   Appearance?: Appearance
   Component?: Component
   Countdown?: Countdown
@@ -359,6 +489,7 @@ export interface WireContracts {
   ReleaseView?: ReleaseView
   SyncTarget?: SyncTarget
   SyncView?: SyncView
+  ExcludedDevice?: ExcludedDevice
   PreviewDevice?: PreviewDevice
   PreviewVersion?: PreviewVersion
   PreviewView?: PreviewView
@@ -375,6 +506,16 @@ export interface WireContracts {
   ErrorDetail?: ErrorDetail
   ErrorView?: ErrorView
   Paged?: Paged
+  OperationView?: OperationView
+  DeviceOperationsView?: DeviceOperationsView
+  CalendarDay?: CalendarDay
+  DateChange?: DateChange
+  OperationPreview?: OperationPreview
+  DeviceTask?: DeviceTask
+  TaskPollView?: TaskPollView
+  ScreenView?: ScreenView
+  ScreenTarget?: ScreenTarget
+  ScreenPollView?: ScreenPollView
 }
 export interface Credentials {
   username: FieldUsername
@@ -427,11 +568,13 @@ export interface ReleaseRequest {
   device_ids?: FieldDeviceIds
   group_ids?: FieldGroupIds
   note?: FieldNote
+  regular_profile?: FieldRegularProfile
 }
 export interface RollbackRequest {
   device_ids?: FieldDeviceIds1
   group_ids?: FieldGroupIds1
   note?: FieldNote1
+  regular_profile?: FieldRegularProfile1
 }
 export interface PairClaim {
   code: FieldCode
@@ -464,13 +607,38 @@ export interface ReceiptRequest {
   result: FieldResult
   reason?: FieldReason
 }
+export interface DatePoint {
+  date: FieldDate
+  week_id?: FieldWeekId
+  period?: FieldPeriod
+}
+export interface OperationRequest {
+  action: FieldAction
+  first?: DatePoint | null
+  second?: DatePoint | null
+  source_week?: FieldSourceWeek
+  source_weekday?: FieldSourceWeekday
+  subject?: FieldSubject
+  message?: FieldMessage
+}
+export interface SaveOperation {
+  request_id: FieldRequestId
+  preview_token: FieldPreviewToken
+  operation: OperationRequest
+}
+export interface BuildInfo {
+  id?: FieldId1
+  commit?: FieldCommit
+  type?: FieldType
+  built_at?: FieldBuiltAt
+}
 export interface Course {
   startTime: FieldStarttime
   endTime: FieldEndtime
-  subject: FieldSubject
+  subject: FieldSubject1
 }
 export interface DateOverride {
-  date: FieldDate
+  date: FieldDate1
   sourceWeekScheduleId: FieldSourceweekscheduleid
   sourceWeekday: FieldSourceweekday
   sourceClasses: FieldSourceclasses
@@ -481,8 +649,16 @@ export interface DaySchedule {
   enableDay: FieldEnableday
   classes: FieldClasses1
 }
-export interface Profile {
+export interface MonitorInfo {
   name: FieldName6
+  primary?: FieldPrimary
+}
+export interface NativeProfile {
+  version: FieldVersion
+  profile: Profile
+}
+export interface Profile {
+  name: FieldName7
   semesterStartDate?: FieldSemesterstartdate
   subjects: FieldSubjects
   timeLines: FieldTimelines
@@ -492,12 +668,12 @@ export interface Profile {
   reminderRules?: FieldReminderrules
 }
 export interface Subject {
-  name: FieldName7
+  name: FieldName8
   simplifiedName: FieldSimplifiedname
   teacher: FieldTeacher
 }
 export interface TimeLine {
-  name: FieldName8
+  name: FieldName9
   timePoints: FieldTimepoints
 }
 export interface TimeRange {
@@ -505,27 +681,53 @@ export interface TimeRange {
   endTime: FieldEndtime1
 }
 export interface WeekSchedule {
-  name: FieldName9
-  id: FieldId1
+  name: FieldName10
+  id: FieldId2
   mode: FieldMode
   daySchedules: FieldDayschedules
 }
 export interface ReminderRule {
-  id: FieldId2
-  name: FieldName10
+  id: FieldId3
+  name: FieldName11
   enabled: FieldEnabled
   text: FieldText
   weekdays: FieldWeekdays
   course: FieldCourse
-  subject: FieldSubject1
-  period: FieldPeriod
+  subject: FieldSubject2
+  period: FieldPeriod1
   timing: FieldTiming
   time: FieldTime
   offsetMinutes: FieldOffsetminutes
 }
-export interface NativeProfile {
-  version: FieldVersion
-  profile: Profile
+export interface PluginState {
+  id: FieldId4
+  running: FieldRunning
+}
+export interface Telemetry {
+  build?: BuildInfo
+  profile_id?: FieldProfileId
+  calendar?: NativeProfile | null
+  timezone?: FieldTimezone
+  utc_offset?: FieldUtcOffset
+  monitors?: FieldMonitors
+  plugins?: FieldPlugins
+  cloud_profile_active?: FieldCloudProfileActive
+  screen_preview?: FieldScreenPreview
+  screen_frames?: FieldScreenFrames
+  screen_snapshots?: FieldScreenSnapshots
+  power_control?: FieldPowerControl
+  boot_id?: FieldBootId
+}
+export interface OperationResult {
+  status: FieldStatus
+  reason?: FieldReason1
+  boot_id?: FieldBootId1
+}
+export interface ScreenOpen {
+  monitor: FieldMonitor
+}
+export interface ScreenDeviceStop {
+  reason: FieldReason2
 }
 export interface Appearance {
   themeColor?: FieldThemecolor
@@ -564,9 +766,9 @@ export interface PluginPreference {
   enabled: FieldEnabled2
 }
 export interface PluginPreferences {
-  plugins: FieldPlugins
+  plugins: FieldPlugins1
 }
-export interface FieldPlugins {
+export interface FieldPlugins1 {
   [k: string]: PluginPreference
 }
 export interface WindowInterception {
@@ -587,13 +789,13 @@ export interface DisplayConfig {
   pluginConfig?: PluginPreferences | null
 }
 export interface AccountView {
-  id: FieldId3
+  id: FieldId5
   username: FieldUsername1
   created_at: FieldCreatedAt
 }
 export interface GroupView {
-  id: FieldId4
-  name: FieldName11
+  id: FieldId6
+  name: FieldName12
   created_at: FieldCreatedAt1
 }
 export interface ChannelView {
@@ -604,23 +806,23 @@ export interface ChannelView {
   applied_version_id: FieldAppliedVersionId
   applied_generation: FieldAppliedGeneration
   attempt: FieldAttempt1
-  status: FieldStatus
-  reason: FieldReason1
+  status: FieldStatus1
+  reason: FieldReason3
 }
 export interface ReceiptView {
-  id: FieldId5
+  id: FieldId7
   assignment_id: FieldAssignmentId2
   kind: FieldKind4
   generation: FieldGeneration3
   version_id: FieldVersionId2
   attempt: FieldAttempt2
   result: FieldResult1
-  reason: FieldReason2
+  reason: FieldReason4
   created_at: FieldCreatedAt2
 }
 export interface DeviceView {
-  id: FieldId6
-  name: FieldName12
+  id: FieldId8
+  name: FieldName13
   group_id: FieldGroupId2
   created_at: FieldCreatedAt3
   revoked_at: FieldRevokedAt
@@ -631,8 +833,8 @@ export interface DeviceView {
   receipts?: FieldReceipts
 }
 export interface ResourceView {
-  id: FieldId7
-  name: FieldName13
+  id: FieldId9
+  name: FieldName14
   kind: FieldKind5
   revision: FieldRevision2
   archived: FieldArchived1
@@ -641,7 +843,7 @@ export interface ResourceView {
   content?: FieldContent3
 }
 export interface VersionView {
-  id: FieldId8
+  id: FieldId10
   resource_id: FieldResourceId
   kind: FieldKind6
   sha256: FieldSha256
@@ -655,11 +857,11 @@ export interface TargetView {
   generation: FieldGeneration4
   version_id: FieldVersionId3
   superseded: FieldSuperseded
-  status: FieldStatus1
-  reason: FieldReason3
+  status: FieldStatus2
+  reason: FieldReason5
 }
 export interface ReleaseView {
-  id: FieldId9
+  id: FieldId11
   created_at: FieldCreatedAt5
   note: FieldNote2
   rollback_of: FieldRollbackOf
@@ -675,8 +877,8 @@ export interface SyncTarget {
   applied_version_id: FieldAppliedVersionId1
   applied_generation: FieldAppliedGeneration1
   attempt: FieldAttempt3
-  status: FieldStatus2
-  reason: FieldReason4
+  status: FieldStatus3
+  reason: FieldReason6
   version_id: FieldVersionId4
   sha256: FieldSha2561
   format_version: FieldFormatVersion1
@@ -688,13 +890,20 @@ export interface SyncView {
   server_time: FieldServerTime
   sync_after_seconds: FieldSyncAfterSeconds
   channels: FieldChannels1
+  qt_power?: FieldQtPower
+  qt_screen_snapshots?: FieldQtScreenSnapshots
 }
 export interface FieldChannels1 {
   [k: string]: SyncTarget | null
 }
+export interface ExcludedDevice {
+  id: FieldId12
+  name: FieldName15
+  reason: FieldReason7
+}
 export interface PreviewDevice {
-  id: FieldId10
-  name: FieldName14
+  id: FieldId13
+  name: FieldName16
 }
 export interface PreviewVersion {
   kind: FieldKind9
@@ -705,9 +914,10 @@ export interface FieldContent4 {
   [k: string]: unknown
 }
 export interface PreviewView {
-  preview_token: FieldPreviewToken
+  preview_token: FieldPreviewToken1
   devices: FieldDevices
   versions: FieldVersions1
+  excluded?: FieldExcluded
 }
 export interface LoginView {
   account: AccountView
@@ -722,25 +932,26 @@ export interface ReceiptSavedView {
   duplicate: FieldDuplicate
 }
 export interface PairingView {
-  id: FieldId11
-  name: FieldName15
+  id: FieldId14
+  name: FieldName17
   group_id: FieldGroupId3
   expires_at: FieldExpiresAt
   revoked_at: FieldRevokedAt1
   device_id: FieldDeviceId2
+  target_device_id?: FieldTargetDeviceId
   created_at: FieldCreatedAt6
   code?: FieldCode1
 }
 export interface PairResult {
   device_id: FieldDeviceId3
-  name: FieldName16
+  name: FieldName18
 }
 export interface CSRFView {
   csrf_token: FieldCsrfToken1
   authenticated: FieldAuthenticated
 }
 export interface CaptchaView {
-  id: FieldId12
+  id: FieldId15
   image: FieldImage
   expires_at: FieldExpiresAt1
 }
@@ -754,19 +965,19 @@ export interface FieldContent5 {
 export interface DatePreviewView {
   special?: FieldSpecial
   schedule_id?: FieldScheduleId
-  name?: FieldName17
+  name?: FieldName19
   error?: FieldError
   matches?: FieldMatches
   classes: FieldClasses2
 }
 export interface HealthView {
-  status: FieldStatus3
+  status: FieldStatus4
 }
 export interface ErrorDetail {
   code: FieldCode2
-  message: FieldMessage
+  message: FieldMessage1
   details: FieldDetails
-  request_id: FieldRequestId
+  request_id: FieldRequestId1
 }
 export interface ErrorView {
   error: ErrorDetail
@@ -776,4 +987,69 @@ export interface Paged {
   total: FieldTotal
   page: FieldPage
   page_size: FieldPageSize
+}
+export interface OperationView {
+  id: FieldId16
+  action: FieldAction1
+  status: FieldStatus5
+  reason: FieldReason8
+  dates: FieldDates
+  created_at: FieldCreatedAt7
+  updated_at: FieldUpdatedAt1
+}
+export interface DeviceOperationsView {
+  telemetry: Telemetry | null
+  reported_at: FieldReportedAt
+  operations: FieldOperations
+  power_available: FieldPowerAvailable
+  screen_available: FieldScreenAvailable
+}
+export interface CalendarDay {
+  special: FieldSpecial1
+  source_id: FieldSourceId
+  source_weekday: FieldSourceWeekday1
+  source_classes: FieldSourceClasses
+  classes: FieldClasses3
+  error: FieldError1
+}
+export interface DateChange {
+  date: FieldDate2
+  week_id: FieldWeekId1
+  before: CalendarDay
+  after: CalendarDay
+}
+export interface OperationPreview {
+  preview_token: FieldPreviewToken2
+  profile_id: FieldProfileId1
+  changes: FieldChanges
+}
+export interface DeviceTask {
+  id: FieldId17
+  action: FieldAction2
+  status: FieldStatus6
+  reason: FieldReason9
+  dates: FieldDates1
+  created_at: FieldCreatedAt8
+  updated_at: FieldUpdatedAt2
+  operation: OperationRequest
+  profile_id: FieldProfileId2
+  changes: FieldChanges1
+  expires_at: FieldExpiresAt2
+}
+export interface TaskPollView {
+  task: DeviceTask | null
+  screen_enabled?: FieldScreenEnabled
+}
+export interface ScreenView {
+  id: FieldId18
+  monitor: FieldMonitor1
+  closed: FieldClosed
+  reason: FieldReason10
+}
+export interface ScreenTarget {
+  id: FieldId19
+  monitor: FieldMonitor2
+}
+export interface ScreenPollView {
+  session: ScreenTarget | null
 }

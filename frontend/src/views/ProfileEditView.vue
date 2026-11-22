@@ -18,7 +18,8 @@ import {
   type ProfileTab,
   type ValidationIssue,
 } from '../profile'
-import { downloadJson } from '../workflow'
+import { downloadJson, downloadText } from '../workflow'
+import { exportProfileFile, importProfileFile } from '../profileExchange'
 import WeekBoard from '../components/WeekBoard.vue'
 import ProfileEditor from '../components/ProfileEditor.vue'
 import SubjectManager from '../components/SubjectManager.vue'
@@ -227,9 +228,10 @@ async function importFile(event: Event) {
   saving.value = true
   try {
     if (file.size > 2 * 1024 * 1024) throw new Error('文件不能超过 2 MiB')
+    const imported = importProfileFile(await file.text(), file.name)
     const checked = await post<{ content: NativeProfile; warnings: string[] }>('/resources/validate', {
       kind: 'profile',
-      content: JSON.parse(await file.text()),
+      content: imported.content,
     })
     if (dirty.value) {
       try {
@@ -243,7 +245,7 @@ async function importFile(event: Event) {
       name.value = draft.value.profile.name
       linkedNames.value = true
     }
-    warnings.value = checked.warnings
+    warnings.value = [...imported.warnings, ...checked.warnings]
     error.value = ''
     issues.value = []
     preview.value = undefined
@@ -258,6 +260,27 @@ async function importFile(event: Event) {
   } finally {
     input.value = ''
     saving.value = false
+  }
+}
+const exportWeek = ref('')
+async function exportExchange(format: 'cses' | 'tables') {
+  if (!draft.value) return
+  error.value = ''
+  try {
+    const checked = await post<{ content: NativeProfile }>('/resources/validate', {
+      kind: 'profile', content: draft.value,
+    })
+    const weeks = checked.content.profile.schedules
+    const week = weeks.length === 1 ? weeks[0] : weeks.find((item) => item.id === exportWeek.value)
+    const output = exportProfileFile(checked.content, format, week)
+    try {
+      await ElMessageBox.confirm(output.notice, '确认导出', { confirmButtonText: '下载' })
+    } catch {
+      return
+    }
+    downloadText(output.contents, output.filename)
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : '导出失败'
   }
 }
 async function reloadLatest() {
@@ -398,17 +421,23 @@ async function openPreview() {
         @manage-subjects="manageSubjects"
       />
       <section v-show="activeSection === 'files'" class="panel client-card">
-        <h3>导入原生档案</h3>
-        <p class="form-hint">导入桌面客户端导出的原生 JSON；校验通过后才替换内容。</p>
+        <h3>导入课表</h3>
+        <p class="form-hint">支持原生 JSON、CSES v1 YAML 和旧版 tables.json。文件通过校验后才载入草稿。</p>
         <input
           type="file"
-          accept=".json,application/json"
+          accept=".json,.yaml,.yml,application/json"
           aria-label="导入课表文件"
           data-testid="profile-file"
           @change="importFile"
         />
         <div class="table-actions" style="margin-top: 20px">
           <el-button @click="downloadJson(draft, 'profile-draft.json')">下载当前内容</el-button>
+          <el-button @click="exportExchange('cses')">导出 CSES</el-button>
+          <el-select v-if="draft.profile.schedules.length > 1" v-model="exportWeek" aria-label="导出周课表"
+            placeholder="选择旧版导出的周课表">
+            <el-option v-for="week in draft.profile.schedules" :key="week.id" :value="week.id" :label="week.name" />
+          </el-select>
+          <el-button @click="exportExchange('tables')">导出 tables.json</el-button>
           <router-link to="/guide?task=edit" class="text-link">编辑帮助</router-link>
         </div>
       </section>

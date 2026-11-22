@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "ScreenTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "monitor": {
+          "title": "Monitor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "monitor"
+      ],
+      "title": "ScreenTarget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScreenTarget"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "title": "ScreenPollView",
+  "type": "object"
+}

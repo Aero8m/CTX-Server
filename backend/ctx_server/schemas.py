@@ -372,12 +372,14 @@ class ReleaseRequest(Wire):
     device_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
     group_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
     note: Annotated[str, Field(max_length=500)] = ""
+    regular_profile: bool = False
 
 
 class RollbackRequest(Wire):
     device_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
     group_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
     note: Annotated[str, Field(max_length=500)] = ""
+    regular_profile: bool = False
 
 
 class LocalState(Wire):

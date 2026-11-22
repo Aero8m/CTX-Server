@@ -1,5 +1,33 @@
 {
   "$defs": {
+    "ExcludedDevice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "unknown_capabilities",
+            "unsupported_format"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "reason"
+      ],
+      "title": "ExcludedDevice",
+      "type": "object"
+    },
     "PreviewDevice": {
       "additionalProperties": false,
       "properties": {
@@ -67,6 +95,14 @@
         "$ref": "#/$defs/PreviewVersion"
       },
       "title": "Versions",
+      "type": "array"
+    },
+    "excluded": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ExcludedDevice"
+      },
+      "title": "Excluded",
       "type": "array"
     }
   },

@@ -6,31 +6,38 @@ import { all, get, patch, post } from '../api'
 import { useRefresh } from '../useRefresh'
 import { useUnsaved } from '../useUnsaved'
 import type { Device, Group, Page, Release } from '../types'
+import type { DeviceOperationsView } from '../wire'
 import { formatTime, kindLabel, statusLabel } from '../types'
 import { statusAdvice } from '../workflow'
 import ChannelStatus from '../components/ChannelStatus.vue'
 import LoadNotice from '../components/LoadNotice.vue'
+import DeviceOperations from '../components/DeviceOperations.vue'
+import PairingWizard from '../components/PairingWizard.vue'
 const route = useRoute(),
   device = ref<Device>(),
+  operations = ref<DeviceOperationsView>(),
   groups = ref<Group[]>([]),
   releases = ref<Release[]>([]),
   groupId = ref(''),
   serverGroup = ref(''),
   saving = ref(false),
+  repairing = ref(false),
   actionError = ref('')
 const dirty = computed(() => !!device.value && groupId.value !== serverGroup.value)
 useUnsaved(dirty, saving)
 const refresh = useRefresh(async (options) => {
-  const [d, g, r] = await Promise.all([
+  const [d, g, r, o] = await Promise.all([
     get<Device>(`/devices/${route.params.id}`, options),
     all<Group>('/groups', options),
     get<Page<Release>>(`/releases?device_id=${route.params.id}`, options),
+    get<DeviceOperationsView>(`/devices/${route.params.id}/operations`, options),
   ])
   if (!dirty.value) groupId.value = d.group_id || ''
   serverGroup.value = d.group_id || ''
   device.value = d
   groups.value = g
   releases.value = r.items
+  operations.value = o
 })
 const { error, loading, ready } = refresh
 async function rename() {
@@ -93,6 +100,7 @@ async function revoke() {
       <div class="section-title">
         <h2>{{ device.name }}</h2>
         <div class="table-actions">
+          <el-button @click="repairing = true">重新配对</el-button>
           <el-button @click="rename">重命名</el-button
           ><router-link v-if="!device.revoked_at" :to="`/publish?device=${device.id}`"
             ><el-button type="primary">发布到这里</el-button></router-link
@@ -133,7 +141,9 @@ async function revoke() {
               : '发布内容到这间教室后，这里会显示是否生效。'
           }}
         </p>
-        <p v-if="channel.reason" class="field-error">设备报告：{{ channel.reason }}</p>
+        <p v-if="channel.reason" :class="channel.status === 'applied' ? 'form-hint' : 'field-error'">
+          设备报告：{{ channel.reason }}
+        </p>
         <details>
           <summary>技术详情</summary>
           <p class="id-text">目标版本：{{ channel.target_version_id || '—' }}</p>
@@ -142,6 +152,8 @@ async function revoke() {
         </details>
       </section>
     </div>
+    <DeviceOperations v-if="operations" :device-id="device.id" :data="operations"
+      :online="device.online" :revoked="!!device.revoked_at" @refresh="refresh" />
     <section class="panel">
       <h2>最近发布</h2>
       <router-link v-for="item in releases" :key="item.id" :to="`/releases/${item.id}`" class="release-row"
@@ -149,6 +161,7 @@ async function revoke() {
         ><span class="muted">{{ formatTime(item.created_at) }} →</span></router-link
       ><el-empty v-if="!releases.length" description="还没有向这间教室发布内容" :image-size="60" />
     </section>
+    <PairingWizard v-model="repairing" :target="device" @connected="refresh" />
     <details class="panel">
       <summary>连接信息与技术记录</summary>
       <p class="id-text">设备 ID：{{ device.id }}</p>

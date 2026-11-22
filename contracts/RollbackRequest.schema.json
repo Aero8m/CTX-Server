@@ -24,6 +24,11 @@
       "maxLength": 500,
       "title": "Note",
       "type": "string"
+    },
+    "regular_profile": {
+      "default": false,
+      "title": "Regular Profile",
+      "type": "boolean"
     }
   },
   "title": "RollbackRequest",

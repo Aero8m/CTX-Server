@@ -14,6 +14,10 @@ const subjectCount = computed(
     ).size,
 )
 const display = computed(() => props.content as DisplayConfig)
+const unsupportedDisplay = computed(() => {
+  const version = display.value.schema_version
+  return version !== undefined && version !== 1 && version !== 2
+})
 const themeLabels: Record<string, string> = { light: '浅色', dark: '深色', system: '跟随系统' }
 const themeLabel = computed(
   () => themeLabels[display.value.appearanceConfig?.themeMode || 'system'] || '跟随系统',
@@ -65,8 +69,14 @@ const displayComponents = computed(
     </details>
     <p class="muted">{{ subjectCount }} 个课程科目 · {{ profile.reminderRules?.length || 0 }} 条提醒规则</p>
   </div>
+  <div v-else-if="unsupportedDisplay" class="content-preview">
+    <h3>历史客户端配置</h3>
+    <p>此格式已停用，原始配置如下。</p>
+    <pre class="code-block">{{ JSON.stringify(content, null, 2) }}</pre>
+  </div>
   <div v-else class="content-preview">
     <h3>客户端配置</h3>
+    <p class="form-hint">发布时覆盖受管设置并替换整个课程条布局，包括移除设备上已有的插件组件。</p>
     <p>课程条：{{ display.courseBarConfig.enable === false ? '关闭' : '开启' }}</p>
     <p>显示组件：{{ displayComponents }}</p>
     <p>外观：{{ themeLabel }} · 主题色 {{ display.appearanceConfig?.themeColor || '默认' }}</p>

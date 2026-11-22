@@ -75,13 +75,29 @@ def authenticate_device():
     token = request.headers.get("Authorization", "")
     if not token.startswith("Bearer ") or not 43 <= len(token[7:]) <= 128:
         raise APIError("device_unauthorized", "设备凭证无效或已撤销", 401)
-    device = db.session.scalar(select(Device).where(Device.credential_hash == digest(token[7:])))
+    credential_hash = digest(token[7:])
+    device = db.session.scalar(select(Device).where(Device.credential_hash == credential_hash))
     if not device or device.revoked_at:
         raise APIError("device_unauthorized", "设备凭证无效或已撤销", 401)
     account = db.session.get(Account, device.account_id)
     if not account or not account.active:
         raise APIError("device_unauthorized", "设备凭证无效或已撤销", 401)
     g.device = device
+    g.device_credential_hash = credential_hash
+    return device
+
+
+def lock_device():
+    lock_account(g.device.account_id)
+    device = db.session.scalar(
+        select(Device).where(Device.id == g.device.id).execution_options(populate_existing=True).with_for_update()
+    )
+    if (
+        not device
+        or device.revoked_at
+        or not hmac.compare_digest(device.credential_hash, g.device_credential_hash)
+    ):
+        raise APIError("device_unauthorized", "设备凭证无效或已撤销", 401)
     return device
 
 

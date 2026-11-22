@@ -108,11 +108,17 @@ class SyncView(Wire):
     server_time: str
     sync_after_seconds: int
     channels: dict[Kind, SyncTarget | None]
+    qt_power: bool = False
+    qt_screen_snapshots: bool = False
 
 
 class PreviewDevice(Wire):
     id: str
     name: str
+
+
+class ExcludedDevice(PreviewDevice):
+    reason: Literal["unknown_capabilities", "unsupported_format"]
 
 
 class PreviewVersion(Wire):
@@ -125,6 +131,7 @@ class PreviewView(Wire):
     preview_token: str
     devices: list[PreviewDevice]
     versions: list[PreviewVersion]
+    excluded: list[ExcludedDevice] = []
 
 
 class LoginView(Wire):
@@ -149,6 +156,7 @@ class PairingView(Wire):
     expires_at: str
     revoked_at: str | None
     device_id: str | None
+    target_device_id: str | None = None
     created_at: str
     code: str | None = None
 
@@ -245,6 +253,7 @@ RESPONSE_MAP = {
     "edit_device": DeviceView,
     "revoke_device": DeviceView,
     "create_pairing": PairingView,
+    "create_repair_pairing": PairingView,
     "revoke_pairing": PairingView,
     "pair_device": PairResult,
     "create_resource": ResourceSaveView,

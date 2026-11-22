@@ -69,8 +69,11 @@ def register_cli(app):
     @app.cli.command("cleanup")
     def cleanup():
         """Remove expired ephemeral records, never releases or device history."""
+        from .screens import cleanup_expired
+
         for model in (Captcha, BrowserSession, RateBucket, PairingCode):
             db.session.execute(delete(model).where(model.expires_at < now()))
+        cleanup_expired()
         db.session.commit()
         click.echo("Expired sessions, captchas, rate buckets and pairing codes removed")
 

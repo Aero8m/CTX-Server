@@ -3,12 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { all, post } from '../api'
 import { useRefresh } from '../useRefresh'
-import type { Group } from '../types'
+import type { Device, Group } from '../types'
 import type { PairingView } from '../wire'
 import { formatTime } from '../types'
 import LoadNotice from './LoadNotice.vue'
 const open = defineModel<boolean>({ required: true })
-defineProps<{ groups: Group[] }>()
+const props = defineProps<{ groups?: Group[]; target?: Pick<Device, 'id' | 'name'> }>()
 const emit = defineEmits<{ connected: [id: string] }>()
 const name = ref(''),
   group = ref(''),
@@ -22,7 +22,7 @@ const name = ref(''),
   now = ref(Date.now())
 watch(open, (value) => {
   if (value) {
-    name.value = ''
+    name.value = props.target?.name ?? ''
     group.value = ''
     code.value = ''
     codeId.value = ''
@@ -60,7 +60,8 @@ const poll = useRefresh(async (options) => {
 }, 2000)
 const { error: pollError, loading: pollLoading } = poll
 async function generate() {
-  if (!name.value.trim() || busy.value) {
+  if (busy.value) return
+  if (!props.target && !name.value.trim()) {
     error.value = '请填写教室名称'
     return
   }
@@ -68,10 +69,12 @@ async function generate() {
   error.value = ''
   try {
     if (codeId.value && !revoked.value) await post(`/pairing-codes/${codeId.value}/revoke`)
-    const result = await post<PairingView>('/pairing-codes', {
-      name: name.value.trim(),
-      group_id: group.value || null,
-    })
+    const result = props.target
+      ? await post<PairingView>(`/devices/${props.target.id}/pairing-code`)
+      : await post<PairingView>('/pairing-codes', {
+          name: name.value.trim(),
+          group_id: group.value || null,
+        })
     code.value = result.code || ''
     codeId.value = result.id
     expires.value = result.expires_at
@@ -123,24 +126,22 @@ const server = window.location.origin
 <template>
   <el-dialog
     v-model="open"
-    title="连接教室设备"
+    :title="target ? '重新配对教室设备' : '连接教室设备'"
     width="640px"
     :before-close="close"
     :close-on-click-modal="false"
   >
     <el-steps :active="phase" simple finish-status="success"
-      ><el-step title="填写名称" /><el-step title="获取配对码" /><el-step title="等待连接" /><el-step
+      ><el-step :title="target ? '确认设备' : '填写名称'" /><el-step title="获取配对码" /><el-step title="等待连接" /><el-step
         title="连接成功"
     /></el-steps>
-    <el-alert title="连接能力说明" type="info" :closable="false"
-      ><p>
-        ClassTopLand Next
-        桌面客户端尚未接入云同步。只有支持本项目设备协议的客户端可以配对；当前可使用模拟设备体验完整流程。
-      </p></el-alert
-    >
     <p v-if="error" role="alert" class="field-error">{{ error }}</p>
     <LoadNotice :error="pollError" :loading="pollLoading" @retry="poll" />
-    <el-form v-if="!code" label-position="top" :disabled="busy"
+    <div v-if="!code && target">
+      <p>教室设备：{{ target.name }}</p>
+      <p>在该设备的「设置 → 集控」输入配对码。配对成功后沿用原设备记录，并换发设备凭证。</p>
+    </div>
+    <el-form v-else-if="!code" label-position="top" :disabled="busy"
       ><el-form-item label="教室名称"
         ><el-input v-model="name" maxlength="100" placeholder="例如：高一（1）班教室" /></el-form-item
       ><el-form-item label="分组（选填，连接后也能调整）"
@@ -154,7 +155,7 @@ const server = window.location.origin
     <el-result
       v-else-if="connectedId"
       icon="success"
-      title="教室连接成功"
+      :title="target ? '教室重新配对成功' : '教室连接成功'"
       :sub-title="`${name} 已完成配对，可以发布内容了。`"
     />
     <div v-else class="pairing-wait">
@@ -168,7 +169,7 @@ const server = window.location.origin
         </p>
         <el-button @click="copy">复制配对码</el-button></template
       >
-      <details class="developer-help">
+      <details v-if="!target" class="developer-help">
         <summary>开发体验：使用模拟设备</summary>
         <p>在已安装 Python 依赖的项目根目录执行，地址为当前网页入口：</p>
         <pre class="code-block">

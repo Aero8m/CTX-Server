@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "enum": [
+        "desktop_unavailable",
+        "monitor_unavailable",
+        "capture_failed",
+        "upload_failed"
+      ],
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "title": "ScreenDeviceStop",
+  "type": "object"
+}

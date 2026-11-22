@@ -148,7 +148,7 @@ class DeviceClient:
             if any(r["assignment_id"] == target["assignment_id"] for r in self.state["pending_receipts"]):
                 continue
             assignment_id = target["assignment_id"]
-            attempt = self.state["attempts"].get(assignment_id, 0) + 1
+            attempt = max(self.state["attempts"].get(assignment_id, 0), target.get("attempt", 0)) + 1
             self.state["attempts"][assignment_id] = attempt
             self.save()
             receipt = {

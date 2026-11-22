@@ -51,6 +51,70 @@ def test_full_workflow_and_restart(app, owner, client):
     assert resumed["channels"]["profile"]["applied_version_id"] == profile_target["version_id"]
 
 
+def test_device_repair_rotates_credential_and_preserves_assignment(owner, client):
+    device_id, secret, original_claim = owner.pair()
+    device_path = f"/devices/{device_id}"
+    group = unpack(owner.post("/groups", {"name": "重新配对测试组"}), 201)
+    renamed = "同一间教室"
+    unpack(owner.patch(device_path, {"name": renamed, "group_id": group["id"]}))
+    release, _, _ = owner.release([owner.resource()], [device_id])
+    target = unpack(device_post(client, secret, "sync", {}))["channels"]["profile"]
+    assert device_post(client, secret, "receipts", make_receipt(target, attempt=2)).status_code == 200
+    unpack(device_post(client, secret, "operations/poll", {
+        "screen_snapshots": True, "monitors": [{"name": "显示器", "primary": True}],
+    }))
+    screenshot = unpack(owner.post(device_path + "/screen", {"monitor": "显示器"}), 201)
+
+    code = unpack(owner.post(device_path + "/pairing-code"), 201)
+    assert code["target_device_id"] == device_id and code["device_id"] is None
+    assert device_post(client, secret, "sync", {}).status_code == 200
+    claim = {**original_claim, "code": code["code"], "claim_id": secrets.token_hex(16)}
+    path = "/api/v1/device/pair"
+    assert client.post(path, json=claim).json["error"]["code"] == "credential_reused"
+    claim["device_secret"] = secrets.token_urlsafe(32)
+    assert unpack(client.post(path, json=claim), 201) == {"device_id": device_id, "name": renamed}
+    assert unpack(client.post(path, json=claim), 201)["device_id"] == device_id
+    assert client.post(path, json=claim | {"claim_id": secrets.token_hex(16)}).status_code == 409
+    assert client.post(path, json=original_claim).status_code == 409
+    assert device_post(client, secret, "sync", {}).status_code == 401
+    assert device_post(client, secret, "receipts", make_receipt(target, attempt=3)).status_code == 401
+    assert owner.get(f"/screen/{screenshot['id']}/frame").json["error"]["code"] == "device_repaired"
+    assert not unpack(owner.get(device_path))["online"]
+    current = unpack(device_post(client, claim["device_secret"], "sync", {}))["channels"]["profile"]
+    assert (current["assignment_id"], current["generation"], current["attempt"]) == (
+        target["assignment_id"], target["generation"], 2,
+    )
+    assert device_post(client, claim["device_secret"], "receipts", make_receipt(current, attempt=3)).status_code == 200
+    detail = unpack(owner.get(device_path))
+    assert detail["online"] and detail["group_id"] == group["id"] and detail["name"] == renamed
+    assert {receipt["attempt"] for receipt in detail["receipts"]} == {2, 3}
+    assert unpack(owner.get(f"/releases/{release['id']}"))["targets"][0]["device_id"] == device_id
+    assert unpack(owner.get("/devices"))["total"] == 1
+
+
+def test_only_owner_can_repair_revoked_device_with_latest_code(app, owner, client):
+    device_id, secret, _ = owner.pair()
+    device_path = f"/devices/{device_id}"
+    other = Browser(app, "repair_other")
+    assert other.post(device_path + "/pairing-code").status_code == 404
+    code_path = device_path + "/pairing-code"
+    first = unpack(owner.post(code_path), 201)
+    revoked = unpack(owner.post(code_path), 201)
+    unpack(owner.post(device_path + "/revoke"))
+    assert device_post(client, secret, "sync", {}).status_code == 401
+
+    def claim(code):
+        return client.post("/api/v1/device/pair", json={
+            "code": code["code"], "claim_id": secrets.token_hex(16), "device_secret": secrets.token_urlsafe(32),
+        })
+
+    assert claim(first).status_code == 422
+    assert claim(revoked).status_code == 422
+    restored = unpack(owner.post(code_path), 201)
+    assert unpack(claim(restored), 201)["device_id"] == device_id
+    assert unpack(owner.get(device_path))["revoked_at"] is None
+
+
 def test_isolation_on_all_object_types_and_downloads(app, owner, client):
     other = Browser(app, "teacher_b")
     device_id, secret, _ = owner.pair()

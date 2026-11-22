@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "DatePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "week_id": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Week Id",
+          "type": "string"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period"
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "title": "DatePoint",
+      "type": "object"
+    },
+    "OperationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "reschedule",
+            "clear",
+            "swap",
+            "substitute",
+            "restore",
+            "notify",
+            "restart_app",
+            "activate_cloud",
+            "shutdown_system",
+            "restart_system"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "first": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatePoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatePoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_week": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Source Week",
+          "type": "string"
+        },
+        "source_weekday": {
+          "anyOf": [
+            {
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Weekday"
+        },
+        "subject": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Subject",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "OperationRequest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "request_id": {
+      "pattern": "^[a-f0-9]{32}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "preview_token": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Preview Token",
+      "type": "string"
+    },
+    "operation": {
+      "$ref": "#/$defs/OperationRequest"
+    }
+  },
+  "required": [
+    "request_id",
+    "preview_token",
+    "operation"
+  ],
+  "title": "SaveOperation",
+  "type": "object"
+}

@@ -147,6 +147,11 @@ async function claim(page: Page, code: string) {
     data: { code, claim_id: crypto.randomUUID().replaceAll('-', ''), device_secret: secret },
   })
   expect(response.status()).toBe(201)
+  const sync = await page.request.post('/api/v1/device/sync', {
+    data: { supported_formats: { profile: [1, 2], display_config: [1, 2] } },
+    headers: { Authorization: 'Bearer ' + secret },
+  })
+  expect(sync.ok()).toBeTruthy()
   return { id: (await response.json()).data.device_id as string, secret }
 }
 async function receipt(
@@ -155,7 +160,7 @@ async function receipt(
   results: Record<string, { result: string; reason?: string; attempt?: number }>,
 ) {
   const response = await page.request.post('/api/v1/device/sync', {
-    data: {},
+    data: { supported_formats: { profile: [1, 2], display_config: [1, 2] } },
     headers: { Authorization: 'Bearer ' + secret },
   })
   expect(response.ok()).toBeTruthy()
@@ -187,6 +192,92 @@ async function receipt(
     expect(response.ok(), await response.text()).toBeTruthy()
   }
 }
+
+test('re-pairs a revoked device from its details page', async ({ page }) => {
+  await login(page)
+  const device = await pair(page, '原教室设备')
+  await api(page, 'POST', `/devices/${device.id}/revoke`)
+  await page.goto(`/devices/${device.id}`)
+  await page.getByRole('button', { name: '重新配对', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '重新配对教室设备' })
+  await dialog.getByRole('button', { name: '生成配对码', exact: true }).click()
+  const code = dialog.getByTestId('pairing-code')
+  await expect(code).toHaveText(/^[A-Z2-9]{12}$/)
+  expect((await claim(page, await code.innerText())).id).toBe(device.id)
+  await expect(dialog.getByText('教室重新配对成功', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '完成', exact: true }).click()
+  await expect(page.getByText('在线', { exact: true })).toBeVisible()
+})
+
+test('shows one 1080p screenshot through the main API', async ({ page }) => {
+  await login(page)
+  const device = await pair(page, '截屏测试教室')
+  const auth = { Authorization: 'Bearer ' + device.secret }
+  const capabilities = await page.request.post('/api/v1/device/operations/poll', {
+    headers: auth, data: { screen_snapshots: true, monitors: [{ name: '显示器 A', primary: true }] },
+  })
+  expect(capabilities.ok()).toBeTruthy()
+  const poll = async () => (await (await page.request.post('/api/v1/device/screen/poll', { headers: auth })).json()).data.session
+  expect(await poll()).toBeNull()
+  await page.goto(`/devices/${device.id}`)
+  const capture = page.getByRole('button', { name: '查看当前截屏', exact: true })
+  await capture.click()
+  await expect.poll(async () => !!(await poll())).toBe(true)
+  const session = await poll()
+  const payload = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1920
+    canvas.height = 1080
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'red'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const ended = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/v1/screen/${session.id}/stop`,
+  )
+  const upload = await page.request.post(`/api/v1/device/screen/${session.id}/frame`, {
+    headers: { ...auth, 'Content-Type': 'image/jpeg' }, data: Buffer.from(payload, 'base64'),
+  })
+  expect(upload.status(), await upload.text()).toBe(204)
+  const screen = page.getByRole('img', { name: '教室截屏' })
+  await expect(screen).toHaveAttribute('width', '1920')
+  await expect(screen).toHaveAttribute('height', '1080')
+  expect((await ended).ok()).toBeTruthy()
+  await expect(screen).toBeVisible()
+  await expect(capture).toBeEnabled()
+  await expect.poll(poll).toBeNull()
+})
+
+test('previews and saves a date adjustment from the device page', async ({ page }) => {
+  await login(page)
+  const device = await pair(page, '调课测试教室')
+  const calendar = profileFixture()
+  const today = new Date()
+  const weekday = today.getUTCDay() || 7
+  calendar.profile.dateOverrides = []
+  calendar.profile.schedules = [{
+    ...calendar.profile.schedules[0], mode: 'all',
+    daySchedules: [{ ...calendar.profile.schedules[0].daySchedules[0], enableDay: weekday }],
+  }]
+  const telemetry = { calendar, profile_id: 'local-calendar', timezone: 'UTC' }
+  const poll = () => page.request.post('/api/v1/device/operations/poll', {
+    data: telemetry, headers: { Authorization: 'Bearer ' + device.secret },
+  })
+  expect((await poll()).ok()).toBeTruthy()
+  await page.goto(`/devices/${device.id}`)
+  await expect(page.getByRole('heading', { name: '临时调课', exact: true })).toBeVisible()
+  await page.locator('.el-select').filter({ has: page.getByRole('combobox', { name: '调课操作' }) }).click()
+  await page.getByRole('option', { name: '当天置空', exact: true }).click()
+  await page.getByRole('button', { name: '预览调课' }).click()
+  await expect(page.getByText(/修改前.*语文/)).toBeVisible()
+  await expect(page.getByText(/修改后.*当天无课程/)).toBeVisible()
+  await page.getByRole('button', { name: '保存到设备', exact: true }).click()
+  await expect(page.getByText('已提交，等待设备回执')).toBeVisible()
+  const { data } = await (await poll()).json()
+  expect(data.task.action).toBe('clear')
+  expect(data.task.changes[0].after.classes).toEqual([])
+})
 async function previewWithDevice(page: Page, resource: ResourceView, name = '测试教室') {
   await page.goto(`/publish?${resource.kind === 'profile' ? 'profile' : 'display'}=${resource.id}`)
   await page.getByRole('button', { name: '下一步：选择教室' }).click()

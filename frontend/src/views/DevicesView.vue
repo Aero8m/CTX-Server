@@ -9,6 +9,7 @@ import { formatTime } from '../types'
 import ChannelStatus from '../components/ChannelStatus.vue'
 import PairingWizard from '../components/PairingWizard.vue'
 import LoadNotice from '../components/LoadNotice.vue'
+import BatchDeviceOperations from '../components/BatchDeviceOperations.vue'
 const route = useRoute(),
   router = useRouter()
 const items = ref<Device[]>([]),
@@ -19,6 +20,7 @@ const items = ref<Device[]>([]),
   groupId = ref(''),
   showRevoked = ref(false)
 const pairing = ref(route.query.pair === '1'),
+  batch = ref(false),
   manageGroups = ref(false),
   newGroupName = ref(''),
   groupBusy = ref(false),
@@ -108,6 +110,7 @@ async function deleteGroup(group: Group) {
         <p v-if="ready" class="muted">当前筛选共 {{ total }} 台 · 当前页在线 {{ onlineCount }} 台</p>
       </div>
       <div class="table-actions">
+        <el-button :disabled="!groups.length" @click="batch = true">分组运维</el-button>
         <el-button @click="manageGroups = true">管理分组</el-button
         ><el-button type="primary" @click="pairing = true">连接教室</el-button>
       </div>
@@ -181,6 +184,7 @@ async function deleteGroup(group: Group) {
       @current-change="refresh"
     />
   </section>
+  <BatchDeviceOperations v-model="batch" :groups="groups" />
   <PairingWizard v-model="pairing" :groups="groups" @connected="refresh" />
   <el-dialog v-model="manageGroups" title="管理教室分组" width="520px"
     ><p v-if="groupError" role="alert" class="field-error">{{ groupError }}</p>

@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from flask import g
 from PIL import Image, ImageDraw, ImageFont
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .errors import APIError
@@ -23,6 +23,7 @@ from .models import (
     Device,
     DeviceChannel,
     DeviceGroup,
+    DeviceTelemetry,
     PairingCode,
     PublishedVersion,
     Receipt,
@@ -32,9 +33,10 @@ from .models import (
     now,
 )
 from .schemas import canonical, normalize_content
-from .security import digest, issue_session, lock_account, owned, rate_hits, rate_limit
+from .security import digest, issue_session, lock_account, lock_device, owned, rate_hits, rate_limit
 
 KINDS = ("profile", "display_config")
+DISPLAY_FORMATS = (1, 2)
 
 
 def audit(action, object_id=None, **detail):
@@ -213,17 +215,45 @@ def create_pairing(payload):
     lock_account(g.account.id)
     if payload.group_id:
         owned(DeviceGroup, payload.group_id)
+    return _issue_pairing(payload.name, payload.group_id)
+
+
+def revoke_repair_codes(device):
+    db.session.execute(
+        update(PairingCode)
+        .where(
+            PairingCode.account_id == device.account_id,
+            PairingCode.target_device_id == device.id,
+            PairingCode.device_id.is_(None),
+            PairingCode.revoked_at.is_(None),
+        )
+        .values(revoked_at=now())
+    )
+
+
+def create_repair_pairing(device_id):
+    lock_account(g.account.id)
+    device = owned(Device, device_id, lock=True)
+    revoke_repair_codes(device)
+    return _issue_pairing(device.name, device.group_id, target_device_id=device.id)
+
+
+def _issue_pairing(name, group_id, *, target_device_id=None):
     code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
     record = PairingCode(
         account_id=g.account.id,
         code_hash=digest("pair:" + code),
-        name=payload.name,
-        group_id=payload.group_id,
+        name=name,
+        group_id=group_id,
+        target_device_id=target_device_id,
         expires_at=now() + timedelta(minutes=10),
     )
     db.session.add(record)
     db.session.flush()
-    audit("pairing.create", record.id)
+    if target_device_id:
+        audit("pairing.create_repair", record.id, device_id=target_device_id)
+    else:
+        audit("pairing.create", record.id)
     return {**pairing_dict(record), "code": code}
 
 
@@ -235,6 +265,7 @@ def pairing_dict(record):
         "expires_at": iso(record.expires_at),
         "revoked_at": iso(record.revoked_at),
         "device_id": record.device_id,
+        "target_device_id": record.target_device_id,
         "created_at": iso(record.created_at),
     }
 
@@ -256,28 +287,51 @@ def claim_pairing(payload):
     )
     if not account.active or record.revoked_at or record.expires_at <= now():
         raise APIError("pairing_invalid", "配对码无效或已过期", 422)
+    credential_hash = digest(payload.device_secret)
     if record.device_id:
-        device = db.session.get(Device, record.device_id)
+        device = db.session.get(Device, record.device_id, populate_existing=True, with_for_update=True)
         if (
             record.claim_id == payload.claim_id
             and not device.revoked_at
-            and secrets.compare_digest(device.credential_hash, digest(payload.device_secret))
+            and secrets.compare_digest(device.credential_hash, credential_hash)
         ):
             return {"device_id": device.id, "name": device.name}
         raise APIError("pairing_consumed", "配对码已被使用", 409)
-    device = Device(
-        account_id=record.account_id,
-        name=record.name,
-        group_id=record.group_id,
-        credential_hash=digest(payload.device_secret),
-        client_version=payload.client_version,
-    )
-    db.session.add(device)
-    db.session.flush()
-    for kind in KINDS:
-        db.session.add(DeviceChannel(device_id=device.id, kind=kind))
+    if record.target_device_id:
+        device = db.session.scalar(
+            select(Device)
+            .where(Device.id == record.target_device_id, Device.account_id == record.account_id)
+            .with_for_update()
+        )
+        if not device:
+            raise APIError("pairing_invalid", "配对码无效或已过期", 422)
+        if secrets.compare_digest(device.credential_hash, credential_hash):
+            raise APIError("credential_reused", "重新配对必须使用新设备凭证", 422)
+        from .screens import close_replaced_device
+
+        device.credential_hash = credential_hash
+        device.revoked_at = None
+        device.last_seen_at = None
+        device.supported_formats = None
+        device.client_version = payload.client_version
+        db.session.flush()
+        close_replaced_device(device)
+        db.session.execute(delete(DeviceTelemetry).where(DeviceTelemetry.device_id == device.id))
+    else:
+        device = Device(
+            account_id=record.account_id,
+            name=record.name,
+            group_id=record.group_id,
+            credential_hash=credential_hash,
+            client_version=payload.client_version,
+        )
+        db.session.add(device)
+        db.session.flush()
+        for kind in KINDS:
+            db.session.add(DeviceChannel(device_id=device.id, kind=kind))
     record.device_id, record.claim_id = device.id, payload.claim_id
-    db.session.add(Audit(account_id=record.account_id, action="device.pair", object_id=device.id))
+    action = "device.repair" if record.target_device_id else "device.pair"
+    db.session.add(Audit(account_id=record.account_id, action=action, object_id=device.id))
     return {"device_id": device.id, "name": device.name}
 
 
@@ -392,7 +446,26 @@ def release_inputs(payload, rollback_id=None):
             )
     if len({v["kind"] for v in versions}) != len(versions):
         raise APIError("duplicate_kind", "每次发布每种类型只能选择一个资源", 422)
-    targets = resolve_targets(payload)
+    if any(v["kind"] == "display_config" and v["format_version"] not in DISPLAY_FORMATS for v in versions):
+        raise APIError("unsupported_format", "仅支持发布展示配置 v1 或 v2，请选择兼容的配置", 422)
+    if payload.regular_profile:
+        for version in versions:
+            if version["kind"] == "profile" and version["format_version"] == 1:
+                content = json.loads(version["payload"])
+                content["version"] = 2
+                content["profile"].pop("dateOverrides", None)
+                body = canonical(content)
+                version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(), format_version=2)
+    targets, excluded = [], []
+    required = {v["kind"]: v["format_version"] for v in versions
+                if v["kind"] == "profile" and v["format_version"] >= 2}
+    for device in resolve_targets(payload):
+        formats = device.supported_formats
+        if required and (not formats or any(v not in formats[k] for k, v in required.items())):
+            excluded.append({"id": device.id, "name": device.name,
+                             "reason": "unsupported_format" if formats else "unknown_capabilities"})
+        else:
+            targets.append(device)
     signature = digest(
         "preview:"
         + canonical(
@@ -402,18 +475,20 @@ def release_inputs(payload, rollback_id=None):
                 "rollback_of": rollback_id,
                 "versions": [{"resource_id": v["resource_id"], "sha256": v["sha256"]} for v in versions],
                 "device_ids": [d.id for d in targets],
+                "excluded": excluded,
             }
         )
     )
-    return versions, targets, signature
+    return versions, targets, excluded, signature
 
 
 def preview_release(payload, rollback_id=None):
     lock_account(g.account.id)
-    versions, targets, signature = release_inputs(payload, rollback_id)
+    versions, targets, excluded, signature = release_inputs(payload, rollback_id)
     return {
         "preview_token": signature,
         "devices": [{"id": d.id, "name": d.name} for d in targets],
+        "excluded": excluded,
         "versions": [
             {"kind": v["kind"], "sha256": v["sha256"], "content": json.loads(v["payload"])} for v in versions
         ],
@@ -425,7 +500,8 @@ def publish(payload, idempotency_key, preview_token, rollback_id=None):
         raise APIError("idempotency_required", "发布需要不超过 64 字符的 Idempotency-Key", 422)
     lock_account(g.account.id)
     request_hash = hashlib.sha256(
-        canonical({"payload": payload.model_dump(), "rollback_id": rollback_id}).encode()
+        canonical({"payload": payload.model_dump(exclude={"regular_profile"} if not payload.regular_profile else None),
+                   "rollback_id": rollback_id}).encode()
     ).hexdigest()
     previous = db.session.scalar(
         select(Release).where(Release.account_id == g.account.id, Release.idempotency_key == idempotency_key)
@@ -434,9 +510,11 @@ def publish(payload, idempotency_key, preview_token, rollback_id=None):
         if previous.request_hash != request_hash:
             raise APIError("idempotency_conflict", "该幂等键已用于另一发布请求", 409)
         return release_dict(previous, detail=True)
-    versions, targets, signature = release_inputs(payload, rollback_id)
+    versions, targets, _, signature = release_inputs(payload, rollback_id)
     if not preview_token or not secrets.compare_digest(signature, preview_token):
         raise APIError("preview_changed", "发布内容或设备名单已变化，请重新预览", 409)
+    if not targets:
+        raise APIError("no_compatible_targets", "没有兼容本次发布的设备", 422)
     release = Release(
         account_id=g.account.id,
         idempotency_key=idempotency_key,
@@ -530,16 +608,9 @@ def release_dict(release, detail=False):
 
 
 def sync_device(payload):
-    lock_account(g.device.account_id)
-    device = db.session.scalar(
-        select(Device)
-        .where(Device.id == g.device.id)
-        .execution_options(populate_existing=True)
-        .with_for_update()
-    )
-    if device.revoked_at:
-        raise APIError("device_unauthorized", "设备凭证已撤销", 401)
+    device = lock_device()
     device.last_seen_at, device.client_version = now(), payload.client_version
+    device.supported_formats = payload.supported_formats.model_dump()
     channels = {}
     for channel in db.session.scalars(select(DeviceChannel).where(DeviceChannel.device_id == device.id)):
         if not channel.assignment_id:
@@ -548,6 +619,8 @@ def sync_device(payload):
         assignment = db.session.get(Assignment, channel.assignment_id)
         version = db.session.get(PublishedVersion, assignment.version_id)
         compatible = version.format_version in getattr(payload.supported_formats, channel.kind)
+        if channel.kind == "display_config" and version.format_version not in DISPLAY_FORMATS:
+            compatible = False
         if not compatible:
             channel.status, channel.reason = "blocked", "unsupported_format"
         elif channel.reason == "unsupported_format":
@@ -565,19 +638,13 @@ def sync_device(payload):
         "server_time": iso(now()),
         "sync_after_seconds": 20 + secrets.randbelow(11),
         "channels": channels,
+        "qt_power": True,
+        "qt_screen_snapshots": True,
     }
 
 
 def receive_receipt(payload):
-    lock_account(g.device.account_id)
-    device = db.session.scalar(
-        select(Device)
-        .where(Device.id == g.device.id)
-        .execution_options(populate_existing=True)
-        .with_for_update()
-    )
-    if device.revoked_at:
-        raise APIError("device_unauthorized", "设备凭证已撤销", 401)
+    device = lock_device()
     assignment = db.session.get(Assignment, payload.assignment_id)
     if not assignment or assignment.device_id != device.id:
         raise APIError("not_found", "分配记录不存在", 404)

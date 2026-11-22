@@ -51,15 +51,19 @@ export function resultSummary(targets?: Target[] | null): string {
 export function statusAdvice(status: string, reason = ''): string {
   if (reason === 'unsupported_format') return '请升级教室客户端，确保它支持本次内容格式，然后保持同步。'
   if (status === 'blocked')
-    return /插件|plugin/i.test(reason)
-      ? '请在教室设备检查插件与课程条布局，处理冲突后保持同步。'
+    return reason === 'plugin_layout_conflict'
+      ? '请升级教室客户端并保持同步，设备会按发布配置替换课程条布局。'
       : '请在教室设备保存或退出本地编辑，解除冲突后保持同步。'
   if (status === 'failed') return '请检查教室设备的保存权限、剩余空间与客户端版本，处理后保持同步。'
   if (status === 'pending') return '请保持教室设备联网并运行同步；离线设备将在恢复连接后接收。'
   return '教室设备已确认应用本次内容。'
 }
 export function downloadJson(content: unknown, filename: string) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }))
+  downloadText(JSON.stringify(content, null, 2), filename, 'application/json')
+}
+
+export function downloadText(contents: string, filename: string, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([contents], { type }))
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename

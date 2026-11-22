@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "CalendarDay": {
+      "additionalProperties": false,
+      "properties": {
+        "special": {
+          "title": "Special",
+          "type": "boolean"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_weekday": {
+          "title": "Source Weekday",
+          "type": "integer"
+        },
+        "source_classes": {
+          "items": {
+            "$ref": "#/$defs/Course"
+          },
+          "title": "Source Classes",
+          "type": "array"
+        },
+        "classes": {
+          "items": {
+            "$ref": "#/$defs/Course"
+          },
+          "title": "Classes",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "special",
+        "source_id",
+        "source_weekday",
+        "source_classes",
+        "classes",
+        "error"
+      ],
+      "title": "CalendarDay",
+      "type": "object"
+    },
+    "Course": {
+      "additionalProperties": false,
+      "properties": {
+        "startTime": {
+          "title": "Starttime",
+          "type": "string"
+        },
+        "endTime": {
+          "title": "Endtime",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "startTime",
+        "endTime",
+        "subject"
+      ],
+      "title": "Course",
+      "type": "object"
+    },
+    "DateChange": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "week_id": {
+          "title": "Week Id",
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/CalendarDay"
+        },
+        "after": {
+          "$ref": "#/$defs/CalendarDay"
+        }
+      },
+      "required": [
+        "date",
+        "week_id",
+        "before",
+        "after"
+      ],
+      "title": "DateChange",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "preview_token": {
+      "title": "Preview Token",
+      "type": "string"
+    },
+    "profile_id": {
+      "title": "Profile Id",
+      "type": "string"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/DateChange"
+      },
+      "title": "Changes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "preview_token",
+    "profile_id",
+    "changes"
+  ],
+  "title": "OperationPreview",
+  "type": "object"
+}

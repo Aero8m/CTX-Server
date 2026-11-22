@@ -1,0 +1,15 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "monitor": {
+      "maxLength": 256,
+      "title": "Monitor",
+      "type": "string"
+    }
+  },
+  "required": [
+    "monitor"
+  ],
+  "title": "ScreenOpen",
+  "type": "object"
+}

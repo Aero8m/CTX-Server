@@ -131,6 +131,7 @@ async function makePreview() {
       device_ids: [...deviceIds.value],
       group_ids: [...groupIds.value],
       note: note.value,
+      regular_profile: true,
     }
     preview.value = await post<Preview>(
       restoreId ? `/releases/${restoreId}/rollback/preview` : '/releases/preview',
@@ -169,6 +170,7 @@ async function confirmPublish() {
         'resource_archived',
         'device_revoked',
         'no_targets',
+        'no_compatible_targets',
         'not_found',
         'validation_error',
       ].includes(reason.code)
@@ -278,6 +280,14 @@ async function confirmPublish() {
       <div class="preview-targets">
         <el-tag v-for="device in preview.devices" :key="device.id" effect="plain">{{ device.name }}</el-tag>
       </div>
+      <section v-if="preview.excluded?.length" class="publish-content">
+        <h3>未纳入本次发布</h3>
+        <ul>
+          <li v-for="device in preview.excluded" :key="device.id">
+            {{ device.name }} · {{ device.reason === 'unknown_capabilities' ? '尚未上报支持格式' : '客户端格式不兼容' }}
+          </li>
+        </ul>
+      </section>
       <section v-for="version in preview.versions" :key="version.kind" class="publish-content">
         <ContentPreview :kind="version.kind" :content="version.content" />
         <details>
@@ -294,7 +304,7 @@ async function confirmPublish() {
       ><el-button v-if="step === 0" type="primary" @click="next">下一步：选择教室</el-button
       ><el-button v-else-if="step === 1" type="primary" :loading="busy" @click="makePreview"
         >预览发布</el-button
-      ><el-button v-else type="primary" :loading="busy" @click="confirmPublish">{{
+      ><el-button v-else type="primary" :loading="busy" :disabled="!preview?.devices.length" @click="confirmPublish">{{
         uncertain ? '重试确认提交结果' : '确认发布'
       }}</el-button>
     </div>
