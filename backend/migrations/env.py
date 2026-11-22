@@ -1,8 +1,10 @@
+import hashlib
 import logging
 from logging.config import fileConfig
 
 from alembic import context
 from flask import current_app
+from sqlalchemy import text
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -88,6 +90,16 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        if connection.dialect.name == "mysql":
+            # Close the physical session after migration so its named lock is always released.
+            connection.detach()
+            database = (connectable.url.database or "").casefold()
+            lock_name = hashlib.sha256(f"ctx-server:migrate:{database}".encode()).hexdigest()
+            acquired = connection.scalar(text("SELECT GET_LOCK(:name, 10)"), {"name": lock_name})
+            if acquired != 1:
+                raise RuntimeError("Could not acquire the database migration lock; try again shortly")
+            # Commit the implicit transaction before Alembic takes over. The lock is session-scoped.
+            connection.commit()
         context.configure(connection=connection, target_metadata=get_metadata(), **conf_args)
 
         with context.begin_transaction():

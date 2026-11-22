@@ -1,13 +1,56 @@
 import os
+import runpy
+import sqlite3
+import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from ctx_server import create_app
 from ctx_server.extensions import db
 from flask_migrate import downgrade, upgrade
 from sqlalchemy import inspect, text
+
+
+def test_container_entrypoint_migrates_only_before_starting_gunicorn(tmp_path, monkeypatch):
+    backend = Path(__file__).resolve().parents[1]
+    entrypoint = backend / "entrypoint.py"
+    database = tmp_path / "test.db"
+    monkeypatch.chdir(backend)
+    monkeypatch.setenv("CTX_ENV", "development")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///" + database.as_posix())
+
+    previous = "8c7978ca2b36"
+    head = ScriptDirectory(str(backend / "migrations")).get_current_head()
+    app = create_app()
+    with app.app_context():
+        upgrade(revision=previous)
+        db.engine.dispose()
+
+    launches = []
+
+    def execvp(program, args):
+        with closing(sqlite3.connect(database)) as connection:
+            version = connection.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+        launches.append((program, args[1:], version))
+
+    monkeypatch.setattr(os, "execvp", execvp)
+    monkeypatch.setattr(sys, "argv", [str(entrypoint), "flask", "db", "current"])
+    runpy.run_path(str(entrypoint))
+    monkeypatch.setattr(sys, "argv", [str(entrypoint), "gunicorn", "wsgi:app"])
+    runpy.run_path(str(entrypoint))
+    assert launches == [("flask", ["db", "current"], previous), ("gunicorn", ["wsgi:app"], head)]
+
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("UPDATE alembic_version SET version_num = 'unknown_revision'")
+        connection.commit()
+    with pytest.raises(SystemExit) as error:
+        runpy.run_path(str(entrypoint))
+    assert error.value.code == 1
+    assert len(launches) == 2
 
 
 @pytest.mark.mysql

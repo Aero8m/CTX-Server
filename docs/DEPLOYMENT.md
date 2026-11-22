@@ -8,7 +8,7 @@
 
 ## 首次安装
 
-1. 在现有数据库创建独立库及账号。账号只需业务库权限；迁移账号需要该库的建表、索引和修改权限，不需要全局权限。
+1. 在现有数据库创建独立库及账号。API 容器启动时会用 `DATABASE_URL` 中的账号迁移数据库，该账号需要业务库的读写、建表、索引和结构修改权限。
 
 ```sql
 CREATE DATABASE ctx CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
@@ -18,17 +18,15 @@ GRANT ALL PRIVILEGES ON ctx.* TO 'ctx_user'@'适当的来源地址';
 
 2. 复制根目录 `.env.example` 为 `.env`，设置真实数据库 URL、域名和稳定密钥。可以用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成密钥。数据库用户名、密码中的 URL 特殊字符需要百分号编码。
 3. 设置 `CTX_ENV=production`、`PUBLIC_URL=https://实际域名`、`TRUSTED_HOSTS=实际域名` 和 `PROXY_HOPS=1`。缺少关键参数、使用示例密钥或使用 SQLite 时应用拒绝启动。
-4. 构建后端，单独运行迁移，再启动服务：
+4. 构建并启动后端：
 
 ```sh
-docker compose build api
-docker compose run --rm api flask --app ctx_server:create_app db upgrade
-docker compose up -d api
+docker compose up -d --build api
 docker compose ps
 docker compose logs --tail 100 api
 ```
 
-应用入口只进行有限次数连接检查，不自动迁移。迁移失败时先处理错误，不能通过跳过迁移启动业务服务。
+API 容器先检查数据库连接，再执行 `db upgrade`。迁移成功后才会启动 Gunicorn。迁移失败时容器退出，原因可在 API 日志中查看。手动执行 `docker compose run --rm api flask --app ctx_server:create_app db upgrade` 也可以单独迁移。
 
 5. 构建管理端：在 `frontend` 中执行 `npm ci`、`npm run build`，将 `frontend/dist` 的内容放入 Nginx 静态目录。也可在仓库根目录使用固定 Node 镜像导出：
 
@@ -51,9 +49,7 @@ MySQL 需要监听容器能够访问的宿主机地址，例如 Docker 网桥地
 将三个服务接入同一个受信网络；在 `.env` 设置现有网络名 `CTX_SHARED_NETWORK`，数据库 URL 使用现有 MySQL 服务名：
 
 ```sh
-docker compose -f compose.yaml -f compose.network.yaml build api
-docker compose -f compose.yaml -f compose.network.yaml run --rm api flask --app ctx_server:create_app db upgrade
-docker compose -f compose.yaml -f compose.network.yaml up -d api
+docker compose -f compose.yaml -f compose.network.yaml up -d --build api
 ```
 
 该覆盖配置取消宿主机端口发布，Nginx 上游改为 `http://ctx-api:8000`。所有后续运行、迁移和运维命令都要保留相同的两个 `-f` 参数。
@@ -92,8 +88,8 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 ## 更新与回退
 
 1. 记录当前 Git 版本、后端镜像 ID 和前端静态文件版本，备份数据库与 `.env`。
-2. 暂停写入入口，构建新镜像，用新镜像单独执行 `db upgrade`。
-3. 更新后端，确认健康检查通过，再切换完整的前端构建目录。
+2. 暂停写入入口，运行 `docker compose up -d --build api`，由新容器在启动时迁移数据库。
+3. 检查 API 日志确认迁移成功，待健康检查通过后切换完整的前端构建目录。
 4. 通过真实 HTTPS 地址检查登录、设备列表和模拟同步，再恢复入口。
 
 `pool_pre_ping` 会在连接取用时检查失效连接；连接检查有限重试。执行中的事务断线返回错误，不自动重放可能已经提交的写请求。客户端按幂等键或原回执重试。

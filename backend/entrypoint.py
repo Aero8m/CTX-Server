@@ -1,4 +1,4 @@
-"""Bounded connection check; schema changes always require an explicit CLI command."""
+"""Wait for the database and upgrade its schema before starting Gunicorn."""
 
 import os
 import sys
@@ -6,8 +6,12 @@ import time
 
 from ctx_server import create_app
 from ctx_server.extensions import db
+from flask_migrate import upgrade
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+
+if len(sys.argv) < 2:
+    sys.exit("An explicit server or migration command is required")
 
 app = create_app()
 with app.app_context():
@@ -22,7 +26,9 @@ with app.app_context():
                     "Database unavailable after 5 connection attempts; check DATABASE_URL and networking"
                 )
             time.sleep(min(2**attempt, 8))
+    if os.path.basename(sys.argv[1]) == "gunicorn":
+        print("Applying database migrations", flush=True)
+        upgrade()
+        print("Database migrations complete", flush=True)
     db.engine.dispose()
-if len(sys.argv) < 2:
-    sys.exit("An explicit server or migration command is required")
 os.execvp(sys.argv[1], sys.argv[1:])
