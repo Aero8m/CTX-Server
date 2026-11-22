@@ -141,17 +141,19 @@ async function pair(page: Page, name = '测试教室', group_id?: string) {
   const code = await api(page, 'POST', '/pairing-codes', { name, group_id: group_id || null })
   return claim(page, code.code)
 }
-async function claim(page: Page, code: string) {
+async function claim(page: Page, code: string, { sync = true }: { sync?: boolean } = {}) {
   const secret = crypto.randomBytes(32).toString('base64url')
   const response = await page.request.post('/api/v1/device/pair', {
     data: { code, claim_id: crypto.randomUUID().replaceAll('-', ''), device_secret: secret },
   })
   expect(response.status()).toBe(201)
-  const sync = await page.request.post('/api/v1/device/sync', {
-    data: { supported_formats: { profile: [1, 2], display_config: [1, 2] } },
-    headers: { Authorization: 'Bearer ' + secret },
-  })
-  expect(sync.ok()).toBeTruthy()
+  if (sync) {
+    const response = await page.request.post('/api/v1/device/sync', {
+      data: { supported_formats: { profile: [1, 2], display_config: [1, 2] } },
+      headers: { Authorization: 'Bearer ' + secret },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
   return { id: (await response.json()).data.device_id as string, secret }
 }
 async function receipt(
@@ -381,7 +383,7 @@ test('new teacher registers, edits a visual timetable, connects a classroom and 
   })
   await page.getByRole('link', { name: '教室设备', exact: true }).click()
   await page.getByRole('button', { name: '连接教室', exact: true }).click()
-  await expect(page.getByRole('dialog').getByText(/桌面客户端尚未接入云同步/)).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '连接教室设备' })).toBeVisible()
   await page.getByPlaceholder('例如：高一（1）班教室').fill('测试教室')
   await page.getByRole('button', { name: '生成配对码', exact: true }).click()
   await expect(page.getByRole('dialog').getByText('等待教室设备输入配对码…')).toBeVisible()
@@ -598,7 +600,8 @@ test('publishes display only, reports blocked and failed results, restores conte
 }) => {
   await login(page)
   const content = await resource(page, 'display_config')
-  const device = await pair(page)
+  const code = await api(page, 'POST', '/pairing-codes', { name: '测试教室' })
+  const device = await claim(page, code.code, { sync: false })
   await previewWithDevice(page, content)
   await page.getByRole('button', { name: '确认发布', exact: true }).click()
   await expect(page).toHaveURL(/\/releases\/[a-f0-9]+$/)
@@ -606,11 +609,11 @@ test('publishes display only, reports blocked and failed results, restores conte
   const release = await api<ReleaseView>(page, 'GET', `/releases/${releaseId}`)
   expect(release.versions.map((v) => v.kind)).toEqual(['display_config'])
   await expect(page.getByText('设备离线', { exact: true })).toBeVisible()
-  await receipt(page, device.secret, { display_config: { result: 'blocked', reason: 'plugin_conflict' } })
+  await receipt(page, device.secret, { display_config: { result: 'blocked', reason: 'plugin_layout_conflict' } })
   await page.getByRole('button', { name: '刷新结果' }).click()
   await expect(page.getByTestId('release-summary')).toHaveText('1 间需要处理')
   await page.getByText('查看课表与客户端配置的结果', { exact: true }).click()
-  await expect(page.getByText(/请在教室设备检查插件/)).toBeVisible()
+  await expect(page.getByText(/请升级教室客户端并保持同步/)).toBeVisible()
   await receipt(page, device.secret, {
     display_config: { result: 'failed', reason: 'save_failed', attempt: 2 },
   })
