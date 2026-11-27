@@ -6,9 +6,16 @@ ClassTopLand Next 的账号、设备、课表与展示配置管理服务。提�
 
 ## 本地启动
 
-需要 Python 3.13+、Node.js 24、MySQL 8.0+。Python 3.14 和 MySQL 8.4.6 已在本机验证。SQLite 只用于快速开发和非并发测试，不能替代 MySQL 验收。
+需要 Python 3.13+、Node.js 24 和 npm。在仓库根目录执行对应命令。
 
-在仓库根目录执行以下 PowerShell 命令：
+- Windows：`.\dev.cmd`，也可以在资源管理器中双击 `dev.cmd`。
+- Linux：`bash dev.sh`。
+
+脚本会在缺少依赖时安装，默认使用 Flask 实例目录下的 `ctx-development.db`（SQLite）。执行数据库迁移后，在同一终端启动 Flask 和 Vite，按 Ctrl+C 停止两者。打开 [本地管理端](http://127.0.0.1:5173) 即可使用。Vite 将 `/api/` 代理到 `127.0.0.1:5000`。如需使用已创建的 MySQL 开发库，在运行脚本前设置当前终端的 `DATABASE_URL`。
+
+### 手动启动
+
+MySQL 验收需要 MySQL 8.0+。下面是手动连接 MySQL 开发库的 PowerShell 命令。
 
 ```powershell
 python -m venv .venv
@@ -65,6 +72,8 @@ docker compose -f compose.test.yaml up -d --wait
 在网页导入或新建 `examples/profiles/minimal.json` 对应的课表档案、保存展示配置并发布，模拟设备会下载、保存并发送回执。状态目录包含设备凭证和最后应用内容，应保留在该设备上；同一目录不能同时运行两个模拟进程。
 
 故障演示使用 `--block-local-edit`、`--fail-save`、`--drop-receipt`、`--repeat-receipt` 或 `--offline`。去掉故障参数并重新运行即可验证恢复。`--drop-receipt` 保留待发送回执，下一次正常启动会先补发。
+
+在模拟设备命令上加 `--simulate-updates`，即可在设备详情或「分组运维」发起远程更新，并通过「我的配置 → 自动更新」发布开关。模拟设备初始运行 Build 1，默认可更新到 Build 2。用 `--available-build` 指定其他目标，用 `--fail-update` 模拟安装失败。现有 Qt 客户端需支持新协议后才能接收这些操作。详见 [设备协议](docs/DEVICE_PROTOCOL.md)。
 
 ## 测试和构建
 

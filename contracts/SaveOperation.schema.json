@@ -48,7 +48,8 @@
             "restart_app",
             "activate_cloud",
             "shutdown_system",
-            "restart_system"
+            "restart_system",
+            "update_app"
           ],
           "title": "Action",
           "type": "string"

@@ -1,30 +1,41 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { CircleClose, Connection, EditPen, FolderOpened, Promotion } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { all, get, patch, post } from '../api'
 import { useRefresh } from '../useRefresh'
 import { useUnsaved } from '../useUnsaved'
 import type { Device, Group, Page, Release } from '../types'
-import type { DeviceOperationsView } from '../wire'
-import { formatTime, kindLabel, statusLabel } from '../types'
+import type { DeviceOperationsView, OperationView } from '../wire'
+import {
+  formatTime,
+  kindLabel,
+  operationActionLabels,
+  operationStatusLabel,
+  statusLabel,
+} from '../types'
 import { statusAdvice } from '../workflow'
 import ChannelStatus from '../components/ChannelStatus.vue'
 import LoadNotice from '../components/LoadNotice.vue'
 import DeviceOperations from '../components/DeviceOperations.vue'
 import PairingWizard from '../components/PairingWizard.vue'
+
 const route = useRoute(),
   device = ref<Device>(),
   operations = ref<DeviceOperationsView>(),
   groups = ref<Group[]>([]),
   releases = ref<Release[]>([]),
+  groupOpen = ref(false),
   groupId = ref(''),
   serverGroup = ref(''),
   saving = ref(false),
   repairing = ref(false),
   actionError = ref('')
 const dirty = computed(() => !!device.value && groupId.value !== serverGroup.value)
-useUnsaved(dirty, saving)
+const confirmDiscardGroup = useUnsaved(dirty, saving)
+const groupName = computed(() => groups.value.find((group) => group.id === serverGroup.value)?.name)
+const telemetry = computed(() => operations.value?.telemetry)
 const refresh = useRefresh(async (options) => {
   const [d, g, r, o] = await Promise.all([
     get<Device>(`/devices/${route.params.id}`, options),
@@ -40,7 +51,17 @@ const refresh = useRefresh(async (options) => {
   operations.value = o
 })
 const { error, loading, ready } = refresh
+function openGroup() {
+  actionError.value = ''
+  groupOpen.value = true
+}
+async function closeGroup(done: () => void) {
+  if (!(await confirmDiscardGroup())) return
+  groupId.value = serverGroup.value
+  done()
+}
 async function rename() {
+  actionError.value = ''
   let name: string
   try {
     const result = await ElMessageBox.prompt('教室名称', '重命名教室', {
@@ -60,11 +81,13 @@ async function rename() {
   }
 }
 async function saveGroup() {
+  if (!dirty.value || saving.value) return
   saving.value = true
   actionError.value = ''
   try {
     await patch(`/devices/${route.params.id}`, { group_id: groupId.value || null })
     serverGroup.value = groupId.value
+    groupOpen.value = false
     ElMessage.success('分组已更新')
     await refresh()
   } catch (reason) {
@@ -74,6 +97,7 @@ async function saveGroup() {
   }
 }
 async function revoke() {
+  actionError.value = ''
   try {
     await ElMessageBox.confirm(
       '撤销后此设备无法再同步，已应用内容会留在本机。重新连接需要配对。',
@@ -94,95 +118,294 @@ async function revoke() {
 <template>
   <router-link to="/devices" class="text-link">← 返回教室列表</router-link>
   <LoadNotice :error="error" :loading="loading" @retry="refresh" />
-  <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" role="alert" />
+  <el-alert
+    v-if="actionError && !groupOpen"
+    :title="actionError"
+    type="error"
+    :closable="false"
+    role="alert"
+  />
   <template v-if="ready && device">
     <section class="panel">
-      <div class="section-title">
+      <div class="section-title device-summary-title">
         <h2>{{ device.name }}</h2>
-        <div class="table-actions">
-          <el-button @click="repairing = true">重新配对</el-button>
-          <el-button @click="rename">重命名</el-button
-          ><router-link v-if="!device.revoked_at" :to="`/publish?device=${device.id}`"
-            ><el-button type="primary">发布到这里</el-button></router-link
+        <div class="table-actions device-summary-actions">
+          <el-button :icon="FolderOpened" aria-haspopup="dialog" @click="openGroup">调整分组</el-button>
+          <el-button :icon="EditPen" aria-haspopup="dialog" @click="rename">重命名</el-button>
+          <el-button :icon="Connection" aria-haspopup="dialog" @click="repairing = true">重新配对</el-button>
+          <el-button
+            type="danger"
+            plain
+            :icon="CircleClose"
+            aria-haspopup="dialog"
+            :disabled="!!device.revoked_at"
+            @click="revoke"
           >
+            {{ device.revoked_at ? '连接已撤销' : '撤销设备连接' }}
+          </el-button>
+          <router-link
+            v-if="!device.revoked_at"
+            :to="`/publish?device=${device.id}`"
+            custom
+            v-slot="{ href, navigate }"
+          >
+            <el-button tag="a" type="primary" :icon="Promotion" :href="href" @click="navigate">
+              发布到这里
+            </el-button>
+          </router-link>
         </div>
       </div>
-      <p>
-        <el-tag :type="device.online ? 'success' : 'info'">{{
-          device.revoked_at ? '连接已撤销' : device.online ? '在线' : '离线'
-        }}</el-tag>
-        最近同步：{{ formatTime(device.last_seen_at) }}
-      </p>
+      <div class="device-summary-meta">
+        <el-tag :type="device.online && !device.revoked_at ? 'success' : 'info'">
+          {{ device.revoked_at ? '连接已撤销' : device.online ? '在线' : '离线' }}
+        </el-tag>
+        <span>最近同步：{{ formatTime(device.last_seen_at) }}</span>
+        <span>分组：{{ groupName || '暂不分组' }}</span>
+      </div>
       <p v-if="!device.online && !device.revoked_at" class="form-hint">
         离线时保留最后成功应用的内容，联网后继续接收更新。
       </p>
-      <div class="toolbar">
-        <el-select v-model="groupId" clearable placeholder="暂不分组" style="width: 220px"
-          ><el-option
-            v-for="group in groups"
-            :key="group.id"
-            :label="group.name"
-            :value="group.id" /></el-select
-        ><el-button :loading="saving" :disabled="!dirty" @click="saveGroup">保存分组</el-button>
+      <div class="sync-channels">
+        <div v-for="channel in device.channels" :key="channel.kind" class="sync-channel">
+          <div class="sync-channel-title">
+            <h3>{{ kindLabel(channel.kind) }}</h3>
+            <ChannelStatus :channel="channel.generation ? channel : undefined" />
+          </div>
+          <div>
+            <p class="form-hint">
+              {{
+                channel.generation ? statusAdvice(channel.status, channel.reason) : '发布后可查看应用状态。'
+              }}
+            </p>
+            <p v-if="channel.reason" :class="channel.status === 'applied' ? 'form-hint' : 'field-error'">
+              设备报告：{{ channel.reason }}
+            </p>
+          </div>
+        </div>
       </div>
     </section>
-    <div class="detail-grid">
-      <section v-for="channel in device.channels" :key="channel.kind" class="panel">
-        <div class="section-title">
-          <h2>{{ kindLabel(channel.kind) }}</h2>
-          <ChannelStatus v-if="channel.generation" :channel="channel" /><el-tag v-else type="info"
-            >尚未发布</el-tag
-          >
-        </div>
-        <p>
+
+    <section v-if="operations" v-show="!device.revoked_at" class="panel">
+      <h2>教室工具</h2>
+      <div class="table-actions">
+        <DeviceOperations
+          :device-id="device.id"
+          :data="operations"
+          :online="device.online"
+          :revoked="!!device.revoked_at"
+          @refresh="refresh"
+        />
+      </div>
+    </section>
+
+    <div class="device-records">
+      <section class="panel" aria-labelledby="device-runtime-heading">
+        <h2 id="device-runtime-heading">设备运行状态</h2>
+        <p v-if="telemetry?.build?.id">
+          Build {{ telemetry.build.id }} · {{ telemetry.build.type }}
+          <span v-if="telemetry.build.built_at"> · {{ formatTime(telemetry.build.built_at) }}</span>
+        </p>
+        <p v-if="telemetry?.build?.commit" class="id-text">{{ telemetry.build.commit }}</p>
+        <p v-if="operations?.reported_at">客户端最后上报 {{ formatTime(operations.reported_at) }}</p>
+        <p v-if="telemetry?.monitors?.length">
+          显示器 {{ telemetry.monitors.map((screen) => screen.name).join('、') }}
+        </p>
+        <p v-if="telemetry?.plugins?.length">
+          插件
           {{
-            channel.generation
-              ? statusAdvice(channel.status, channel.reason)
-              : '发布内容到这间教室后，这里会显示是否生效。'
+            telemetry.plugins
+              .map((plugin) => `${plugin.id}（${plugin.running ? '运行中' : '未运行'}）`)
+              .join('、')
           }}
         </p>
-        <p v-if="channel.reason" :class="channel.status === 'applied' ? 'form-hint' : 'field-error'">
-          设备报告：{{ channel.reason }}
-        </p>
-        <details>
-          <summary>技术详情</summary>
+        <p v-if="!telemetry" class="form-hint">等待新版客户端上报运行状态。</p>
+      </section>
+      <section class="panel" aria-labelledby="device-releases-heading">
+        <h2 id="device-releases-heading">最近发布</h2>
+        <div v-if="releases.length" class="device-release-list">
+          <router-link
+            v-for="item in releases"
+            :key="item.id"
+            :to="`/releases/${item.id}`"
+            class="release-row"
+          >
+            <strong>{{ item.note || '课表与展示更新' }}</strong>
+            <span class="muted">{{ formatTime(item.created_at) }} →</span>
+          </router-link>
+        </div>
+        <p v-else class="form-hint">还没有向这间教室发布内容。</p>
+      </section>
+      <section class="panel device-records-wide" aria-labelledby="device-operations-heading">
+        <h2 id="device-operations-heading">近期操作</h2>
+        <el-table v-if="operations?.operations.length" :data="operations.operations" max-height="320">
+          <el-table-column label="操作" min-width="120">
+            <template #default="{ row }">
+              {{ operationActionLabels[row.action as OperationView['action']] }}
+            </template>
+          </el-table-column>
+          <el-table-column label="日期" min-width="110">
+            <template #default="{ row }">{{ row.dates.join('、') }}</template>
+          </el-table-column>
+          <el-table-column label="状态" min-width="140">
+            <template #default="{ row }">
+              {{ operationStatusLabel(row) }}
+              <span v-if="row.target_build"> · Build {{ row.installed_build ?? row.target_build }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reason" label="设备报告" min-width="150" />
+          <el-table-column label="更新时间" min-width="170">
+            <template #default="{ row }">{{ formatTime(row.updated_at) }}</template>
+          </el-table-column>
+        </el-table>
+        <p v-else class="form-hint">暂无设备操作。</p>
+      </section>
+      <section class="panel device-records-wide" aria-labelledby="device-connection-heading">
+        <h2 id="device-connection-heading">连接信息与技术记录</h2>
+        <p class="id-text">设备 ID：{{ device.id }}</p>
+        <p>客户端版本：{{ device.client_version || '未上报' }}</p>
+        <details v-for="channel in device.channels" :key="channel.kind" class="sync-details">
+          <summary>{{ kindLabel(channel.kind) }}版本详情</summary>
           <p class="id-text">目标版本：{{ channel.target_version_id || '—' }}</p>
           <p>目标代次 {{ channel.generation }} · 已应用代次 {{ channel.applied_generation }}</p>
           <p class="id-text">已应用版本：{{ channel.applied_version_id || '—' }}</p>
         </details>
+        <h3>同步回执</h3>
+        <el-table v-if="device.receipts?.length" :data="device.receipts" max-height="320">
+          <el-table-column label="类型" width="110">
+            <template #default="{ row }">{{ kindLabel(row.kind) }}</template>
+          </el-table-column>
+          <el-table-column prop="generation" label="代次" width="70" />
+          <el-table-column prop="attempt" label="尝试" width="70" />
+          <el-table-column label="结果" width="110">
+            <template #default="{ row }">{{ statusLabel(row.result) }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="设备报告" min-width="150" />
+          <el-table-column label="时间" min-width="170">
+            <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+          </el-table-column>
+        </el-table>
+        <p v-else class="form-hint">暂无同步回执。</p>
       </section>
     </div>
-    <DeviceOperations v-if="operations" :device-id="device.id" :data="operations"
-      :online="device.online" :revoked="!!device.revoked_at" @refresh="refresh" />
-    <section class="panel">
-      <h2>最近发布</h2>
-      <router-link v-for="item in releases" :key="item.id" :to="`/releases/${item.id}`" class="release-row"
-        ><strong>{{ item.note || '课表与展示更新' }}</strong
-        ><span class="muted">{{ formatTime(item.created_at) }} →</span></router-link
-      ><el-empty v-if="!releases.length" description="还没有向这间教室发布内容" :image-size="60" />
-    </section>
+
     <PairingWizard v-model="repairing" :target="device" @connected="refresh" />
-    <details class="panel">
-      <summary>连接信息与技术记录</summary>
-      <p class="id-text">设备 ID：{{ device.id }}</p>
-      <p>客户端版本：{{ device.client_version || '未上报' }}</p>
-      <el-table :data="device.receipts || []"
-        ><el-table-column label="类型" width="110"
-          ><template #default="{ row }">{{ kindLabel(row.kind) }}</template></el-table-column
-        ><el-table-column prop="generation" label="代次" width="70" /><el-table-column
-          prop="attempt"
-          label="尝试"
-          width="70"
-        /><el-table-column label="结果" width="110"
-          ><template #default="{ row }">{{ statusLabel(row.result) }}</template></el-table-column
-        ><el-table-column prop="reason" label="设备报告" min-width="150" /><el-table-column
-          label="时间"
-          min-width="170"
-          ><template #default="{ row }">{{ formatTime(row.created_at) }}</template></el-table-column
-        ></el-table
-      ><el-button type="danger" plain :disabled="!!device.revoked_at" @click="revoke">{{
-        device.revoked_at ? '连接已撤销' : '撤销设备连接'
-      }}</el-button>
-    </details>
+    <el-dialog
+      v-model="groupOpen"
+      title="调整分组"
+      width="520px"
+      :before-close="closeGroup"
+      :close-on-click-modal="false"
+      append-to-body
+      destroy-on-close
+    >
+      <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" role="alert" />
+      <el-form label-position="top" :disabled="saving" @submit.prevent="saveGroup">
+        <el-form-item label="教室分组">
+          <el-select v-model="groupId" clearable placeholder="暂不分组" aria-label="教室分组">
+            <el-option v-for="group in groups" :key="group.id" :label="group.name" :value="group.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="closeGroup(() => (groupOpen = false))">取消</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!dirty" @click="saveGroup">
+          保存分组
+        </el-button>
+      </template>
+    </el-dialog>
   </template>
 </template>
+
+<style scoped>
+.device-summary-title {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.device-summary-title h2,
+.device-summary-meta {
+  overflow-wrap: anywhere;
+}
+.device-summary-actions {
+  justify-content: flex-end;
+}
+.device-summary-meta,
+.sync-channel-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.device-summary-meta {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.sync-channels {
+  margin-top: 16px;
+}
+.sync-channel {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  overflow-wrap: anywhere;
+}
+.sync-channel + .sync-channel {
+  margin-top: 12px;
+}
+.sync-channel h3,
+.sync-channel p {
+  margin: 0;
+}
+.sync-channel h3 {
+  font-size: 14px;
+}
+.sync-details {
+  margin-top: 8px;
+}
+.device-records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 22px;
+  overflow-wrap: anywhere;
+}
+.device-records > .panel {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.device-records-wide {
+  grid-column: 1 / -1;
+}
+.device-records h2,
+.device-records h3 {
+  margin-bottom: 12px;
+}
+.device-records h3 {
+  font-size: 14px;
+}
+.device-records p:last-child {
+  margin-bottom: 0;
+}
+.device-release-list {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.device-release-list .release-row {
+  padding-block: 8px;
+}
+@media (max-width: 900px) {
+  .device-records {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 550px) {
+  .device-summary-actions {
+    justify-content: flex-start;
+  }
+  .sync-channel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

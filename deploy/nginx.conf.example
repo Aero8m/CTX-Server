@@ -43,6 +43,8 @@ server {
         try_files $uri =404;
     }
     location / {
+        # Vue history routes (for example /devices and /profiles) need index.html on refresh.
+        # Keep this fallback in the HTTPS site; /api/ and /assets/ retain their own handling.
         try_files $uri $uri/ /index.html;
         expires -1;
     }

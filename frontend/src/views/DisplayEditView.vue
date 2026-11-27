@@ -32,6 +32,7 @@ const items = [
   { id: 'countdown', label: '桌面倒计时', icon: 'timer' },
   { id: 'windows', label: '窗口拦截', icon: 'shield' },
   { id: 'plugins', label: '插件', icon: 'plugin' },
+  { id: 'updates', label: '自动更新', icon: 'switch' },
 ]
 const snapshot = () => JSON.stringify({ name: name.value, config: config.value })
 const dirty = computed(() => !!baseline.value && snapshot() !== baseline.value)
@@ -40,7 +41,7 @@ function apply(resource?: Resource) {
   if (resource && (resource.kind !== 'display_config' || !resource.content))
     throw new Error('该资源不是可编辑的客户端配置')
   const version = resource?.content?.schema_version
-  if (version !== undefined && version !== 1 && version !== 2)
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 4)
     throw new Error('此配置的格式已停用。可在「我的配置」下载原始 JSON，或新建配置。')
   selected.value = resource
   name.value = resource?.name || '新的配置'

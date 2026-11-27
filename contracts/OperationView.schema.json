@@ -16,7 +16,8 @@
         "restart_app",
         "activate_cloud",
         "shutdown_system",
-        "restart_system"
+        "restart_system",
+        "update_app"
       ],
       "title": "Action",
       "type": "string"
@@ -30,7 +31,9 @@
         "expired",
         "failed",
         "accepted",
-        "restarting"
+        "restarting",
+        "updating",
+        "up_to_date"
       ],
       "title": "Status",
       "type": "string"
@@ -53,6 +56,34 @@
     "updated_at": {
       "title": "Updated At",
       "type": "string"
+    },
+    "target_build": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Build"
+    },
+    "installed_build": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Installed Build"
     }
   },
   "required": [

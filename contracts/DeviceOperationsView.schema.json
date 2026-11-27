@@ -192,7 +192,8 @@
             "restart_app",
             "activate_cloud",
             "shutdown_system",
-            "restart_system"
+            "restart_system",
+            "update_app"
           ],
           "title": "Action",
           "type": "string"
@@ -206,7 +207,9 @@
             "expired",
             "failed",
             "accepted",
-            "restarting"
+            "restarting",
+            "updating",
+            "up_to_date"
           ],
           "title": "Status",
           "type": "string"
@@ -229,6 +232,34 @@
         "updated_at": {
           "title": "Updated At",
           "type": "string"
+        },
+        "target_build": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Build"
+        },
+        "installed_build": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Installed Build"
         }
       },
       "required": [
@@ -426,6 +457,33 @@
       "title": "ReminderRule",
       "type": "object"
     },
+    "SoftwareUpdateTelemetry": {
+      "additionalProperties": false,
+      "properties": {
+        "build_number": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Build Number",
+          "type": "integer"
+        },
+        "automatic_updates": {
+          "title": "Automatic Updates",
+          "type": "boolean"
+        },
+        "instance_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Instance Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "build_number",
+        "automatic_updates",
+        "instance_id"
+      ],
+      "title": "SoftwareUpdateTelemetry",
+      "type": "object"
+    },
     "Subject": {
       "additionalProperties": false,
       "properties": {
@@ -543,6 +601,17 @@
           ],
           "default": null,
           "title": "Boot Id"
+        },
+        "software_update": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SoftwareUpdateTelemetry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "title": "Telemetry",
@@ -672,6 +741,10 @@
     "screen_available": {
       "title": "Screen Available",
       "type": "boolean"
+    },
+    "update_available": {
+      "title": "Update Available",
+      "type": "boolean"
     }
   },
   "required": [
@@ -679,7 +752,8 @@
     "reported_at",
     "operations",
     "power_available",
-    "screen_available"
+    "screen_available",
+    "update_available"
   ],
   "title": "DeviceOperationsView",
   "type": "object"

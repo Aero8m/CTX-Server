@@ -161,6 +161,11 @@
       "default": false,
       "title": "Qt Screen Snapshots",
       "type": "boolean"
+    },
+    "qt_update": {
+      "default": false,
+      "title": "Qt Update",
+      "type": "boolean"
     }
   },
   "required": [

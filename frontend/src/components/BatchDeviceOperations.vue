@@ -2,25 +2,32 @@
 import { computed, ref, watch } from 'vue'
 import { all, request } from '../api'
 import type { Device, Group } from '../types'
-import type { OperationPreview, OperationRequest } from '../wire'
+import { operationStatusLabel } from '../types'
+import type { OperationPreview, OperationRequest, OperationView } from '../wire'
 
 const open = defineModel<boolean>({ required: true })
 defineProps<{ groups: Group[] }>()
-const action = ref<'notify' | 'restart_app' | 'shutdown_system' | 'restart_system'>('notify')
-const group = ref('')
-const message = ref('')
-const busy = ref(false)
-const error = ref('')
-const prepared = ref<OperationRequest>()
-type Target = { device: Device; reply?: OperationPreview; id: string; issue?: string; submitted?: boolean }
-const targets = ref<Target[]>([])
-const canSubmit = computed(() => targets.value.some((target) => target.reply && !target.submitted))
 const actionLabels = {
   notify: '发送通知',
   restart_app: '重启应用',
   shutdown_system: '关闭 Windows',
   restart_system: '重启 Windows',
+  update_app: '远程更新',
 }
+const action = ref<keyof typeof actionLabels>('notify')
+const group = ref('')
+const message = ref('')
+const busy = ref(false)
+const error = ref('')
+const prepared = ref<OperationRequest>()
+type Target = { device: Device; reply?: OperationPreview; id: string; issue?: string; task?: OperationView }
+const targets = ref<Target[]>([])
+const canSubmit = computed(() => targets.value.some((target) => target.reply && !target.task))
+const activeUpdates = computed(() =>
+  targets.value.filter(
+    ({ task }) => task?.action === 'update_app' && (task.status === 'pending' || task.status === 'updating'),
+  ),
+)
 
 watch(open, (value) => {
   if (!value) {
@@ -72,10 +79,10 @@ async function submit() {
   busy.value = true
   try {
     await withTargets(
-      targets.value.filter((item) => item.reply && !item.submitted),
+      targets.value.filter((item) => item.reply && !item.task),
       async (target) => {
         try {
-          await request(`/devices/${target.device.id}/operations`, {
+          target.task = await request<OperationView>(`/devices/${target.device.id}/operations`, {
             method: 'POST',
             background: true,
             body: JSON.stringify({
@@ -84,13 +91,32 @@ async function submit() {
               operation: prepared.value,
             }),
           })
-          target.submitted = true
           target.issue = undefined
         } catch (reason) {
           target.issue = reason instanceof Error ? reason.message : '提交失败'
         }
       },
     )
+  } finally {
+    busy.value = false
+  }
+}
+
+async function refreshResults() {
+  busy.value = true
+  try {
+    await withTargets(activeUpdates.value, async (target) => {
+      if (!target.task) return
+      try {
+        target.task = await request<OperationView>(
+          `/devices/${target.device.id}/operations/${target.task.id}`,
+          { background: true },
+        )
+        target.issue = undefined
+      } catch (reason) {
+        target.issue = reason instanceof Error ? reason.message : '无法刷新设备结果'
+      }
+    })
   } finally {
     busy.value = false
   }
@@ -125,17 +151,38 @@ async function submit() {
     <template v-else>
       <h3>{{ actionLabels[action] }}</h3>
       <p v-if="action === 'notify'">{{ prepared.message }}</p>
+      <p v-if="action === 'update_app'">
+        设备发现新版本后会尝试安装并重启应用。Windows 可能要求在设备上授权。
+      </p>
       <el-table :data="targets" max-height="360">
-        <el-table-column label="设备" prop="device.name" />
+        <el-table-column label="设备">
+          <template #default="{ row }">
+            <router-link
+              v-if="row.task?.action === 'update_app'"
+              :to="`/devices/${row.device.id}`"
+              class="text-link"
+            >{{ row.device.name }}</router-link>
+            <span v-else>{{ row.device.name }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="结果">
           <template #default="{ row }">
-            {{ row.submitted ? '已提交，待设备回执' : row.issue || (row.reply ? '待确认' : '正在检查') }}
+            <template v-if="row.task?.action === 'update_app'">
+              {{ operationStatusLabel(row.task) }}
+              <span v-if="row.task.target_build"> · Build {{ row.task.installed_build ?? row.task.target_build }}</span>
+              <div v-if="row.task.reason">{{ row.task.reason }}</div>
+              <div v-if="row.issue">{{ row.issue }}</div>
+            </template>
+            <template v-else>
+              {{ row.task ? '已提交，待设备回执' : row.issue || (row.reply ? '待确认' : '正在检查') }}
+            </template>
           </template>
         </el-table-column>
       </el-table>
     </template>
     <template #footer>
       <el-button :disabled="busy" @click="open = false">关闭</el-button>
+      <el-button v-if="activeUpdates.length" :disabled="busy" @click="refreshResults">刷新更新结果</el-button>
       <el-button
         v-if="!prepared"
         type="primary"

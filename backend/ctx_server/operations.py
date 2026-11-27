@@ -12,7 +12,17 @@ from sqlalchemy import select, update
 from .errors import APIError
 from .extensions import db
 from .models import Device, DeviceOperation, DeviceTelemetry, iso, now
-from .schemas import ID, Course, NativeProfile, Wire, canonical, nonblank, resolve_profile, valid_date
+from .schemas import (
+    ID,
+    Course,
+    NativeProfile,
+    Positive,
+    Wire,
+    canonical,
+    nonblank,
+    resolve_profile,
+    valid_date,
+)
 from .security import digest, lock_account, lock_device, owned
 from .services import audit
 
@@ -27,9 +37,14 @@ Action = Literal[
     "activate_cloud",
     "shutdown_system",
     "restart_system",
+    "update_app",
 ]
-Status = Literal["pending", "blocked", "applied", "conflict", "expired", "failed", "accepted", "restarting"]
+Status = Literal[
+    "pending", "blocked", "applied", "conflict", "expired", "failed", "accepted", "restarting",
+    "updating", "up_to_date",
+]
 PENDING = ("pending", "blocked")
+ACTIVE_UPDATE = ("pending", "updating")
 SCHEDULE_ACTIONS = ("reschedule", "clear", "swap", "substitute", "restore")
 POWER_ACTIONS = ("shutdown_system", "restart_system")
 WeekId = Annotated[str, Field(max_length=128)]
@@ -52,6 +67,12 @@ class PluginState(Wire):
     running: bool
 
 
+class SoftwareUpdateTelemetry(Wire):
+    build_number: Positive
+    automatic_updates: bool
+    instance_id: ID
+
+
 class Telemetry(Wire):
     build: BuildInfo = Field(default_factory=BuildInfo)
     profile_id: Annotated[str, Field(max_length=128)] = ""
@@ -66,6 +87,7 @@ class Telemetry(Wire):
     screen_snapshots: bool = False
     power_control: bool = False
     boot_id: ID | None = None
+    software_update: SoftwareUpdateTelemetry | None = None
 
     @field_validator("calendar", mode="before")
     @classmethod
@@ -120,9 +142,10 @@ class SaveOperation(Wire):
 
 
 class OperationResult(Wire):
-    status: Literal["blocked", "applied", "conflict", "expired", "failed", "accepted"]
+    status: Literal["blocked", "applied", "conflict", "expired", "failed", "accepted", "updating", "up_to_date"]
     reason: Annotated[str, Field(max_length=1000)] = ""
     boot_id: ID | None = None
+    target_build: Positive | None = None
 
 
 class CalendarDay(Wire):
@@ -155,6 +178,8 @@ class OperationView(Wire):
     dates: list[str]
     created_at: str
     updated_at: str
+    target_build: Positive | None = None
+    installed_build: Positive | None = None
 
 
 class DeviceOperationsView(Wire):
@@ -163,6 +188,7 @@ class DeviceOperationsView(Wire):
     operations: list[OperationView]
     power_available: bool
     screen_available: bool
+    update_available: bool
 
 
 class DeviceTask(OperationView):
@@ -311,12 +337,43 @@ def _power_available(device, telemetry):
     )
 
 
+def _update_unavailable(device, telemetry):
+    cutoff = now() - timedelta(seconds=90)
+    if device.revoked_at:
+        return "教室连接已撤销"
+    if not device.last_seen_at or device.last_seen_at <= cutoff:
+        return "设备离线，请等待设备上线后再远程更新"
+    if not telemetry or telemetry.reported_at <= cutoff or not telemetry.snapshot.get("software_update"):
+        return "当前设备尚未上报远程更新能力"
+    return ""
+
+
+def _active_update(device_id):
+    return (
+        DeviceOperation.device_id == device_id,
+        DeviceOperation.payload["operation"]["action"].as_string() == "update_app",
+        DeviceOperation.status.in_(ACTIVE_UPDATE),
+    )
+
+
+def _ensure_update_idle(device_id):
+    if db.session.scalar(
+        select(DeviceOperation.id)
+        .where(*_active_update(device_id), DeviceOperation.expires_at > now())
+        .limit(1)
+    ):
+        raise APIError("operation_pending", "该设备还有未完成的更新任务", 409)
+
+
 def _prepare(device, operation):
     telemetry = db.session.get(DeviceTelemetry, device.id)
     action = operation.action
     if action in POWER_ACTIONS:
         if not _power_available(device, telemetry):
             raise APIError("power_unavailable", "等待支持电源操作的 Windows 客户端上线", 409)
+    elif action == "update_app":
+        if reason := _update_unavailable(device, telemetry):
+            raise APIError("update_unavailable", reason, 409)
     elif telemetry is None:
         raise APIError("unsupported_operation", "等待新版客户端连接并上报设备状态", 409)
     changes, profile_id = [], ""
@@ -337,12 +394,17 @@ def _prepare(device, operation):
         expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
     request = operation.model_dump()
     body = {"operation": request, "profile_id": profile_id, "changes": changes}
-    token = digest("operation:" + canonical({"device": device.id, **body}))
+    preview = {"device": device.id, **body}
+    if action == "update_app":
+        preview["credential_hash"] = device.credential_hash
+    token = digest("operation:" + canonical(preview))
     return body, token, expires_at
 
 
 def preview(device_id, operation):
     body, token, _ = _prepare(_owned_device(device_id), operation)
+    if operation.action == "update_app":
+        _ensure_update_idle(device_id)
     return {"preview_token": token, "profile_id": body["profile_id"], "changes": body["changes"]}
 
 
@@ -367,10 +429,27 @@ def _expire(device_id):
             status="accepted", reason="Windows 已接受重启请求，客户端未在确认时限内重新签到", updated_at=now()
         )
     )
+    db.session.execute(
+        update(DeviceOperation)
+        .where(
+            DeviceOperation.device_id == device_id,
+            DeviceOperation.status == "updating",
+            DeviceOperation.expires_at <= now(),
+        )
+        .values(status="expired", reason="客户端未在时限内确认更新结果", updated_at=now())
+    )
+
+
+def stop_updates(device_id, reason):
+    db.session.execute(
+        update(DeviceOperation)
+        .where(*_active_update(device_id), DeviceOperation.expires_at > now())
+        .values(status="failed", reason=reason, updated_at=now())
+    )
 
 
 def _view(task):
-    return {
+    view = {
         "id": task.id,
         "action": task.payload["operation"]["action"],
         "dates": [change["date"] for change in task.payload["changes"]],
@@ -379,6 +458,11 @@ def _view(task):
         "created_at": iso(task.created_at),
         "updated_at": iso(task.updated_at),
     }
+    if view["action"] == "update_app":
+        for key in ("target_build", "installed_build"):
+            if key in task.payload:
+                view[key] = task.payload[key]
+    return view
 
 
 def enqueue(device_id, request):
@@ -393,11 +477,18 @@ def enqueue(device_id, request):
     if previous:
         if previous.payload["operation"] != request.operation.model_dump():
             raise APIError("idempotency_conflict", "该请求 ID 已用于另一项操作", 409)
+        if request.operation.action == "update_app":
+            _expire(device.id)
         return _view(previous)
     body, token, expires_at = _prepare(device, request.operation)
     if not secrets.compare_digest(token, request.preview_token):
-        raise APIError("preview_changed", "设备课表已变化，请重新预览", 409)
+        message = (
+            "设备连接已变化，请重新预览" if request.operation.action == "update_app" else "设备课表已变化，请重新预览"
+        )
+        raise APIError("preview_changed", message, 409)
     _expire(device.id)
+    if request.operation.action == "update_app":
+        _ensure_update_idle(device.id)
     dates = {change["date"] for change in body["changes"]}
     active = db.session.scalars(
         select(DeviceOperation).where(
@@ -452,8 +543,18 @@ def detail(device_id):
         "reported_at": iso(telemetry.reported_at) if telemetry else None,
         "power_available": _power_available(device, telemetry),
         "screen_available": bool(telemetry and telemetry.snapshot.get("screen_snapshots")),
+        "update_available": not _update_unavailable(device, telemetry),
         "operations": [_view(task) for task in tasks],
     }
+
+
+def operation_detail(device_id, task_id):
+    owned(Device, device_id)
+    _expire(device_id)
+    task = db.session.get(DeviceOperation, task_id)
+    if not task or task.device_id != device_id:
+        raise APIError("not_found", "操作不存在", 404)
+    return _view(task)
 
 
 def calendar_day(device_id, when, selected_id):
@@ -501,6 +602,8 @@ def poll(telemetry):
     )
     if not telemetry.power_control:
         queue = queue.where(DeviceOperation.payload["operation"]["action"].as_string().not_in(POWER_ACTIONS))
+    if telemetry.software_update is None:
+        queue = queue.where(DeviceOperation.payload["operation"]["action"].as_string() != "update_app")
     task = db.session.scalar(queue.order_by(DeviceOperation.updated_at, DeviceOperation.id).limit(1))
     if task and task.dispatched_at is None:
         task.dispatched_at = now()
@@ -510,12 +613,68 @@ def poll(telemetry):
     }
 
 
+def _update_result(task, receipt):
+    timestamp = now()
+    if task.status in ACTIVE_UPDATE and task.expires_at <= timestamp:
+        task.reason = "客户端未在时限内确认更新结果" if task.status == "updating" else "有效期已过"
+        task.status, task.updated_at = "expired", timestamp
+    if task.status == "expired":
+        return _view(task)
+    status, target = receipt.status, receipt.target_build
+    if not task.dispatched_at or receipt.boot_id or status not in ("updating", "up_to_date", "applied", "failed"):
+        raise APIError("invalid_receipt", "更新回执无效或任务尚未领取", 422)
+    if (status in ("updating", "up_to_date")) != (target is not None):
+        raise APIError("invalid_receipt", "开始更新或确认已是最新版时必须提供目标 Build", 422)
+    if task.status == status and task.reason == receipt.reason and (
+        target is None or target == task.payload.get("target_build")
+    ):
+        return _view(task)
+    if task.status not in ACTIVE_UPDATE or (status in ("updating", "up_to_date") and task.status != "pending"):
+        raise APIError("receipt_conflict", "更新任务已开始或已有最终回执", 409)
+
+    if status != "failed":
+        record = db.session.get(DeviceTelemetry, task.device_id)
+        running = record.snapshot.get("software_update") if record else None
+        if not running or record.reported_at <= timestamp - timedelta(seconds=90):
+            raise APIError("invalid_receipt", "请先上报当前运行的 Build 与进程标识", 422)
+        build = running["build_number"]
+        if status == "updating":
+            if target <= build:
+                raise APIError("invalid_receipt", "目标 Build 必须高于当前 Build", 422)
+            task.payload = {
+                **task.payload, "target_build": target, "update_instance_id": running["instance_id"]
+            }
+            task.expires_at = timestamp + timedelta(minutes=30)
+        elif status == "up_to_date":
+            if target > build:
+                raise APIError("invalid_receipt", "当前 Build 尚未达到目标 Build", 422)
+            task.payload = {**task.payload, "target_build": target, "installed_build": build}
+        else:
+            if (
+                task.status != "updating"
+                or running["instance_id"] == task.payload["update_instance_id"]
+                or build < task.payload["target_build"]
+            ):
+                raise APIError("invalid_receipt", "应用重启并上报达到目标 Build 后才能确认更新成功", 422)
+            task.payload = {**task.payload, "installed_build": build}
+    task.status, task.reason, task.updated_at = status, receipt.reason, timestamp
+    return _view(task)
+
+
 def result(task_id, receipt):
     device = lock_device()
-    task = db.session.get(DeviceOperation, task_id)
-    if task is None or task.device_id != device.id:
+    task = db.session.scalar(
+        select(DeviceOperation).where(
+            DeviceOperation.id == task_id, DeviceOperation.device_id == device.id
+        ).with_for_update()
+    )
+    if task is None:
         raise APIError("not_found", "操作不存在", 404)
     action = task.payload["operation"]["action"]
+    if action == "update_app":
+        return _update_result(task, receipt)
+    if receipt.status in ("updating", "up_to_date") or receipt.target_build is not None:
+        raise APIError("invalid_receipt", "该回执仅适用于远程更新任务", 422)
     if receipt.status == "accepted":
         if action not in POWER_ACTIONS or not task.dispatched_at:
             raise APIError("invalid_receipt", "仅已领取的 Windows 电源任务可回报系统已接受", 422)

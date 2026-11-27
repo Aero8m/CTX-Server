@@ -16,7 +16,7 @@ const subjectCount = computed(
 const display = computed(() => props.content as DisplayConfig)
 const unsupportedDisplay = computed(() => {
   const version = display.value.schema_version
-  return version !== undefined && version !== 1 && version !== 2
+  return version !== undefined && version !== 1 && version !== 2 && version !== 4
 })
 const themeLabels: Record<string, string> = { light: '浅色', dark: '深色', system: '跟随系统' }
 const themeLabel = computed(
@@ -107,8 +107,13 @@ const displayComponents = computed(
       </p>
     </template>
     <p v-else>插件偏好：保留设备现有设置。</p>
-    <p v-if="display.schema_version === 2" class="form-hint">
-      此配置需要支持配置格式 v2 的客户端；插件仍需设备安装并完成本地授权。
+    <p>
+      自动更新：{{ display.automaticUpdates == null ? '保留设备当前设置' : display.automaticUpdates ? '开启' : '关闭' }}
+    </p>
+    <p v-if="display.schema_version === 2 || display.schema_version === 4" class="form-hint">
+      此配置需要客户端支持配置格式 v{{ display.schema_version }}。<template v-if="display.pluginConfig">
+        插件仍需设备安装并完成本地授权。
+      </template>
     </p>
   </div>
 </template>

@@ -122,6 +122,38 @@ mysql --defaults-extra-file=/root/.ctx-restore.cnf ctx_restore < /backup/ctx.sql
 
 Windows 使用 `mysqldump --result-file=...`，避免旧 PowerShell 文本重定向改变 SQL 编码。恢复可通过 MySQL 客户端的 `source` 命令执行 SQL 文件。
 
+## 子页面刷新返回 404
+
+前端使用 Vue Router 的 HTML5 history 模式。站内点击导航由浏览器处理，但刷新 `/devices`、`/profiles`、`/guide` 等路径时，请求首先到达 Nginx。静态目录不存在同名文件，需要返回 `index.html`，再由前端匹配路由。
+
+在实际提供 HTTPS 服务的站点 `server` 中，确认根目录直接包含构建后的 `index.html`，并修改已有的 `location /`：
+
+```nginx
+root /var/www/ctx/current;
+index index.html;
+
+location / {
+    try_files $uri $uri/ /index.html;
+    expires -1;
+}
+```
+
+不要重复添加第二个 `location /`。`/api/` 继续使用仓库示例中的后端代理，`/assets/` 继续检查真实静态文件；不要将所有 404 统一改成 `index.html`，否则 API 错误也可能变成 HTML。
+
+如果使用宝塔等面板，将 `try_files $uri $uri/ /index.html;` 配置到该站点的 Nginx 配置或适用的伪静态规则中，并检查是否已有冲突的 `location /`。该配置应在 HTTPS 站点生效，仅修改 HTTP 跳转站点不起作用。
+
+```sh
+sudo nginx -t
+# 上一条成功后再重载
+sudo systemctl reload nginx
+
+curl -I https://实际域名/profiles
+curl -I https://实际域名/guide
+curl -fsS https://实际域名/api/v1/health/ready
+```
+
+前两项应返回 200 和 HTML 类型，健康检查应返回 JSON。仓库的 `deploy/nginx.conf.example` 已包含回退规则；如果仍返回 404，检查服务器实际加载的站点、`root` 路径和外层代理配置。此修复不需要重新构建前端。参见 [Vue Router 官方部署说明](https://router.vuejs.org/guide/essentials/history-mode.html)。
+
 ## 健康检查与故障定位
 
 - `/api/v1/health/live`：进程能够处理请求。

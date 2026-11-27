@@ -110,6 +110,7 @@ class SyncView(Wire):
     channels: dict[Kind, SyncTarget | None]
     qt_power: bool = False
     qt_screen_snapshots: bool = False
+    qt_update: bool = False
 
 
 class PreviewDevice(Wire):

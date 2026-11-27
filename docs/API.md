@@ -67,6 +67,12 @@ X-Preview-Token: 预览返回值
 
 回滚先请求 `POST /releases/{id}/rollback/preview`，再请求 `/rollback`，请求体为 `device_ids`、`group_ids`、`note`，头部要求与正常发布相同。历史字节被原样复制到新发布；分配代次继续增加。
 
+包含展示配置 v4 的发布和回滚会在预览中排除未声明支持该格式的设备。只有兼容设备可从设备接口下载该版本。自动更新设置采用展示配置的发布回执。
+
+## 远程应用更新
+
+使用现有设备操作接口，以 `{"action":"update_app"}` 预览并提交。更新记录可通过 `GET /devices/{id}/operations` 查看，也可用 `GET /devices/{id}/operations/{operation_id}` 查询指定设备上的任务。两者都要求登录设备所属账号。任务能力和回执要求见 [设备协议](DEVICE_PROTOCOL.md)。
+
 ## 分页、筛选与限流
 
 列表使用 `page` 和 `page_size`，默认 1／20，每页最多 100。返回 `items`、`total`、`page` 和 `page_size`。

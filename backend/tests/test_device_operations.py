@@ -6,7 +6,7 @@ from datetime import timedelta
 from conftest import DISPLAY, PROFILE, Browser, device_post, unpack
 from ctx_server import services
 from ctx_server.extensions import db
-from ctx_server.models import Device, ScreenSession, now
+from ctx_server.models import Device, DeviceOperation, ScreenSession, now
 from ctx_server.schemas import canonical
 from ctx_server.screens import _frame_path
 from PIL import Image
@@ -21,6 +21,118 @@ def submit(owner, device, operation):
         "request_id": secrets.token_hex(16),
     }
     return unpack(owner.post(path, body), 201), body
+
+
+def update_telemetry(build, instance):
+    return {"software_update": {"build_number": build, "instance_id": instance, "automatic_updates": False}}
+
+
+def test_remote_update_targets_idempotency_and_restarted_build(app, owner, client):
+    group = unpack(owner.post("/groups", {"name": "测试更新分组"}), 201)["id"]
+    device, token, _ = owner.pair(group)
+    legacy, legacy_token, _ = owner.pair(group)
+    offline, offline_token, _ = owner.pair(group)
+    outsider = Browser(app, "outsider")
+    for secret in (token, legacy_token, offline_token):
+        assert unpack(device_post(client, secret, "sync", {}))["qt_update"]
+    polling = "operations/poll"
+    instance, replacement = secrets.token_hex(16), secrets.token_hex(16)
+    before = update_telemetry(5, instance)
+    unpack(device_post(client, token, polling, before))
+    unpack(device_post(client, legacy_token, polling, {}))
+    unpack(device_post(client, offline_token, polling, before))
+    with app.app_context():
+        db.session.get(Device, offline).last_seen_at = now() - timedelta(seconds=91)
+        db.session.commit()
+
+    action = {"action": "update_app"}
+    group_devices = unpack(owner.get(f"/devices?revoked=false&group_id={group}"))["items"]
+    previews = {
+        item["id"]: owner.post(f"/devices/{item['id']}/operations/preview", action)
+        for item in group_devices
+    }
+    assert previews[device].status_code == 200
+    assert previews[legacy].status_code == 409 and "能力" in previews[legacy].json["error"]["message"]
+    assert previews[offline].status_code == 409 and "离线" in previews[offline].json["error"]["message"]
+    path = f"/devices/{device}/operations"
+    assert outsider.post(path + "/preview", action).status_code == 404
+    assert unpack(owner.get(path))["update_available"]
+    task, body = submit(owner, device, action)
+    assert unpack(owner.post(path, body), 201)["id"] == task["id"]
+    assert owner.post(path, {**body, "request_id": secrets.token_hex(16)}).status_code == 409
+    result = f"operations/{task['id']}/result"
+    detail = f"{path}/{task['id']}"
+    start = {"status": "updating", "target_build": 6}
+    assert outsider.get(detail).status_code == 404
+    assert owner.get(f"/devices/{legacy}/operations/{task['id']}").status_code == 404
+    assert device_post(client, legacy_token, result, start).status_code == 404
+    assert device_post(client, token, result, start).status_code == 422
+    assert unpack(device_post(client, token, polling, {}))["task"] is None
+    assert unpack(device_post(client, token, polling, before))["task"]["id"] == task["id"]
+    assert device_post(client, token, result, {"status": "applied"}).status_code == 422
+    first = unpack(device_post(client, token, result, start))
+    assert first["status"] == "updating" and first["target_build"] == 6
+    assert unpack(device_post(client, token, result, start)) == first
+    assert owner.post(path + "/preview", action).status_code == 409
+    assert unpack(device_post(client, token, polling, update_telemetry(6, instance)))["task"] is None
+    assert device_post(client, token, result, {"status": "applied"}).status_code == 422
+    unpack(device_post(client, token, polling, update_telemetry(5, replacement)))
+    assert device_post(client, token, result, {"status": "applied"}).status_code == 422
+    unpack(device_post(client, token, polling, update_telemetry(7, replacement)))
+    applied = unpack(device_post(client, token, result, {"status": "applied"}))
+    assert applied["status"] == "applied" and applied["installed_build"] == 7
+    assert unpack(device_post(client, token, result, {"status": "applied"})) == applied
+    assert unpack(owner.get(detail)) == applied
+
+
+def test_remote_update_deadlines_and_pairing_changes(app, owner, client):
+    device, token, _ = owner.pair()
+    polling = "operations/poll"
+    action = {"action": "update_app"}
+    path = f"/devices/{device}/operations"
+    before = update_telemetry(1, secrets.token_hex(16))
+    unpack(device_post(client, token, "sync", {}))
+    unpack(device_post(client, token, polling, before))
+
+    def expire(task, timeout):
+        with app.app_context():
+            record = db.session.get(DeviceOperation, task["id"])
+            assert now() + timeout - timedelta(seconds=5) < record.expires_at <= now() + timeout
+            record.expires_at = now() - timedelta(seconds=1)
+            db.session.commit()
+
+    task, _ = submit(owner, device, action)
+    assert unpack(device_post(client, token, polling, before))["task"]["id"] == task["id"]
+    expire(task, timedelta(minutes=2))
+    start = {"status": "updating", "target_build": 2}
+    result = f"operations/{task['id']}/result"
+    assert unpack(device_post(client, token, result, start))["status"] == "expired"
+    assert unpack(device_post(client, token, polling, before))["task"] is None
+    task, _ = submit(owner, device, action)
+    unpack(device_post(client, token, polling, before))
+    result = f"operations/{task['id']}/result"
+    unpack(device_post(client, token, result, start))
+    expire(task, timedelta(minutes=30))
+    unpack(device_post(client, token, polling, update_telemetry(2, secrets.token_hex(16))))
+    expired = unpack(device_post(client, token, result, {"status": "applied"}))
+    assert expired["status"] == "expired" and "确认" in expired["reason"]
+
+    pending, body = submit(owner, device, action)
+    code = unpack(owner.post(f"/devices/{device}/pairing-code"), 201)["code"]
+    new_token = secrets.token_urlsafe(32)
+    claim = {"code": code, "claim_id": secrets.token_hex(16), "device_secret": new_token}
+    assert unpack(client.post("/api/v1/device/pair", json=claim), 201)["device_id"] == device
+    assert device_post(client, token, polling, before).status_code == 401
+    assert unpack(owner.get(f"{path}/{pending['id']}"))["status"] == "failed"
+    unpack(device_post(client, new_token, "sync", {}))
+    assert unpack(device_post(client, new_token, polling, before))["task"] is None
+    assert owner.post(path, {**body, "request_id": secrets.token_hex(16)}).json["error"]["code"] == "preview_changed"
+    pending, _ = submit(owner, device, action)
+    unpack(device_post(client, new_token, polling, before))
+    unpack(device_post(client, new_token, f"operations/{pending['id']}/result", start))
+    unpack(owner.post(f"/devices/{device}/revoke"))
+    assert unpack(owner.get(f"{path}/{pending['id']}"))["status"] == "failed"
+    assert device_post(client, new_token, polling, before).status_code == 401
 
 
 def test_device_direct_swap_and_receipts(app, owner, client):

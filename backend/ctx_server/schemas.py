@@ -8,6 +8,7 @@ from datetime import date, datetime, time
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .errors import APIError
 
@@ -288,12 +289,13 @@ class PluginPreferences(Wire):
 
 
 class DisplayConfig(Wire):
-    schema_version: Literal[1, 2] = 1
+    schema_version: Literal[1, 2, 4] = 1
     courseBarConfig: CourseBar
     appearanceConfig: Appearance = Field(default_factory=Appearance)
     desktopCountdownConfig: Countdown = Field(default_factory=Countdown)
     windowInterceptionConfig: WindowInterception | None = None
     pluginConfig: PluginPreferences | None = None
+    automaticUpdates: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
 
     _strict_version = field_validator("schema_version", mode="before")(NativeProfile.strict_version.__func__)
 
@@ -301,7 +303,11 @@ class DisplayConfig(Wire):
     def version_sections(self):
         sections = {"windowInterceptionConfig", "pluginConfig"}
         if self.schema_version == 1 and sections & self.model_fields_set:
-            raise ValueError("窗口拦截与插件偏好需要 schema_version 2")
+            raise ValueError("窗口拦截与插件偏好需要 schema_version 2 或 4")
+        if "automaticUpdates" in self.model_fields_set:
+            if self.schema_version != 4:
+                raise ValueError("自动更新设置需要 schema_version 4")
+            sections.add("automaticUpdates")
         if any(getattr(self, name) is None for name in sections & self.model_fields_set):
             raise ValueError("不管理的配置分区应省略，不能为 null")
         return self

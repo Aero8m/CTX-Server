@@ -41,16 +41,22 @@ export function defaultDisplay(): DisplayConfig {
     },
   }
 }
+export function displayFormat(config: DisplayConfig): NonNullable<DisplayConfig['schema_version']> {
+  if (config.automaticUpdates != null) return 4
+  return config.windowInterceptionConfig || config.pluginConfig ? 2 : 1
+}
 export function prepareDisplay(value?: unknown): DisplayConfig {
   const defaults = defaultDisplay()
   const content = value ? (JSON.parse(JSON.stringify(value)) as DisplayConfig) : defaults
   // Unmanaged sections must be omitted, including in downloaded drafts.
   if (!content.windowInterceptionConfig) delete content.windowInterceptionConfig
   if (!content.pluginConfig) delete content.pluginConfig
+  if (content.automaticUpdates == null) delete content.automaticUpdates
+  const version = content.schema_version ?? 1
+  const requiredVersion = displayFormat(content)
   return {
     ...content,
-    schema_version:
-      content.windowInterceptionConfig || content.pluginConfig ? 2 : content.schema_version || 1,
+    schema_version: version > requiredVersion ? version : requiredVersion,
     courseBarConfig: {
       ...defaults.courseBarConfig,
       ...content.courseBarConfig,

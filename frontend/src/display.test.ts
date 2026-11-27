@@ -19,6 +19,13 @@ describe('display configuration', () => {
     delete draft.windowInterceptionConfig
     expect(prepareDisplay(draft)).not.toHaveProperty('pluginConfig')
   })
+  it('preserves explicit false as a managed v4 setting', () => {
+    const config = prepareDisplay({ ...defaultDisplay(), automaticUpdates: false })
+    expect(config.schema_version).toBe(4)
+    expect(config.automaticUpdates).toBe(false)
+    delete config.automaticUpdates
+    expect(prepareDisplay(config)).not.toHaveProperty('automaticUpdates')
+  })
   it('keeps component identities while reordering and does not move outside bounds', () => {
     const config = defaultDisplay(),
       before = config.courseBarConfig.components.map((c) => c.instanceId)

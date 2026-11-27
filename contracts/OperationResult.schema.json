@@ -8,7 +8,9 @@
         "conflict",
         "expired",
         "failed",
-        "accepted"
+        "accepted",
+        "updating",
+        "up_to_date"
       ],
       "title": "Status",
       "type": "string"
@@ -31,6 +33,20 @@
       ],
       "default": null,
       "title": "Boot Id"
+    },
+    "target_build": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Target Build"
     }
   },
   "required": [

@@ -145,16 +145,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="panel">
-    <h2>设备截屏</h2>
-    <el-select v-if="monitors.length > 1" v-model="monitor" aria-label="截屏显示器" :disabled="pending || !online">
-      <el-option v-for="item in monitors" :key="item.name" :label="item.name" :value="item.name" />
-    </el-select>
-    <el-button :loading="pending" :disabled="!available || !online || !monitor" @click="open">
-      查看当前截屏
-    </el-button>
+  <div>
+    <div class="table-actions">
+      <el-select
+        v-if="monitors.length > 1"
+        v-model="monitor"
+        aria-label="截屏显示器"
+        :disabled="pending || !online"
+        style="width: min(240px, 100%)"
+      >
+        <el-option v-for="item in monitors" :key="item.name" :label="item.name" :value="item.name" />
+      </el-select>
+      <el-button :loading="pending" :disabled="!available || !online || !monitor" @click="open">
+        查看当前截屏
+      </el-button>
+    </div>
     <p v-if="pending" role="status">正在等待教室设备截屏</p>
-    <p v-else-if="online && !available" class="form-hint">支持截屏的 Windows 客户端上线后可用。</p>
+    <p v-else-if="!online" class="form-hint">设备离线，上线后可请求截屏。</p>
+    <p v-else-if="!available" class="form-hint">支持截屏的 Windows 客户端上线后可用。</p>
     <el-alert v-if="issue" :title="issue" type="warning" :closable="false" />
     <canvas
       v-show="hasImage"
@@ -163,5 +171,5 @@ onBeforeUnmount(() => {
       aria-label="教室截屏"
       style="display: block; max-width: 100%; height: auto; margin-top: 16px"
     />
-  </section>
+  </div>
 </template>

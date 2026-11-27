@@ -218,6 +218,7 @@ def revoke_device(object_id):
     device.revoked_at = device.revoked_at or now()
     service.revoke_repair_codes(device)
     screens.close_revoked_device(device)
+    ops.stop_updates(device.id, "设备连接已撤销，更新任务已终止")
     service.audit("device.revoke", device.id)
     return ok(service.device_dict(device))
 
@@ -399,8 +400,12 @@ def version_content(object_id):
         )
         if not version:
             raise APIError("not_found", "版本不存在", 404)
-        if version.kind == "display_config" and version.format_version not in service.DISPLAY_FORMATS:
-            raise APIError("unsupported_format", "仅支持下发展示配置 v1 或 v2", 422)
+        if version.kind == "display_config":
+            formats = (device.supported_formats or {}).get("display_config", [])
+            if version.format_version not in service.DISPLAY_FORMATS or (
+                version.format_version == service.DISPLAY_UPDATE_FORMAT and version.format_version not in formats
+            ):
+                raise APIError("unsupported_format", "设备不支持此展示配置版本", 422)
     else:
         if not g.account:
             raise APIError("unauthenticated", "请先登录", 401)
@@ -432,6 +437,12 @@ def device_receipt():
 @account_required
 def device_operations(object_id):
     return ok(ops.detail(object_id))
+
+
+@api.get("/devices/<object_id>/operations/<operation_id>")
+@account_required
+def device_operation(object_id, operation_id):
+    return ok(ops.operation_detail(object_id, operation_id))
 
 
 @api.get("/devices/<object_id>/calendar")

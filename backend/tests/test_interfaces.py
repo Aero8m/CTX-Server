@@ -75,12 +75,9 @@ def test_account_disable_and_enable_revokes_device(app, owner, client):
 def test_openapi_covers_registered_routes_and_response_models(app, client):
     schema = client.get("/api/v1/openapi.json").json
     assert schema["openapi"] == "3.1.0"
-    described = {
-        (method.upper(), "/api/v1" + path.replace("{object_id}", "<object_id>"))
-        for method, path, *_ in OPERATIONS
-    }
+    described = {(method.upper(), "/api/v1" + path) for method, path, *_ in OPERATIONS}
     actual = {
-        (method, rule.rule)
+        (method, rule.rule.replace("<", "{").replace(">", "}"))
         for rule in app.url_map.iter_rules()
         if rule.endpoint not in ("static", "api.openapi")
         for method in rule.methods
@@ -90,6 +87,10 @@ def test_openapi_covers_registered_routes_and_response_models(app, client):
     assert schema["paths"]["/device/sync"]["post"]["responses"]["200"]["content"]["application/json"][
         "schema"
     ]["properties"]["data"]["$ref"].endswith("SyncView")
+    task = schema["paths"]["/devices/{object_id}/operations/{operation_id}"]["get"]
+    assert {parameter["name"] for parameter in task["parameters"]} == {"object_id", "operation_id"}
+    data = task["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["data"]
+    assert data["$ref"].endswith("OperationView")
 
 
 def test_production_validation_https_host_and_secure_cookie(monkeypatch):

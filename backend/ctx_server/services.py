@@ -36,7 +36,8 @@ from .schemas import canonical, normalize_content
 from .security import digest, issue_session, lock_account, lock_device, owned, rate_hits, rate_limit
 
 KINDS = ("profile", "display_config")
-DISPLAY_FORMATS = (1, 2)
+DISPLAY_UPDATE_FORMAT = 4
+DISPLAY_FORMATS = (1, 2, DISPLAY_UPDATE_FORMAT)
 
 
 def audit(action, object_id=None, **detail):
@@ -307,6 +308,7 @@ def claim_pairing(payload):
             raise APIError("pairing_invalid", "配对码无效或已过期", 422)
         if secrets.compare_digest(device.credential_hash, credential_hash):
             raise APIError("credential_reused", "重新配对必须使用新设备凭证", 422)
+        from .operations import stop_updates
         from .screens import close_replaced_device
 
         device.credential_hash = credential_hash
@@ -316,6 +318,7 @@ def claim_pairing(payload):
         device.client_version = payload.client_version
         db.session.flush()
         close_replaced_device(device)
+        stop_updates(device.id, "设备已重新配对，更新任务已终止")
         db.session.execute(delete(DeviceTelemetry).where(DeviceTelemetry.device_id == device.id))
     else:
         device = Device(
@@ -447,7 +450,7 @@ def release_inputs(payload, rollback_id=None):
     if len({v["kind"] for v in versions}) != len(versions):
         raise APIError("duplicate_kind", "每次发布每种类型只能选择一个资源", 422)
     if any(v["kind"] == "display_config" and v["format_version"] not in DISPLAY_FORMATS for v in versions):
-        raise APIError("unsupported_format", "仅支持发布展示配置 v1 或 v2，请选择兼容的配置", 422)
+        raise APIError("unsupported_format", "该展示配置版本无法发布，请选择兼容的配置", 422)
     if payload.regular_profile:
         for version in versions:
             if version["kind"] == "profile" and version["format_version"] == 1:
@@ -457,11 +460,14 @@ def release_inputs(payload, rollback_id=None):
                 body = canonical(content)
                 version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(), format_version=2)
     targets, excluded = [], []
-    required = {v["kind"]: v["format_version"] for v in versions
-                if v["kind"] == "profile" and v["format_version"] >= 2}
+    required = {
+        v["kind"]: v["format_version"] for v in versions
+        if (v["kind"] == "profile" and v["format_version"] >= 2)
+        or (v["kind"] == "display_config" and v["format_version"] == DISPLAY_UPDATE_FORMAT)
+    }
     for device in resolve_targets(payload):
         formats = device.supported_formats
-        if required and (not formats or any(v not in formats[k] for k, v in required.items())):
+        if required and (not formats or any(v not in formats.get(k, []) for k, v in required.items())):
             excluded.append({"id": device.id, "name": device.name,
                              "reason": "unsupported_format" if formats else "unknown_capabilities"})
         else:
@@ -640,6 +646,7 @@ def sync_device(payload):
         "channels": channels,
         "qt_power": True,
         "qt_screen_snapshots": True,
+        "qt_update": True,
     }
 
 

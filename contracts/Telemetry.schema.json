@@ -357,6 +357,33 @@
       "title": "ReminderRule",
       "type": "object"
     },
+    "SoftwareUpdateTelemetry": {
+      "additionalProperties": false,
+      "properties": {
+        "build_number": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Build Number",
+          "type": "integer"
+        },
+        "automatic_updates": {
+          "title": "Automatic Updates",
+          "type": "boolean"
+        },
+        "instance_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Instance Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "build_number",
+        "automatic_updates",
+        "instance_id"
+      ],
+      "title": "SoftwareUpdateTelemetry",
+      "type": "object"
+    },
     "Subject": {
       "additionalProperties": false,
       "properties": {
@@ -560,6 +587,17 @@
       ],
       "default": null,
       "title": "Boot Id"
+    },
+    "software_update": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SoftwareUpdateTelemetry"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "title": "Telemetry",

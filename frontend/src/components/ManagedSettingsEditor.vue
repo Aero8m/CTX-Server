@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { displayFormat } from '../display'
 import type { DisplayConfig } from '../wire'
 
 const config = defineModel<DisplayConfig>({ required: true })
@@ -23,8 +24,13 @@ function manage(section: 'windowInterceptionConfig' | 'pluginConfig', enabled: b
     if (section === 'windowInterceptionConfig') config.value.windowInterceptionConfig = { rules: [] }
     else config.value.pluginConfig = { plugins: {} }
   } else delete config.value[section]
-  config.value.schema_version = config.value.windowInterceptionConfig || config.value.pluginConfig ? 2 : 1
+  config.value.schema_version = displayFormat(config.value)
   detailId.value = ''
+}
+function manageAutomaticUpdates(managed: boolean) {
+  if (managed) config.value.automaticUpdates = false
+  else delete config.value.automaticUpdates
+  config.value.schema_version = displayFormat(config.value)
 }
 function addRule() {
   config.value.windowInterceptionConfig?.rules.push({
@@ -56,7 +62,27 @@ function addPlugin() {
 </script>
 
 <template>
-  <div v-if="section === 'windows'">
+  <section v-if="section === 'updates'" class="panel client-card">
+    <div class="client-setting-row">
+      <label for="manage-automatic-updates">
+        由此配置管理自动更新
+        <small>随配置发布覆盖设备的开关设置。关闭此项管理时，保留设备当前设置。</small>
+      </label>
+      <el-switch
+        id="manage-automatic-updates"
+        :model-value="config.automaticUpdates != null"
+        @change="manageAutomaticUpdates(!!$event)"
+      />
+    </div>
+    <div v-if="config.automaticUpdates != null" class="client-setting-row">
+      <label for="automatic-updates">
+        自动更新
+        <small>开启后在后台准备安装包，设备正常退出应用时安装。</small>
+      </label>
+      <el-switch id="automatic-updates" v-model="config.automaticUpdates" />
+    </div>
+  </section>
+  <div v-else-if="section === 'windows'">
     <section class="panel client-card">
       <div class="client-setting-row">
         <label for="manage-window-rules"

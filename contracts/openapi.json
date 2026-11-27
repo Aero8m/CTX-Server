@@ -2519,6 +2519,68 @@
         ]
       }
     },
+    "/devices/{object_id}/operations/{operation_id}": {
+      "get": {
+        "summary": "查询指定设备任务结果",
+        "operationId": "get_devices_object_id_operations_operation_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OperationView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/devices/{object_id}/calendar": {
       "get": {
         "summary": "设备生效档案的日期课表",
@@ -3705,7 +3767,8 @@
               "restart_app",
               "activate_cloud",
               "shutdown_system",
-              "restart_system"
+              "restart_system",
+              "update_app"
             ],
             "title": "Action",
             "type": "string"
@@ -4154,6 +4217,33 @@
         "title": "ReminderRule",
         "type": "object"
       },
+      "SoftwareUpdateTelemetry": {
+        "additionalProperties": false,
+        "properties": {
+          "build_number": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Build Number",
+            "type": "integer"
+          },
+          "automatic_updates": {
+            "title": "Automatic Updates",
+            "type": "boolean"
+          },
+          "instance_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Instance Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_number",
+          "automatic_updates",
+          "instance_id"
+        ],
+        "title": "SoftwareUpdateTelemetry",
+        "type": "object"
+      },
       "Subject": {
         "additionalProperties": false,
         "properties": {
@@ -4357,6 +4447,17 @@
             ],
             "default": null,
             "title": "Boot Id"
+          },
+          "software_update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoftwareUpdateTelemetry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "title": "Telemetry",
@@ -4372,7 +4473,9 @@
               "conflict",
               "expired",
               "failed",
-              "accepted"
+              "accepted",
+              "updating",
+              "up_to_date"
             ],
             "title": "Status",
             "type": "string"
@@ -4395,6 +4498,20 @@
             ],
             "default": null,
             "title": "Boot Id"
+          },
+          "target_build": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Build"
           }
         },
         "required": [
@@ -4727,7 +4844,8 @@
             "default": 1,
             "enum": [
               1,
-              2
+              2,
+              4
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -4762,6 +4880,10 @@
               }
             ],
             "default": null
+          },
+          "automaticUpdates": {
+            "title": "Automaticupdates",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5447,6 +5569,11 @@
             "default": false,
             "title": "Qt Screen Snapshots",
             "type": "boolean"
+          },
+          "qt_update": {
+            "default": false,
+            "title": "Qt Update",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6011,7 +6138,8 @@
               "restart_app",
               "activate_cloud",
               "shutdown_system",
-              "restart_system"
+              "restart_system",
+              "update_app"
             ],
             "title": "Action",
             "type": "string"
@@ -6025,7 +6153,9 @@
               "expired",
               "failed",
               "accepted",
-              "restarting"
+              "restarting",
+              "updating",
+              "up_to_date"
             ],
             "title": "Status",
             "type": "string"
@@ -6048,6 +6178,34 @@
           "updated_at": {
             "title": "Updated At",
             "type": "string"
+          },
+          "target_build": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Build"
+          },
+          "installed_build": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Installed Build"
           }
         },
         "required": [
@@ -6100,6 +6258,10 @@
           "screen_available": {
             "title": "Screen Available",
             "type": "boolean"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6107,7 +6269,8 @@
           "reported_at",
           "operations",
           "power_available",
-          "screen_available"
+          "screen_available",
+          "update_available"
         ],
         "title": "DeviceOperationsView",
         "type": "object"
@@ -6229,7 +6392,8 @@
               "restart_app",
               "activate_cloud",
               "shutdown_system",
-              "restart_system"
+              "restart_system",
+              "update_app"
             ],
             "title": "Action",
             "type": "string"
@@ -6243,7 +6407,9 @@
               "expired",
               "failed",
               "accepted",
-              "restarting"
+              "restarting",
+              "updating",
+              "up_to_date"
             ],
             "title": "Status",
             "type": "string"
@@ -6266,6 +6432,34 @@
           "updated_at": {
             "title": "Updated At",
             "type": "string"
+          },
+          "target_build": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Build"
+          },
+          "installed_build": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Installed Build"
           },
           "operation": {
             "$ref": "#/components/schemas/OperationRequest"

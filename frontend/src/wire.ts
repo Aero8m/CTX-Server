@@ -83,6 +83,7 @@ export type FieldAction =
   | 'activate_cloud'
   | 'shutdown_system'
   | 'restart_system'
+  | 'update_app'
 export type FieldSourceWeek = string
 export type FieldSourceWeekday = number | null
 export type FieldSubject = string
@@ -173,6 +174,9 @@ export type FieldOffsetminutes = number
 export type FieldReminderrules = ReminderRule[]
 export type FieldId4 = string
 export type FieldRunning = boolean
+export type FieldBuildNumber = number
+export type FieldAutomaticUpdates = boolean
+export type FieldInstanceId = string
 export type FieldProfileId = string
 export type FieldTimezone = string
 export type FieldUtcOffset = number
@@ -190,9 +194,11 @@ export type FieldScreenFrames = boolean
 export type FieldScreenSnapshots = boolean
 export type FieldPowerControl = boolean
 export type FieldBootId = string | null
-export type FieldStatus = 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted'
+export type FieldStatus =
+  'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'updating' | 'up_to_date'
 export type FieldReason1 = string
 export type FieldBootId1 = string | null
+export type FieldTargetBuild = number | null
 export type FieldMonitor = string
 export type FieldReason2 = 'desktop_unavailable' | 'monitor_unavailable' | 'capture_failed' | 'upload_failed'
 export type FieldThemecolor = string
@@ -228,7 +234,8 @@ export type FieldEnabled3 = boolean
  * @maxItems 256
  */
 export type FieldRules = WindowInterceptionRule[]
-export type FieldSchemaVersion = 1 | 2
+export type FieldSchemaVersion = 1 | 2 | 4
+export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
 export type FieldUsername1 = string
 export type FieldCreatedAt = string
@@ -313,6 +320,7 @@ export type FieldServerTime = string
 export type FieldSyncAfterSeconds = number
 export type FieldQtPower = boolean
 export type FieldQtScreenSnapshots = boolean
+export type FieldQtUpdate = boolean
 export type FieldId12 = string
 export type FieldName15 = string
 export type FieldReason7 = 'unknown_capabilities' | 'unsupported_format'
@@ -382,16 +390,29 @@ export type FieldAction1 =
   | 'activate_cloud'
   | 'shutdown_system'
   | 'restart_system'
+  | 'update_app'
 export type FieldStatus5 =
-  'pending' | 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'restarting'
+  | 'pending'
+  | 'blocked'
+  | 'applied'
+  | 'conflict'
+  | 'expired'
+  | 'failed'
+  | 'accepted'
+  | 'restarting'
+  | 'updating'
+  | 'up_to_date'
 export type FieldReason8 = string
 export type FieldDates = string[]
 export type FieldCreatedAt7 = string
 export type FieldUpdatedAt1 = string
+export type FieldTargetBuild1 = number | null
+export type FieldInstalledBuild = number | null
 export type FieldReportedAt = string | null
 export type FieldOperations = OperationView[]
 export type FieldPowerAvailable = boolean
 export type FieldScreenAvailable = boolean
+export type FieldUpdateAvailable = boolean
 export type FieldSpecial1 = boolean
 export type FieldSourceId = string
 export type FieldSourceWeekday1 = number
@@ -415,12 +436,24 @@ export type FieldAction2 =
   | 'activate_cloud'
   | 'shutdown_system'
   | 'restart_system'
+  | 'update_app'
 export type FieldStatus6 =
-  'pending' | 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'restarting'
+  | 'pending'
+  | 'blocked'
+  | 'applied'
+  | 'conflict'
+  | 'expired'
+  | 'failed'
+  | 'accepted'
+  | 'restarting'
+  | 'updating'
+  | 'up_to_date'
 export type FieldReason9 = string
 export type FieldDates1 = string[]
 export type FieldCreatedAt8 = string
 export type FieldUpdatedAt2 = string
+export type FieldTargetBuild2 = number | null
+export type FieldInstalledBuild1 = number | null
 export type FieldProfileId2 = string
 export type FieldChanges1 = DateChange[]
 export type FieldExpiresAt2 = string
@@ -461,6 +494,7 @@ export interface WireContracts {
   PluginState?: PluginState
   Profile?: Profile
   ReminderRule?: ReminderRule
+  SoftwareUpdateTelemetry?: SoftwareUpdateTelemetry
   Subject?: Subject
   TimeLine?: TimeLine
   TimeRange?: TimeRange
@@ -703,6 +737,11 @@ export interface PluginState {
   id: FieldId4
   running: FieldRunning
 }
+export interface SoftwareUpdateTelemetry {
+  build_number: FieldBuildNumber
+  automatic_updates: FieldAutomaticUpdates
+  instance_id: FieldInstanceId
+}
 export interface Telemetry {
   build?: BuildInfo
   profile_id?: FieldProfileId
@@ -717,11 +756,13 @@ export interface Telemetry {
   screen_snapshots?: FieldScreenSnapshots
   power_control?: FieldPowerControl
   boot_id?: FieldBootId
+  software_update?: SoftwareUpdateTelemetry | null
 }
 export interface OperationResult {
   status: FieldStatus
   reason?: FieldReason1
   boot_id?: FieldBootId1
+  target_build?: FieldTargetBuild
 }
 export interface ScreenOpen {
   monitor: FieldMonitor
@@ -787,6 +828,7 @@ export interface DisplayConfig {
   desktopCountdownConfig?: Countdown
   windowInterceptionConfig?: WindowInterception | null
   pluginConfig?: PluginPreferences | null
+  automaticUpdates?: FieldAutomaticupdates
 }
 export interface AccountView {
   id: FieldId5
@@ -892,6 +934,7 @@ export interface SyncView {
   channels: FieldChannels1
   qt_power?: FieldQtPower
   qt_screen_snapshots?: FieldQtScreenSnapshots
+  qt_update?: FieldQtUpdate
 }
 export interface FieldChannels1 {
   [k: string]: SyncTarget | null
@@ -996,6 +1039,8 @@ export interface OperationView {
   dates: FieldDates
   created_at: FieldCreatedAt7
   updated_at: FieldUpdatedAt1
+  target_build?: FieldTargetBuild1
+  installed_build?: FieldInstalledBuild
 }
 export interface DeviceOperationsView {
   telemetry: Telemetry | null
@@ -1003,6 +1048,7 @@ export interface DeviceOperationsView {
   operations: FieldOperations
   power_available: FieldPowerAvailable
   screen_available: FieldScreenAvailable
+  update_available: FieldUpdateAvailable
 }
 export interface CalendarDay {
   special: FieldSpecial1
@@ -1031,6 +1077,8 @@ export interface DeviceTask {
   dates: FieldDates1
   created_at: FieldCreatedAt8
   updated_at: FieldUpdatedAt2
+  target_build?: FieldTargetBuild2
+  installed_build?: FieldInstalledBuild1
   operation: OperationRequest
   profile_id: FieldProfileId2
   changes: FieldChanges1

@@ -54,7 +54,7 @@
   }
 }
 
-.sidebar nav a,
+.primary-nav a,
 .guide-quick-link,
 .guide-toc a,
 .resource-card,
@@ -98,11 +98,11 @@
 details[open] > :not(summary) {
   animation: content-arrive 220ms var(--motion-ease) backwards;
 }
-.sidebar nav a .el-icon {
+.primary-nav a .el-icon {
   transition: transform 180ms var(--motion-ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .sidebar nav a:hover .el-icon {
+  .primary-nav a:hover .el-icon {
     transform: translateX(2px);
   }
   .guide-quick-link:hover,

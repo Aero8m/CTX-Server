@@ -48,6 +48,7 @@ OPERATIONS = [
     ("post", "/device/sync", s.SyncRequest, "bearer", "设备同步"),
     ("post", "/device/receipts", s.ReceiptRequest, "bearer", "幂等应用回执"),
     ("get", "/devices/{object_id}/operations", None, "cookie", "设备运行状态与近期任务"),
+    ("get", "/devices/{object_id}/operations/{operation_id}", None, "cookie", "查询指定设备任务结果"),
     ("get", "/devices/{object_id}/calendar", None, "cookie", "设备生效档案的日期课表"),
     ("post", "/devices/{object_id}/operations/preview", ops.OperationRequest, "cookie", "预览设备操作"),
     ("post", "/devices/{object_id}/operations", ops.SaveOperation, "cookie", "提交设备操作"),
@@ -63,6 +64,7 @@ OPERATIONS = [
 
 OPERATION_RESPONSES = {
     "device_operations": ops.DeviceOperationsView,
+    "device_operation": ops.OperationView,
     "device_calendar": r.DatePreviewView,
     "preview_operation": ops.OperationPreview,
     "enqueue_operation": ops.OperationView,
@@ -157,10 +159,12 @@ def build_openapi():
             },
         }
         parameters = []
-        if "{object_id}" in path:
+        for parameter in ("object_id", "operation_id"):
+            if f"{{{parameter}}}" not in path:
+                continue
             parameters.append(
                 {
-                    "name": "object_id",
+                    "name": parameter,
                     "in": "path",
                     "required": True,
                     "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"},

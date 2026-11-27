@@ -43,35 +43,34 @@ async function logout() {
     </Transition>
   </router-view>
   <div v-else class="shell">
-    <aside class="sidebar">
-      <router-link to="/home" class="brand" aria-label="ClassTopLand Next">
-        <img class="brand-icon" :src="appIcon" alt="" width="44" height="44" />
-        <span class="brand-name">ClassTopLand Next</span>
-      </router-link>
-      <div class="nav-caption">教室工作区</div>
-      <nav aria-label="主要导航">
-        <router-link
-          v-for="link in links"
-          :key="link.path"
-          :to="link.path"
-          :class="{
-            active:
-              route.path.startsWith(link.path) || (link.path === '/releases' && route.path === '/publish'),
-          }"
-        >
-          <el-icon><component :is="link.icon" /></el-icon>{{ link.label }}
+    <header class="topbar">
+      <div class="topbar-inner">
+        <router-link to="/home" class="brand" aria-label="ClassTopLand Next">
+          <img class="brand-icon" :src="appIcon" alt="" width="36" height="36" />
+          <span class="brand-name">ClassTopLand Next</span>
         </router-link>
-      </nav>
-      <div class="sidebar-note">从一张课表开始，连接每间教室。</div>
-      <div class="account-link">
-        <router-link to="/account" aria-label="账号设置" title="账号设置"
-          ><el-icon><User /></el-icon>{{ auth.account.username }}</router-link
-        >
-        <el-button text aria-label="退出登录" @click="logout"
-          ><el-icon><SwitchButton /></el-icon
-        ></el-button>
+        <nav class="primary-nav" aria-label="主要导航">
+          <router-link
+            v-for="link in links"
+            :key="link.path"
+            :to="link.path"
+            :class="{
+              active:
+                route.path.startsWith(link.path) || (link.path === '/releases' && route.path === '/publish'),
+            }"
+          >
+            <el-icon><component :is="link.icon" /></el-icon>{{ link.label }}
+          </router-link>
+        </nav>
+        <div class="topbar-account">
+          <router-link to="/account" aria-label="账号设置" title="账号设置">
+            <el-icon><User /></el-icon>
+            <span class="topbar-username">{{ auth.account.username }}</span>
+          </router-link>
+          <el-button text :icon="SwitchButton" aria-label="退出登录" title="退出登录" @click="logout" />
+        </div>
       </div>
-    </aside>
+    </header>
     <main class="main">
       <router-view v-slot="{ Component, route: pageRoute }">
         <Transition name="page" mode="out-in" appear>

@@ -30,7 +30,7 @@ def atomic_write(path, data):
 
 
 class DeviceClient:
-    def __init__(self, server, directory, timeout=15):
+    def __init__(self, server, directory, timeout=15, *, available_build=None, fail_update=False):
         self.server = server.rstrip("/") + "/"
         parsed = urlparse(self.server)
         if parsed.scheme not in ("https", "http") or parsed.username or parsed.password:
@@ -40,6 +40,8 @@ class DeviceClient:
         if parsed.path != "/" or parsed.query or parsed.fragment:
             raise ValueError("Server must be an origin, for example https://ctx.example.com")
         self.directory, self.timeout = Path(directory), timeout
+        self.available_build, self.fail_update = available_build, fail_update
+        self.instance_id = secrets.token_hex(16)
         self.path = self.directory / "state.json"
         self.session = requests.Session()
         if self.path.exists():
@@ -60,8 +62,10 @@ class DeviceClient:
             self.save()
         self.session.headers["Authorization"] = "Bearer " + self.state["device_secret"]
 
-    def save(self):
-        atomic_write(self.path, canonical(self.state).encode("utf-8"))
+    def save(self, state=None):
+        state = self.state if state is None else state
+        atomic_write(self.path, canonical(state).encode("utf-8"))
+        self.state = state
 
     def request(self, method, path, payload=None, raw=False):
         url = urljoin(self.server, path)
@@ -97,6 +101,7 @@ class DeviceClient:
                     applied={},
                     attempts={},
                     pending_receipts=[],
+                    update_journal=None,
                 )
             self.state["pair_code_hash"] = code_hash
             self.save()
@@ -123,6 +128,54 @@ class DeviceClient:
             self.state["pending_receipts"].remove(receipt)
             self.save()
 
+    def poll_update(self, *, drop_receipt, repeat):
+        build = self.state.get("build_number", 1)
+        result = self.request(
+            "POST",
+            "/api/v1/device/operations/poll",
+            {"software_update": {
+                "build_number": build,
+                "automatic_updates": self.state.get("automatic_updates", False),
+                "instance_id": self.instance_id,
+            }},
+        )
+        journal = self.state.get("update_journal")
+        task = result["task"]
+        if journal is None:
+            if not task or task["action"] != "update_app":
+                return
+            receipt = {
+                "status": "updating" if self.available_build > build else "up_to_date",
+                "target_build": self.available_build,
+            }
+            journal = {"task_id": task["id"], "receipt": receipt}
+            self.save({**self.state, "update_journal": journal})
+        if drop_receipt:
+            return
+
+        path = f"/api/v1/device/operations/{journal['task_id']}/result"
+        receipt = journal["receipt"]
+        response = self.request("POST", path, receipt)
+        if repeat:
+            response = self.request("POST", path, receipt)
+        if receipt["status"] != "updating" or response["status"] != "updating":
+            self.save({**self.state, "update_journal": None})
+            return
+
+        # Model installation and the new process without downloading or running a package.
+        if self.fail_update:
+            finished = {"status": "failed", "reason": "模拟安装失败"}
+        else:
+            build = receipt["target_build"]
+            finished = {"status": "applied"}
+        self.save({
+            **self.state,
+            "build_number": build,
+            "update_journal": {**journal, "receipt": finished},
+        })
+        if not self.fail_update:
+            self.instance_id = secrets.token_hex(16)
+
     def tick(self, *, block=False, fail_save=False, drop_receipt=False, repeat=False, offline=False):
         if offline:
             raise requests.ConnectionError("Simulated offline; last applied files preserved")
@@ -135,7 +188,10 @@ class DeviceClient:
             "/api/v1/device/sync",
             {
                 "client_version": "simulator/0.1.0",
-                "supported_formats": {"profile": [1], "display_config": [1, 2]},
+                "supported_formats": {
+                    "profile": [1],
+                    "display_config": [1, 2, 4] if self.available_build is not None else [1, 2],
+                },
                 "applied": self.state["applied"],
             },
         )
@@ -167,10 +223,12 @@ class DeviceClient:
                     data = self.request("GET", target["download_url"], raw=True)
                     if hashlib.sha256(data).hexdigest() != target["sha256"]:
                         raise ValueError("checksum_mismatch")
-                    normalize_content(kind, json.loads(data))
+                    content, _ = normalize_content(kind, json.loads(data))
                     if fail_save:
                         raise OSError("simulated_save_failed")
                     atomic_write(self.directory / f"{kind}.json", data)
+                    if kind == "display_config" and "automaticUpdates" in content:
+                        self.state["automatic_updates"] = content["automaticUpdates"]
                     self.state["applied"][kind] = {
                         "generation": target["generation"],
                         "version_id": target["version_id"],
@@ -183,6 +241,8 @@ class DeviceClient:
             self.save()
         if not drop_receipt:
             self.flush_receipts(repeat)
+        if self.available_build is not None and result.get("qt_update"):
+            self.poll_update(drop_receipt=drop_receipt, repeat=repeat)
         return result
 
 
@@ -197,9 +257,18 @@ def main():
     parser.add_argument("--drop-receipt", action="store_true")
     parser.add_argument("--repeat-receipt", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--simulate-updates", action="store_true", help="Report update support and simulate installs")
+    parser.add_argument("--available-build", type=int, default=2, help="Latest simulated Build (default: 2)")
+    parser.add_argument("--fail-update", action="store_true", help="Simulate an installation failure")
     args = parser.parse_args()
+    if not 1 <= args.available_build <= 2147483647:
+        parser.error("--available-build must be between 1 and 2147483647")
     try:
-        client = DeviceClient(args.server, args.state_dir)
+        client = DeviceClient(
+            args.server, args.state_dir,
+            available_build=args.available_build if args.simulate_updates else None,
+            fail_update=args.fail_update,
+        )
         if args.pair:
             print(json.dumps(client.pair(args.pair), ensure_ascii=False))
         delay = 2
