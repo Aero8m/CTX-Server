@@ -3291,7 +3291,7 @@
         "operationId": "get_plugin-market_catalog_plugin_id_versions_version_download",
         "responses": {
           "200": {
-            "description": "已审核的 .ctxpkg 原始字节",
+            "description": "已上架的 .ctxpkg 原始字节",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -3341,7 +3341,7 @@
         "operationId": "get_plugin-market_catalog_plugin_id_releases_object_id_download",
         "responses": {
           "200": {
-            "description": "已审核的 .ctxpkg 原始字节",
+            "description": "已上架的 .ctxpkg 原始字节",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -3387,7 +3387,7 @@
     },
     "/plugin-market/submissions": {
       "get": {
-        "summary": "本人插件投稿",
+        "summary": "本人已发布插件列表",
         "operationId": "get_plugin-market_submissions",
         "responses": {
           "200": {
@@ -3449,7 +3449,7 @@
         ]
       },
       "post": {
-        "summary": "提交已发布的 GitHub Release",
+        "summary": "发布 GitHub Release 插件",
         "operationId": "post_plugin-market_submissions",
         "responses": {
           "200": {
@@ -3528,10 +3528,10 @@
         ]
       }
     },
-    "/plugin-market/reviews": {
-      "get": {
-        "summary": "管理员查询插件审核队列",
-        "operationId": "get_plugin-market_reviews",
+    "/plugin-market/submissions/{object_id}/publish": {
+      "post": {
+        "summary": "重新上架插件版本",
+        "operationId": "post_plugin-market_submissions_object_id_publish",
         "responses": {
           "200": {
             "description": "成功响应",
@@ -3545,7 +3545,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/PluginMarketReviewsView"
+                      "$ref": "#/components/schemas/PluginMarketSubmissionView"
                     }
                   }
                 }
@@ -3565,28 +3565,18 @@
         },
         "parameters": [
           {
-            "name": "page",
-            "in": "query",
+            "name": "object_id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 2147483647,
-              "default": 1
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
             }
           },
           {
-            "name": "page_size",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -3599,10 +3589,10 @@
         ]
       }
     },
-    "/plugin-market/reviews/{object_id}": {
+    "/plugin-market/submissions/{object_id}/unlist": {
       "post": {
-        "summary": "管理员审核或下架插件",
-        "operationId": "post_plugin-market_reviews_object_id",
+        "summary": "下架自己的插件版本",
+        "operationId": "post_plugin-market_submissions_object_id_unlist",
         "responses": {
           "200": {
             "description": "成功响应",
@@ -3616,7 +3606,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/PluginMarketReviewView"
+                      "$ref": "#/components/schemas/PluginMarketSubmissionView"
                     }
                   }
                 }
@@ -3658,11 +3648,72 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PluginMarketReview"
+                "$ref": "#/components/schemas/PluginMarketUnlist"
               }
             }
           }
         },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/plugin-market/submissions/{object_id}": {
+      "delete": {
+        "summary": "删除自己的插件版本记录",
+        "operationId": "delete_plugin-market_submissions_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "cookieAuth": []
@@ -5071,18 +5122,9 @@
         "title": "PluginMarketSubmit",
         "type": "object"
       },
-      "PluginMarketReview": {
+      "PluginMarketUnlist": {
         "additionalProperties": false,
         "properties": {
-          "decision": {
-            "enum": [
-              "approve",
-              "reject",
-              "unlist"
-            ],
-            "title": "Decision",
-            "type": "string"
-          },
           "reason": {
             "default": "",
             "maxLength": 500,
@@ -5090,10 +5132,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "decision"
-        ],
-        "title": "PluginMarketReview",
+        "title": "PluginMarketUnlist",
         "type": "object"
       },
       "Appearance": {
@@ -5447,11 +5486,6 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
-          },
-          "can_review_plugins": {
-            "default": false,
-            "title": "Can Review Plugins",
-            "type": "boolean"
           }
         },
         "required": [
@@ -7390,9 +7424,7 @@
           },
           "status": {
             "enum": [
-              "pending",
               "approved",
-              "rejected",
               "withdrawn"
             ],
             "title": "Status",
@@ -7409,6 +7441,19 @@
             ],
             "title": "Reason"
           },
+          "release_url": {
+            "title": "Release Url",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": true,
+            "title": "Permissions",
+            "type": "object"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -7424,6 +7469,9 @@
           "name",
           "status",
           "reason",
+          "release_url",
+          "sha256",
+          "permissions",
           "created_at"
         ],
         "title": "PluginMarketSubmissionView",
@@ -7459,126 +7507,6 @@
           "page_size"
         ],
         "title": "PluginMarketSubmissionsView",
-        "type": "object"
-      },
-      "PluginMarketReviewView": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "repository": {
-            "title": "Repository",
-            "type": "string"
-          },
-          "tag": {
-            "title": "Tag",
-            "type": "string"
-          },
-          "asset": {
-            "title": "Asset",
-            "type": "string"
-          },
-          "plugin_id": {
-            "title": "Plugin Id",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "pending",
-              "approved",
-              "rejected",
-              "withdrawn"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "created_at": {
-            "title": "Created At",
-            "type": "string"
-          },
-          "release_url": {
-            "title": "Release Url",
-            "type": "string"
-          },
-          "sha256": {
-            "title": "Sha256",
-            "type": "string"
-          },
-          "permissions": {
-            "additionalProperties": true,
-            "title": "Permissions",
-            "type": "object"
-          }
-        },
-        "required": [
-          "id",
-          "repository",
-          "tag",
-          "asset",
-          "plugin_id",
-          "version",
-          "name",
-          "status",
-          "reason",
-          "created_at",
-          "release_url",
-          "sha256",
-          "permissions"
-        ],
-        "title": "PluginMarketReviewView",
-        "type": "object"
-      },
-      "PluginMarketReviewsView": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PluginMarketReviewView"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "page_size": {
-            "title": "Page Size",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "page",
-          "page_size"
-        ],
-        "title": "PluginMarketReviewsView",
         "type": "object"
       }
     },

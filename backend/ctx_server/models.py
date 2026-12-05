@@ -58,7 +58,7 @@ class PluginMarketSubmission(Base):
     manifest = db.Column(db.JSON, nullable=False)
     size = db.Column(db.Integer, nullable=False)
     sha256 = db.Column(db.String(64), nullable=False)
-    status = db.Column(db.String(16), nullable=False, default="pending", index=True)
+    status = db.Column(db.String(16), nullable=False, default="approved", index=True)
     reason = db.Column(db.String(500))
 
 

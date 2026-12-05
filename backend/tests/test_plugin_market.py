@@ -11,10 +11,11 @@ import requests
 from conftest import Browser, unpack
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+
 from ctx_server import plugin_github
 from ctx_server.errors import APIError
 from ctx_server.extensions import db
-from ctx_server.models import Account, PluginMarketSubmission, PluginMarketVersion, now
+from ctx_server.models import PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, now
 from ctx_server.plugin_package import manifest_for
 
 MARKET = "/plugin-market"
@@ -92,23 +93,27 @@ def cli(app, *args, exit_code=0):
     return result.output
 
 
-def test_release_submission_review_catalog_and_download(app, client, owner, releases):
+def test_release_publish_catalog_and_download(app, client, owner, releases):
     _, add = releases
     package = add()
     path = MARKET + "/submissions"
     assert client.post("/api/v1" + path, json=submission()).status_code == 401
     assert owner.client.post("/api/v1" + path, json=submission()).status_code == 403
+    assert "can_review_plugins" not in unpack(owner.get("/auth/me"))
+    assert owner.get(MARKET + "/reviews").status_code == 404
+
     entry = unpack(owner.post(path, submission()), 201)
-    assert entry["status"] == "pending"
+    assert entry["status"] == "approved"
+    assert entry["release_url"] == "https://github.com/" + REPOSITORY + "/releases/tag/v1.0.0"
+    assert entry["sha256"] == hashlib.sha256(package).hexdigest()
+    assert entry["permissions"] == {"notifications": True}
     assert unpack(owner.post(path, submission()))["id"] == entry["id"]
     assert unpack(owner.get(path))["total"] == 1
+
     another = Browser(app, "teacher_b")
     assert unpack(another.get(path))["total"] == 0
+
     catalog = "/api/v1" + MARKET + "/catalog"
-    assert unpack(client.get(catalog))["items"] == []
-    assert entry["id"] in cli(app, "pending")
-    cli(app, "approve", entry["id"])
-    assert unpack(owner.get(path))["items"][0]["status"] == "approved"
     assert unpack(client.get(catalog, query_string={"q": "后台"}))["total"] == 1
     assert unpack(client.get(catalog, query_string={"q": "%"}))["total"] == 0
     detail = unpack(client.get(f"{catalog}/{ID}"))
@@ -123,9 +128,14 @@ def test_release_submission_review_catalog_and_download(app, client, owner, rele
     hijack = owner.post(path, submission("test-owner/other"))
     assert hijack.status_code == 409
     assert hijack.json["error"]["code"] == "plugin_id_taken"
+
     add(version="2.0.0", release_id=83, asset_id=93)
-    update = unpack(another.post(path, submission()), 201)
-    cli(app, "approve", update["id"])
+    other_submit = another.post(path, submission())
+    assert other_submit.status_code == 409
+    assert other_submit.json["error"]["code"] == "plugin_owner_conflict"
+
+    update = unpack(owner.post(path, submission()), 201)
+    assert update["status"] == "approved"
     assert unpack(client.get(catalog))["total"] == 1
     assert {item["version"] for item in unpack(client.get(f"{catalog}/{ID}"))["versions"]} == {
         "1.0.0",
@@ -135,12 +145,61 @@ def test_release_submission_review_catalog_and_download(app, client, owner, rele
     assert unpack(client.get(f"{catalog}/{ID}"))["version"] == "1.0.0"
 
 
+def test_owner_can_unlist_republish_and_delete_own_plugins(app, client, owner, releases):
+    _, add = releases
+    add()
+    path = MARKET + "/submissions"
+    entry = unpack(owner.post(path, submission()), 201)
+    another = Browser(app, "teacher_b")
+
+    # Other accounts and unauthenticated/missing-CSRF callers cannot mutate owner's plugin.
+    assert client.post(f"/api/v1{path}/{entry['id']}/unlist", json={}).status_code == 401
+    assert owner.client.post(f"/api/v1{path}/{entry['id']}/unlist", json={}).status_code == 403
+    assert owner.client.delete(f"/api/v1{path}/{entry['id']}").status_code == 403
+    assert another.post(f"{path}/{entry['id']}/unlist", {}).status_code == 404
+    assert another.post(f"{path}/{entry['id']}/publish", {}).status_code == 404
+    assert (
+        another.client.delete(f"/api/v1{path}/{entry['id']}", headers={"X-CSRF-Token": another.csrf}).status_code
+        == 404
+    )
+
+    download_path = f"/api/v1{MARKET}/catalog/{ID}/releases/{entry['id']}/download"
+    assert client.get(download_path).status_code == 200
+
+    unlisted = unpack(owner.post(f"{path}/{entry['id']}/unlist", {"reason": " 维护下架 "}))
+    assert unlisted["status"] == "withdrawn"
+    assert unlisted["reason"] == "维护下架"
+    assert client.get(download_path).status_code == 404
+    assert unpack(client.get("/api/v1" + MARKET + "/catalog"))["total"] == 0
+    # Re-submitting the same withdrawn asset keeps its withdrawn state idempotently.
+    assert unpack(owner.post(path, submission()))["status"] == "withdrawn"
+
+    relisted = unpack(owner.post(f"{path}/{entry['id']}/publish"))
+    assert relisted["status"] == "approved"
+    assert relisted["reason"] is None
+    assert client.get(download_path).status_code == 200
+
+    # Deleting removes the version and frees the tag & plugin ownership when no versions remain.
+    delete_response = owner.client.delete(
+        f"/api/v1{path}/{entry['id']}", headers={"X-CSRF-Token": owner.csrf}
+    )
+    assert delete_response.status_code == 200
+    assert unpack(owner.get(path))["total"] == 0
+    assert client.get(download_path).status_code == 404
+    with app.app_context():
+        assert db.session.get(PluginMarketPlugin, ID) is None
+
+    # A rebuilt release using the same tag can now be published cleanly.
+    add(version="1.0.0", release_id=88, asset_id=98)
+    rebuilt = unpack(another.post(path, submission()), 201)
+    assert rebuilt["status"] == "approved"
+
+
 @pytest.mark.parametrize("change", ["missing", "replaced", "digest"])
 def test_sync_withdraws_changed_release(app, client, owner, releases, change):
     assets, add = releases
     add()
-    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    cli(app, "approve", entry["id"])
+    unpack(owner.post(MARKET + "/submissions", submission()), 201)
     path = f"/api/v1{MARKET}/catalog/{ID}/versions/1.0.0/download"
     assert client.get(path).status_code == 200
     key = (REPOSITORY, "v1.0.0", "demo.ctxpkg")
@@ -156,16 +215,10 @@ def test_sync_withdraws_changed_release(app, client, owner, releases, change):
     assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
 
 
-def test_unavailable_source_expires_and_pending_can_be_rejected(app, client, owner, releases, monkeypatch):
+def test_unavailable_source_expires(app, client, owner, releases, monkeypatch):
     _, add = releases
     add()
-    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    cli(app, "approve", entry["id"])
-    add(version="2.0.0", release_id=82, asset_id=92)
-    second = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    cli(app, "reject", second["id"], "--reason", "示例")
-    statuses = {row["version"]: row["status"] for row in unpack(owner.get(MARKET + "/submissions"))["items"]}
-    assert statuses == {"v1.0.0": "approved", "v2.0.0": "rejected"}
+    unpack(owner.post(MARKET + "/submissions", submission()), 201)
 
     def unavailable(*args):
         raise plugin_github.unavailable()
@@ -192,73 +245,6 @@ def test_manifest_rejects_traversal_and_links():
         archive.writestr(entry, "main.mjs")
     with pytest.raises(APIError, match="链接"):
         manifest_for(data.getvalue())
-
-
-def test_web_review_is_restricted_to_configured_account(app, client, owner, releases):
-    _, add = releases
-    add()
-    reviewer = Browser(app, "operator")
-    app.config["PLUGIN_MARKET_ADMIN_ID"] = reviewer.account_id
-    assert unpack(reviewer.get("/auth/me"))["can_review_plugins"] is True
-    assert unpack(owner.get("/auth/me"))["can_review_plugins"] is False
-    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    reviews = MARKET + "/reviews"
-    decision = reviews + "/" + entry["id"]
-    assert client.get("/api/v1" + reviews).status_code == 401
-    assert owner.get(reviews).status_code == 403
-    assert owner.post(decision, {"decision": "approve"}).status_code == 403
-    assert reviewer.client.post("/api/v1" + decision, json={"decision": "approve"}).status_code == 403
-    item = unpack(reviewer.get(reviews))["items"][0]
-    assert item["id"] == entry["id"]
-    assert item["release_url"] == "https://github.com/" + REPOSITORY + "/releases/tag/v1.0.0"
-    assert item["permissions"] == {"notifications": True}
-    assert reviewer.post(decision, {"decision": "reject", "reason": "  "}).status_code == 422
-    assert unpack(reviewer.post(decision, {"decision": "approve"}))["status"] == "approved"
-    assert unpack(reviewer.get(reviews + "?status=approved"))["total"] == 1
-    assert (
-        unpack(reviewer.post(decision, {"decision": "unlist", "reason": " 停止维护 "}))["reason"]
-        == "停止维护"
-    )
-    assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
-    add(version="2.0.0", release_id=82, asset_id=92)
-    another = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    assert (
-        unpack(reviewer.post(reviews + "/" + another["id"], {"decision": "reject", "reason": "请修订"}))[
-            "status"
-        ]
-        == "rejected"
-    )
-    app.config["PLUGIN_MARKET_ADMIN_ID"] = owner.account_id
-    assert reviewer.get(reviews).status_code == 403
-    assert owner.get(reviews).status_code == 200
-
-
-def test_bootstrap_creates_login_and_prints_credentials_once(app, client, owner):
-    assert not cli(app, "bootstrap-admin")
-    app.config["PLUGIN_MARKET_ADMIN_ID"] = owner.account_id
-    assert not cli(app, "bootstrap-admin")
-    assert unpack(owner.get("/auth/me"))["can_review_plugins"] is True
-    new_id = "24" * 16
-    app.config["PLUGIN_MARKET_ADMIN_ID"] = new_id
-    output = cli(app, "bootstrap-admin")
-    assert f"id={new_id}" in output
-    _, _, credentials = output.partition(" username=")
-    username, _, password = credentials.strip().partition(" initial_password=")
-    with app.app_context():
-        account = db.session.get(Account, new_id)
-        assert account.username == username
-        assert account.password_hash != password
-    csrf = unpack(client.get("/api/v1/auth/csrf"))["csrf_token"]
-    account = unpack(
-        client.post(
-            "/api/v1/auth/login",
-            json={"username": username, "password": password},
-            headers={"X-CSRF-Token": csrf},
-        )
-    )["account"]
-    assert account["id"] == new_id
-    assert account["can_review_plugins"] is True
-    assert not cli(app, "bootstrap-admin")
 
 
 def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redirect(
@@ -364,7 +350,6 @@ def test_sync_classifies_legacy_public_entries(app, client, owner, releases):
     _, add = releases
     add()
     entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
-    cli(app, "approve", entry["id"])
     with app.app_context():
         db.session.get(PluginMarketSubmission, entry["id"]).source_public = None
         db.session.commit()

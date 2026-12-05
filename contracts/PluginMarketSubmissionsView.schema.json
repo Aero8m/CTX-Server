@@ -33,9 +33,7 @@
         },
         "status": {
           "enum": [
-            "pending",
             "approved",
-            "rejected",
             "withdrawn"
           ],
           "title": "Status",
@@ -52,6 +50,19 @@
           ],
           "title": "Reason"
         },
+        "release_url": {
+          "title": "Release Url",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "permissions": {
+          "additionalProperties": true,
+          "title": "Permissions",
+          "type": "object"
+        },
         "created_at": {
           "title": "Created At",
           "type": "string"
@@ -67,6 +78,9 @@
         "name",
         "status",
         "reason",
+        "release_url",
+        "sha256",
+        "permissions",
         "created_at"
       ],
       "title": "PluginMarketSubmissionView",

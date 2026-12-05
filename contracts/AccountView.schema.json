@@ -12,11 +12,6 @@
     "created_at": {
       "title": "Created At",
       "type": "string"
-    },
-    "can_review_plugins": {
-      "default": false,
-      "title": "Can Review Plugins",
-      "type": "boolean"
     }
   },
   "required": [

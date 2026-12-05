@@ -9,7 +9,6 @@ class AccountView(Wire):
     id: str
     username: str
     created_at: str
-    can_review_plugins: bool = False
 
 
 class GroupView(Wire):

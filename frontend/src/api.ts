@@ -97,6 +97,7 @@ export const post = <T>(path: string, data: unknown = {}, headers?: Record<strin
   request<T>(path, { method: 'POST', body: JSON.stringify(data), headers })
 export const patch = <T>(path: string, data: unknown) =>
   request<T>(path, { method: 'PATCH', body: JSON.stringify(data) })
+export const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 export async function all<T>(path: string, options: RequestOptions = {}): Promise<T[]> {
   const finish = options.background ? () => {} : beginRequest()
   try {

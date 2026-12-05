@@ -202,7 +202,6 @@ export type FieldTargetBuild = number | null
 export type FieldMonitor = string
 export type FieldReason2 = 'desktop_unavailable' | 'monitor_unavailable' | 'capture_failed' | 'upload_failed'
 export type FieldRepository = string
-export type FieldDecision = 'approve' | 'reject' | 'unlist'
 export type FieldReason3 = string
 export type FieldThemecolor = string
 export type FieldThememode = 'system' | 'light' | 'dark'
@@ -242,7 +241,6 @@ export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
 export type FieldUsername1 = string
 export type FieldCreatedAt = string
-export type FieldCanReviewPlugins = boolean
 export type FieldId6 = string
 export type FieldName12 = string
 export type FieldCreatedAt1 = string
@@ -507,29 +505,15 @@ export type FieldAsset = string
 export type FieldPluginId2 = string
 export type FieldVersion5 = string
 export type FieldName22 = string
-export type FieldStatus7 = 'pending' | 'approved' | 'rejected' | 'withdrawn'
+export type FieldStatus7 = 'approved' | 'withdrawn'
 export type FieldReason12 = string | null
+export type FieldReleaseUrl = string
+export type FieldSha2565 = string
 export type FieldCreatedAt9 = string
 export type FieldItems2 = PluginMarketSubmissionView[]
 export type FieldTotal2 = number
 export type FieldPage2 = number
 export type FieldPageSize2 = number
-export type FieldId22 = string
-export type FieldRepository2 = string
-export type FieldTag1 = string
-export type FieldAsset1 = string
-export type FieldPluginId3 = string
-export type FieldVersion6 = string
-export type FieldName23 = string
-export type FieldStatus8 = 'pending' | 'approved' | 'rejected' | 'withdrawn'
-export type FieldReason13 = string | null
-export type FieldCreatedAt10 = string
-export type FieldReleaseUrl = string
-export type FieldSha2565 = string
-export type FieldItems3 = PluginMarketReviewView[]
-export type FieldTotal3 = number
-export type FieldPage3 = number
-export type FieldPageSize3 = number
 
 export interface WireContracts {
   Credentials?: Credentials
@@ -570,7 +554,7 @@ export interface WireContracts {
   ScreenOpen?: ScreenOpen
   ScreenDeviceStop?: ScreenDeviceStop
   PluginMarketSubmit?: PluginMarketSubmit
-  PluginMarketReview?: PluginMarketReview
+  PluginMarketUnlist?: PluginMarketUnlist
   Appearance?: Appearance
   Component?: Component
   Countdown?: Countdown
@@ -625,8 +609,6 @@ export interface WireContracts {
   PluginMarketDetail?: PluginMarketDetail
   PluginMarketSubmissionView?: PluginMarketSubmissionView
   PluginMarketSubmissionsView?: PluginMarketSubmissionsView
-  PluginMarketReviewView?: PluginMarketReviewView
-  PluginMarketReviewsView?: PluginMarketReviewsView
 }
 export interface Credentials {
   username: FieldUsername
@@ -850,8 +832,7 @@ export interface ScreenDeviceStop {
 export interface PluginMarketSubmit {
   repository: FieldRepository
 }
-export interface PluginMarketReview {
-  decision: FieldDecision
+export interface PluginMarketUnlist {
   reason?: FieldReason3
 }
 export interface Appearance {
@@ -918,7 +899,6 @@ export interface AccountView {
   id: FieldId5
   username: FieldUsername1
   created_at: FieldCreatedAt
-  can_review_plugins?: FieldCanReviewPlugins
 }
 export interface GroupView {
   id: FieldId6
@@ -1242,35 +1222,17 @@ export interface PluginMarketSubmissionView {
   name: FieldName22
   status: FieldStatus7
   reason: FieldReason12
+  release_url: FieldReleaseUrl
+  sha256: FieldSha2565
+  permissions: FieldPermissions1
   created_at: FieldCreatedAt9
+}
+export interface FieldPermissions1 {
+  [k: string]: unknown
 }
 export interface PluginMarketSubmissionsView {
   items: FieldItems2
   total: FieldTotal2
   page: FieldPage2
   page_size: FieldPageSize2
-}
-export interface PluginMarketReviewView {
-  id: FieldId22
-  repository: FieldRepository2
-  tag: FieldTag1
-  asset: FieldAsset1
-  plugin_id: FieldPluginId3
-  version: FieldVersion6
-  name: FieldName23
-  status: FieldStatus8
-  reason: FieldReason13
-  created_at: FieldCreatedAt10
-  release_url: FieldReleaseUrl
-  sha256: FieldSha2565
-  permissions: FieldPermissions1
-}
-export interface FieldPermissions1 {
-  [k: string]: unknown
-}
-export interface PluginMarketReviewsView {
-  items: FieldItems3
-  total: FieldTotal3
-  page: FieldPage3
-  page_size: FieldPageSize3
 }

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute } from 'vue-router'
-import { get, post } from '../api'
+import { del, get, post } from '../api'
 import { useAuth } from '../store'
-import PluginMarketReviews from '../components/PluginMarketReviews.vue'
 import type {
   PluginMarketCatalogView,
   PluginMarketDetail,
   PluginMarketSubmissionView,
   PluginMarketSubmissionsView,
   PluginMarketSubmit,
+  PluginMarketUnlist,
 } from '../wire'
 
 const market = '/plugin-market'
@@ -27,12 +27,11 @@ const repository = ref('')
 const catalogBusy = ref(false)
 const submissionsBusy = ref(false)
 const submitting = ref(false)
+const actingId = ref('')
 const catalogError = ref(false)
 const submissionsError = ref(false)
-const statusLabels = {
-  pending: '待审核',
+const statusLabels: Record<string, string> = {
   approved: '已上架',
-  rejected: '已拒绝',
   withdrawn: '已下架',
 }
 
@@ -62,7 +61,10 @@ async function loadSubmissions(page = 1) {
   submissionsBusy.value = true
   submissionsError.value = false
   try {
-    submissions.value = await get<PluginMarketSubmissionsView>(market + '/submissions?page=' + page)
+    const result = await get<PluginMarketSubmissionsView>(market + '/submissions?page=' + page)
+    const lastPage = Math.max(1, Math.ceil(result.total / result.page_size))
+    if (page > lastPage) await loadSubmissions(lastPage)
+    else submissions.value = result
   } catch {
     submissionsError.value = true
   } finally {
@@ -71,7 +73,8 @@ async function loadSubmissions(page = 1) {
 }
 
 function switchTab(value: string | number) {
-  if (value === 'submissions') void loadSubmissions()
+  if (value === 'submissions') void loadSubmissions(submissions.value?.page ?? 1)
+  else if (value === 'catalog') void loadCatalog(catalog.value?.page ?? 1)
 }
 
 async function submit() {
@@ -80,13 +83,79 @@ async function submit() {
   try {
     const payload: PluginMarketSubmit = { repository: repository.value.trim() }
     const result = await post<PluginMarketSubmissionView>(market + '/submissions', payload)
-    ElMessage.success('投稿状态：' + statusLabels[result.status])
+    if (result.status === 'approved') {
+      ElMessage.success('插件已上架')
+    } else {
+      ElMessage.info('该版本当前为已下架状态，可在下方列表中重新上架')
+    }
     repository.value = ''
     await loadSubmissions()
   } catch {
     /* The request layer displays the error and the form keeps its values. */
   } finally {
     submitting.value = false
+  }
+}
+
+async function unlistPlugin(entry: PluginMarketSubmissionView) {
+  if (actingId.value) return
+  actingId.value = entry.id
+  try {
+    const prompt = await ElMessageBox.prompt('可填写下架原因（选填），用户将无法再从市场下载此版本。', '下架插件版本', {
+      inputType: 'textarea',
+      inputPlaceholder: '选填，最多 500 个字符',
+      confirmButtonText: '确认下架',
+      cancelButtonText: '取消',
+      inputValidator: (value: string) => {
+        const length = value?.trim().length ?? 0
+        return length <= 500 || '不能超过 500 个字符'
+      },
+    })
+    const payload: PluginMarketUnlist = { reason: (prompt.value ?? '').trim() }
+    await post<PluginMarketSubmissionView>(`${market}/submissions/${entry.id}/unlist`, payload)
+    ElMessage.success('插件版本已下架')
+    await loadSubmissions(submissions.value?.page)
+  } catch {
+    /* Prompt cancellation or API failure handled cleanly. */
+  } finally {
+    actingId.value = ''
+  }
+}
+
+async function publishPlugin(entry: PluginMarketSubmissionView) {
+  if (actingId.value) return
+  actingId.value = entry.id
+  try {
+    await post<PluginMarketSubmissionView>(`${market}/submissions/${entry.id}/publish`)
+    ElMessage.success('插件版本已重新上架')
+    await loadSubmissions(submissions.value?.page)
+  } catch {
+    /* The request layer displays API failures. */
+  } finally {
+    actingId.value = ''
+  }
+}
+
+async function deletePlugin(entry: PluginMarketSubmissionView) {
+  if (actingId.value) return
+  actingId.value = entry.id
+  try {
+    await ElMessageBox.confirm(
+      `确定删除「${entry.name} ${entry.version}」吗？删除后将从插件市场移除且无法恢复记录。`,
+      '删除插件版本',
+      {
+        type: 'warning',
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+      },
+    )
+    await del(`${market}/submissions/${entry.id}`)
+    ElMessage.success('插件版本记录已删除')
+    await loadSubmissions(submissions.value?.page)
+  } catch {
+    /* Confirmation cancellation or API failure handled cleanly. */
+  } finally {
+    actingId.value = ''
   }
 }
 
@@ -160,34 +229,90 @@ onMounted(() => void loadCatalog())
           />
         </div>
       </el-tab-pane>
-      <el-tab-pane label="我的投稿" name="submissions">
+      <el-tab-pane label="我的插件" name="submissions">
         <p v-if="!auth.account">
           <router-link :to="{ path: '/login', query: { from: 'plugins' } }" class="market-link"
             >登录或注册</router-link
           >
-          后可投稿并查看审核结果。
+          后可发布并管理自己的插件。
         </p>
         <template v-else>
-          <p class="muted">市场会从 GitHub 的最新正式 Release 选取第一个 .ctxpkg 附件。</p>
+          <p class="muted">市场会从 GitHub 的最新正式 Release 选取第一个 .ctxpkg 附件并立即上架。</p>
           <el-form class="market-submission" label-position="top" @submit.prevent="submit">
             <el-form-item label="GitHub 仓库"
               ><el-input v-model="repository" required maxlength="140" placeholder="所有者/仓库"
             /></el-form-item>
-            <el-button type="primary" native-type="submit" :loading="submitting">提交审核</el-button>
+            <el-button type="primary" native-type="submit" :loading="submitting">发布插件</el-button>
           </el-form>
           <div class="toolbar market-submission-heading">
-            <h2 class="grow">投稿记录</h2>
-            <el-button :loading="submissionsBusy" @click="loadSubmissions(submissions?.page)">刷新</el-button>
+            <h2 class="grow">已发布版本</h2>
+            <el-button :loading="submissionsBusy" :disabled="Boolean(actingId)" @click="loadSubmissions(submissions?.page)"
+              >刷新</el-button
+            >
           </div>
-          <p v-if="submissionsError" role="alert">投稿记录加载失败。请刷新重试。</p>
-          <el-table :data="submissions?.items ?? []" v-loading="submissionsBusy" empty-text="暂无投稿">
-            <el-table-column prop="name" label="插件" min-width="130" />
-            <el-table-column prop="repository" label="仓库" min-width="165" />
-            <el-table-column prop="version" label="版本" min-width="100" />
+          <p v-if="submissionsError" role="alert">插件记录加载失败。请刷新重试。</p>
+          <el-table :data="submissions?.items ?? []" v-loading="submissionsBusy" empty-text="暂未发布插件">
+            <el-table-column label="插件" min-width="170">
+              <template #default="{ row }">
+                <router-link
+                  v-if="row.status === 'approved'"
+                  :to="'/plugins/' + encodeURIComponent(row.plugin_id)"
+                  class="market-link"
+                  >{{ row.name }}</router-link
+                >
+                <strong v-else>{{ row.name }}</strong>
+                <div class="muted">{{ row.plugin_id }} · {{ row.version }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="GitHub Release" min-width="210">
+              <template #default="{ row }">
+                <a :href="row.release_url" target="_blank" rel="noopener noreferrer">
+                  {{ row.repository }}
+                </a>
+                <div class="muted">{{ row.asset }}</div>
+                <details>
+                  <summary>权限与摘要</summary>
+                  <p class="market-digest">
+                    SHA-256 <code>{{ row.sha256 }}</code>
+                  </p>
+                  <pre class="market-permissions">{{ JSON.stringify(row.permissions, null, 2) }}</pre>
+                </details>
+              </template>
+            </el-table-column>
             <el-table-column label="状态" min-width="140">
               <template #default="{ row }">
-                {{ statusLabels[row.status as keyof typeof statusLabels] }}
+                {{ statusLabels[row.status] ?? row.status }}
                 <span v-if="row.reason" class="muted"> · {{ row.reason }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" min-width="150">
+              <template #default="{ row }">
+                <el-button
+                  v-if="row.status === 'approved'"
+                  type="danger"
+                  link
+                  :loading="actingId === row.id"
+                  :disabled="submissionsBusy || Boolean(actingId)"
+                  @click="unlistPlugin(row)"
+                  >下架</el-button
+                >
+                <el-button
+                  v-else
+                  type="primary"
+                  link
+                  :loading="actingId === row.id"
+                  :disabled="submissionsBusy || Boolean(actingId)"
+                  @click="publishPlugin(row)"
+                  >重新上架</el-button
+                >
+                <el-button
+                  type="danger"
+                  link
+                  :loading="actingId === row.id"
+                  :disabled="submissionsBusy || Boolean(actingId)"
+                  @click="deletePlugin(row)"
+                  >删除</el-button
+                >
               </template>
             </el-table-column>
           </el-table>
@@ -197,13 +322,10 @@ onMounted(() => void loadCatalog())
             :total="submissions.total"
             :page-size="submissions.page_size"
             :current-page="submissions.page"
-            :disabled="submissionsBusy"
+            :disabled="submissionsBusy || Boolean(actingId)"
             @current-change="loadSubmissions"
           />
         </template>
-      </el-tab-pane>
-      <el-tab-pane v-if="auth.account?.can_review_plugins" label="审核管理" name="reviews" lazy>
-        <PluginMarketReviews />
       </el-tab-pane>
     </el-tabs>
   </section>
@@ -229,6 +351,9 @@ onMounted(() => void loadCatalog())
 }
 .market-description {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.market-digest {
   overflow-wrap: anywhere;
 }
 .market-permissions {

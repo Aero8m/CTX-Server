@@ -31,11 +31,12 @@
 
 - `GET /plugin-market/catalog` 公开返回已上架插件，支持 `q` 按名称或插件 ID 搜索，以及 `page`／`page_size` 分页。每个插件展示最近上架且可下载的 Release 标签（`release_version`）和仓库所有者（`author`）。
 - `GET /plugin-market/catalog/{plugin_id}` 返回插件说明、权限和可用的 `releases`。每条 Release 的 `version` 为 GitHub 标签，`package_version` 用于客户端安装校验。`versions` 为旧客户端保留按包内版本下载的列表。
-- `GET /plugin-market/catalog/{plugin_id}/releases/{object_id}/download` 返回指定审核记录的 `.ctxpkg`。旧客户端可继续访问 `/plugin-market/catalog/{plugin_id}/versions/{version}/download`。下架、附件变更或源验证已超过 15 分钟的版本返回 404。
-- `POST /plugin-market/submissions` 需要登录和 CSRF。请求只需 `repository`（`owner/name`）。服务选择 GitHub 最新正式 Release 中第一个已上传的 `.ctxpkg`，将该版本和附件固定到投稿。首次投稿返回 201，同一账号重复提交同一附件时返回原记录和 200。
-- `GET /plugin-market/submissions` 需要登录，只列出本账号的投稿，支持分页。状态为 `pending`、`approved`、`rejected` 或 `withdrawn`。
-- `GET /plugin-market/reviews` 仅对配置指定的审核账号开放，支持按 `status` 查询，默认 `pending`。
-- `POST /plugin-market/reviews/{object_id}` 仅对审核账号开放，需要 CSRF。请求中 `decision` 为 `approve`、`reject` 或 `unlist`，拒绝和下架时需填写 `reason`。登录及账号查询通过 `can_review_plugins` 提供网页审核权限。
+- `GET /plugin-market/catalog/{plugin_id}/releases/{object_id}/download` 返回指定发布记录的 `.ctxpkg`。旧客户端可继续访问 `/plugin-market/catalog/{plugin_id}/versions/{version}/download`。下架、附件变更或源验证已超过 15 分钟的版本返回 404。
+- `POST /plugin-market/submissions` 需要登录和 CSRF。请求只需 `repository`（`owner/name`）。服务选择 GitHub 最新正式 Release 中第一个已上传的 `.ctxpkg`，校验后立即上架并缓存包字节。首次发布返回 201，同一账号重复提交同一附件时返回原记录和 200；同一插件和仓库已由其他账号发布时返回 409。
+- `GET /plugin-market/submissions` 需要登录，只列出本账号发布的插件版本，支持分页。状态为 `approved`（已上架）或 `withdrawn`（已下架）。
+- `POST /plugin-market/submissions/{object_id}/unlist` 需要登录和 CSRF，仅允许操作本账号发布的记录。可选填写 `reason`，将对应版本从目录和下载接口下架。
+- `POST /plugin-market/submissions/{object_id}/publish` 需要登录和 CSRF，仅允许操作本账号发布的记录。重新校验 GitHub Release 附件后重新上架。
+- `DELETE /plugin-market/submissions/{object_id}` 需要登录和 CSRF，仅允许删除本账号发布的记录及对应版本缓存。
 
 ## 资源与草稿
 

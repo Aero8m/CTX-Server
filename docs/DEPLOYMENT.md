@@ -87,24 +87,17 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 
 ## 插件市场
 
-插件维护者在各自的 GitHub 仓库发布 Release，并附上通过 ClassTopLand Next 插件中心导出的 `.ctxpkg`。所有公开 GitHub 仓库都可直接投稿，上架仍需管理员审核。需要接收私有仓库时，可在 `PLUGIN_MARKET_REPOSITORIES` 中填写对应的 `owner/name`，多个仓库用逗号分隔。
+插件维护者在各自的 GitHub 仓库发布 Release，并附上通过 ClassTopLand Next 插件中心导出的 `.ctxpkg`。所有公开 GitHub 仓库都可直接发布到插件市场，无需人工审核。需要接收私有仓库时，可在 `PLUGIN_MARKET_REPOSITORIES` 中填写对应的 `owner/name`，多个仓库用逗号分隔。
 
-公开仓库可匿名读取。可配置 GitHub App 提高 Release 元数据同步的请求额度。读取私有仓库时，GitHub App 需要 `Contents: Read-only` 权限，并安装到允许投稿的私有仓库。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`，将 PEM 只读挂载到最后一项指定的容器路径。[GitHub API 请求额度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+公开仓库可匿名读取。可配置 GitHub App 提高 Release 元数据同步的请求额度。读取私有仓库时，GitHub App 需要 `Contents: Read-only` 权限，并安装到允许发布的私有仓库。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`，将 PEM 只读挂载到最后一项指定的容器路径。[GitHub API 请求额度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-用户登录 CTX 网页，在「插件市场 → 我的投稿」填写 `owner/name`。服务选择 GitHub 最新正式 Release 中第一个 `.ctxpkg` 附件。上架版本展示 Release 标签，作者展示 GitHub 仓库所有者。
+用户登录 CTX 网页，在「插件市场 → 我的插件」填写 `owner/name` 即可立即上架。服务选择 GitHub 最新正式 Release 中第一个 `.ctxpkg` 附件。上架版本展示 Release 标签，作者展示 GitHub 仓库所有者。发布者也可在同一页面直接下架、重新上架或删除自己发布的版本记录。
 
-插件更新沿用同一流程。维护者发布带新标签的 Release 后，再次提交仓库并审核上架。用户在 Qt 插件中心选择新版并确认替换。
+插件更新沿用同一流程。维护者发布带新标签的 Release 后，再次提交仓库即可上架新版。用户在 Qt 插件中心选择新版并确认替换。
 
-部署时在 Compose 环境文件中设置 `PLUGIN_MARKET_ADMIN_ID`。本地使用 `dev.cmd` 或 `dev.sh` 时，在启动脚本前设置同名环境变量。值为 32 位十六进制 CTX 账号 ID。复用账号时，从网页「账号设置」复制它的 ID。创建独立审核账号时，可以用 `python -c "import uuid; print(uuid.uuid4().hex)"` 生成新 ID。
-
-这些启动流程会在数据库迁移后检查账号。如果 ID 尚不存在，会创建账号并仅在创建成功时向启动控制台输出用户名和随机初始密码。手动启动 Flask 时，可在迁移后运行 `flask --app ctx_server:create_app plugin-market bootstrap-admin`。
-
-管理员登录网页后，在「插件市场 → 审核管理」可以查看 GitHub Release 和权限声明，通过、拒绝投稿或下架版本。已有管理员账号沿用当前密码。以下命令也可用于运维审核和同步。
+以下命令可用于运维下架与定期校验同步。
 
 ```sh
-docker compose exec -T api flask --app ctx_server:create_app plugin-market pending
-docker compose exec -T api flask --app ctx_server:create_app plugin-market approve SUBMISSION_ID
-docker compose exec -T api flask --app ctx_server:create_app plugin-market reject SUBMISSION_ID --reason "审核原因"
 docker compose exec -T api flask --app ctx_server:create_app plugin-market unlist org.example.tools v1.0.0 --reason "下架原因"
 docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
 ```
@@ -113,7 +106,7 @@ docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
 
 从要求公开仓库预先配置的版本升级后，可立即运行一次 `plugin-market sync`，让现有条目补齐来源仓库的公开状态。
 
-批准时，服务从 Release 再次下载并校验摘要，将已审核的原始字节保存在数据库。插件包上限为 32 MiB，生产 MySQL 建议将 `max_allowed_packet` 设为 128 MiB，给驱动转义二进制数据留出空间。使用现有数据库备份流程即可一并备份市场数据。网页投稿只传 GitHub Release 信息，Nginx 和 Flask 沿用现有请求体限制。
+发布或重新上架时，服务从 Release 下载并校验摘要，将原始字节保存在数据库。插件包上限为 32 MiB，生产 MySQL 建议将 `max_allowed_packet` 设为 128 MiB，给驱动转义二进制数据留出空间。使用现有数据库备份流程即可一并备份市场数据。网页发布只传 GitHub Release 信息，Nginx 和 Flask 沿用现有请求体限制。
 
 ## 更新与回退
 

@@ -3,7 +3,6 @@ from pathlib import Path
 
 import click
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from . import plugin_market as market
@@ -16,46 +15,7 @@ from .schemas import Credentials
 def register_cli(app):
     @app.cli.group("plugin-market")
     def plugin_market():
-        """Review plugin market submissions and verify listed GitHub Releases."""
-
-    @plugin_market.command("bootstrap-admin")
-    def plugin_admin():
-        market.bootstrap_admin()
-
-    @plugin_market.command("pending")
-    def plugin_pending():
-        entries = db.session.scalars(
-            select(market.PluginMarketSubmission)
-            .where(market.PluginMarketSubmission.status == "pending")
-            .order_by(market.PluginMarketSubmission.created_at)
-        )
-        for entry in entries:
-            click.echo(json.dumps({
-                **market.submission_view(entry), "sha256": entry.sha256,
-                "permissions": entry.manifest["permissions"],
-            }, ensure_ascii=False))
-
-    @plugin_market.command("approve")
-    @click.argument("submission_id")
-    def plugin_approve(submission_id):
-        try:
-            market.approve(submission_id)
-        except APIError as error:
-            raise click.ClickException(error.message) from None
-        except IntegrityError:
-            db.session.rollback()
-            raise click.ClickException("插件归属或版本发生并发冲突，请重新查看投稿") from None
-        click.echo("插件版本已上架")
-
-    @plugin_market.command("reject")
-    @click.argument("submission_id")
-    @click.option("--reason", required=True)
-    def plugin_reject(submission_id, reason):
-        try:
-            market.reject(submission_id, review_reason(reason))
-        except APIError as error:
-            raise click.ClickException(error.message) from None
-        click.echo("已拒绝投稿")
+        """Verify and manage listed plugin market GitHub Releases."""
 
     @plugin_market.command("unlist")
     @click.argument("plugin_id")
@@ -63,7 +23,7 @@ def register_cli(app):
     @click.option("--reason", required=True)
     def plugin_unlist(plugin_id, version, reason):
         try:
-            market.unlist(plugin_id, version, review_reason(reason))
+            market.unlist(plugin_id, version, unlist_reason(reason))
         except APIError as error:
             raise click.ClickException(error.message) from None
         click.echo("插件版本已下架")
@@ -161,7 +121,7 @@ def register_cli(app):
         click.echo(f"Contracts exported to {output.resolve()}")
 
 
-def review_reason(value):
+def unlist_reason(value):
     reason = value.strip()
     if not 1 <= len(reason) <= 500:
         raise click.BadParameter("原因需为 1～500 字符", param_hint="--reason")

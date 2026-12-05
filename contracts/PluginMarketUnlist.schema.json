@@ -1,0 +1,13 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "title": "PluginMarketUnlist",
+  "type": "object"
+}

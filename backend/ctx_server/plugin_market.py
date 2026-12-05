@@ -1,28 +1,25 @@
-"""Market submissions and reviewed copies of immutable plugin package bytes."""
+"""Market submissions and verified copies of immutable plugin package bytes."""
 
 import hashlib
-import secrets
 from datetime import timedelta
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from flask import current_app
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
-from werkzeug.security import generate_password_hash
 
 from . import plugin_github as github
 from .errors import APIError
 from .extensions import db
-from .models import Account, PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, iso, now
+from .models import PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, iso, now
 from .plugin_package import manifest_for
 from .schemas import Wire
+from .security import lock_account, owned
 
 PREFIX = "/plugin-market"
 VERIFY_TTL = timedelta(minutes=15)
-ReviewStatus = Literal["pending", "approved", "rejected", "withdrawn"]
+SubmissionStatus = Literal["approved", "withdrawn"]
 
 
 class PluginMarketSubmit(Wire):
@@ -36,6 +33,15 @@ class PluginMarketSubmit(Wire):
         return value
 
 
+class PluginMarketUnlist(Wire):
+    reason: Annotated[str, Field(max_length=500)] = ""
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, value):
+        return value.strip()
+
+
 class PluginMarketSubmissionView(Wire):
     id: str
     repository: str
@@ -44,8 +50,11 @@ class PluginMarketSubmissionView(Wire):
     plugin_id: str
     version: str
     name: str
-    status: ReviewStatus
+    status: SubmissionStatus
     reason: str | None
+    release_url: str
+    sha256: str
+    permissions: dict
     created_at: str
 
 
@@ -93,96 +102,6 @@ class PluginMarketSubmissionsView(Wire):
     page_size: int
 
 
-class PluginMarketReview(Wire):
-    decision: Literal["approve", "reject", "unlist"]
-    reason: Annotated[str, Field(max_length=500)] = ""
-
-    @model_validator(mode="after")
-    def require_reason(self):
-        self.reason = self.reason.strip()
-        if self.decision != "approve" and not self.reason:
-            raise ValueError("请填写拒绝或下架原因")
-        return self
-
-
-class PluginMarketReviewView(PluginMarketSubmissionView):
-    release_url: str
-    sha256: str
-    permissions: dict
-
-
-class PluginMarketReviewsView(PluginMarketSubmissionsView):
-    items: list[PluginMarketReviewView]
-
-
-def can_review(account):
-    return account.active and account.id == current_app.config["PLUGIN_MARKET_ADMIN_ID"]
-
-
-def require_reviewer(account):
-    if not can_review(account):
-        raise APIError("plugin_market_review_forbidden", "没有插件市场审核权限", 403)
-
-
-def bootstrap_admin():
-    account_id = current_app.config["PLUGIN_MARKET_ADMIN_ID"]
-    if not account_id or db.session.get(Account, account_id):
-        return
-    username = "market_admin_" + secrets.token_hex(8)
-    password = secrets.token_urlsafe(24)
-    db.session.add(
-        Account(
-            id=account_id, username=username, password_hash=generate_password_hash(password, method="scrypt")
-        )
-    )
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        # Another startup may have created the same configured account.
-        if not db.session.get(Account, account_id):
-            raise
-        return
-    print(
-        f"Plugin market admin created: id={account_id} username={username} initial_password={password}",
-        flush=True,
-    )
-
-
-def review_queue(status):
-    if status not in ("pending", "approved", "rejected", "withdrawn"):
-        raise APIError("validation_error", "审核状态无效", 422)
-    return (
-        select(PluginMarketSubmission)
-        .where(PluginMarketSubmission.status == status)
-        .order_by(PluginMarketSubmission.created_at.desc(), PluginMarketSubmission.id.desc())
-    )
-
-
-def review_view(entry):
-    return {
-        **submission_view(entry),
-        "release_url": f"https://github.com/{entry.repository}/releases/tag/{quote(entry.tag, safe='')}",
-        "sha256": entry.sha256,
-        "permissions": entry.manifest["permissions"],
-    }
-
-
-def moderate(submission_id, review):
-    if review.decision == "approve":
-        approve(submission_id)
-    elif review.decision == "reject":
-        reject(submission_id, review.reason)
-    else:
-        version = db.session.scalar(
-            select(PluginMarketVersion).where(PluginMarketVersion.submission_id == submission_id)
-        )
-        if not version:
-            raise not_visible()
-        withdraw_version(version.plugin_id, version.version, review.reason)
-    return db.session.get(PluginMarketSubmission, submission_id)
-
-
 def submission_view(entry):
     return {
         "id": entry.id,
@@ -194,6 +113,9 @@ def submission_view(entry):
         "name": entry.manifest["name"],
         "status": entry.status,
         "reason": entry.reason,
+        "release_url": f"https://github.com/{entry.repository}/releases/tag/{quote(entry.tag, safe='')}",
+        "sha256": entry.sha256,
+        "permissions": entry.manifest["permissions"],
         "created_at": iso(entry.created_at),
     }
 
@@ -347,7 +269,7 @@ def changed():
     return APIError("release_asset_changed", "Release 附件已变更，请提交新的 Release 版本", 409)
 
 
-def check_ownership(plugin_id, repository_id, *, lock=False):
+def check_ownership(plugin_id, repository_id, account_id=None, *, lock=False):
     owner = db.session.get(PluginMarketPlugin, plugin_id, with_for_update=lock)
     if owner is not None and owner.repository_id != repository_id:
         raise APIError("plugin_id_taken", "插件 ID 已绑定其他仓库", 409)
@@ -356,6 +278,19 @@ def check_ownership(plugin_id, repository_id, *, lock=False):
     )
     if registered_id is not None and registered_id != plugin_id:
         raise APIError("plugin_repository_taken", "GitHub 仓库已绑定其他插件 ID", 409)
+    if account_id is not None:
+        other_account = db.session.scalar(
+            select(PluginMarketSubmission.account_id)
+            .where(
+                (PluginMarketSubmission.plugin_id == plugin_id)
+                | (PluginMarketSubmission.repository_id == repository_id),
+                PluginMarketSubmission.account_id != account_id,
+                PluginMarketSubmission.status != "rejected",
+            )
+            .limit(1)
+        )
+        if other_account is not None:
+            raise APIError("plugin_owner_conflict", "此插件或仓库已由其他账号发布", 409)
     return owner
 
 
@@ -368,8 +303,35 @@ def check_release_version(plugin_id, tag):
     )
     if existing is not None:
         raise APIError(
-            "plugin_version_exists", "此 GitHub Release 版本已审核发布，请创建带新标签的 Release", 409
+            "plugin_version_exists",
+            "此 GitHub Release 版本已发布，请创建带新标签的 Release，或先删除已有同名版本",
+            409,
         )
+
+
+def _ensure_active_version(entry, package, owner):
+    if owner is None:
+        db.session.add(PluginMarketPlugin(id=entry.plugin_id, repository_id=entry.repository_id))
+        db.session.flush()
+    version = db.session.scalar(
+        select(PluginMarketVersion)
+        .where(PluginMarketVersion.submission_id == entry.id)
+        .with_for_update()
+    )
+    if version is None:
+        check_release_version(entry.plugin_id, entry.tag)
+        version_key = entry.version
+        if db.session.get(PluginMarketVersion, (entry.plugin_id, version_key)):
+            version_key = "release-" + hashlib.sha256(entry.tag.encode()).hexdigest()
+        db.session.add(
+            PluginMarketVersion(
+                plugin_id=entry.plugin_id, version=version_key, submission_id=entry.id, package=package
+            )
+        )
+    else:
+        version.active = True
+        version.package = package
+        version.verified_at = now()
 
 
 def submit_release(account_id, payload):
@@ -384,11 +346,22 @@ def submit_release(account_id, payload):
     if entry:
         check_asset(entry, asset)
         entry.repository = asset.repository
+        entry.source_public = asset.public
         return entry, False
     package, sha256 = package_hash(repository, asset)
     manifest = manifest_for(package)
     plugin_id, version = manifest["plugin_id"], manifest["version"]
-    check_ownership(plugin_id, asset.repository_id)
+    check_ownership(plugin_id, asset.repository_id, account_id)
+    check_release_version(plugin_id, asset.tag)
+
+    lock_account(account_id)
+    entry = db.session.scalar(existing)
+    if entry:
+        check_asset(entry, asset)
+        entry.repository = asset.repository
+        entry.source_public = asset.public
+        return entry, False
+    owner = check_ownership(plugin_id, asset.repository_id, account_id, lock=True)
     check_release_version(plugin_id, asset.tag)
     entry = PluginMarketSubmission(
         account_id=account_id,
@@ -404,17 +377,11 @@ def submit_release(account_id, payload):
         manifest=manifest,
         size=asset.size,
         sha256=sha256,
+        status="approved",
     )
-    try:
-        with db.session.begin_nested():
-            db.session.add(entry)
-            db.session.flush()
-    except IntegrityError:
-        entry = db.session.scalar(existing)
-        if not entry:
-            raise
-        check_asset(entry, asset)
-        return entry, False
+    db.session.add(entry)
+    db.session.flush()
+    _ensure_active_version(entry, package, owner)
     return entry, True
 
 
@@ -436,48 +403,61 @@ def refresh_asset(entry):
     return asset
 
 
-def pending(submission_id, *, lock=False):
-    stmt = select(PluginMarketSubmission).where(PluginMarketSubmission.id == submission_id)
-    if lock:
-        stmt = stmt.with_for_update().execution_options(populate_existing=True)
-    entry = db.session.scalar(stmt)
-    if not entry:
-        raise APIError("not_found", "找不到投稿", 404)
-    if entry.status != "pending":
-        raise APIError("plugin_submission_reviewed", "此投稿已处理", 409)
-    return entry
-
-
-def approve(submission_id):
-    entry = pending(submission_id)
+def publish_submission(account_id, submission_id):
+    entry = owned(PluginMarketSubmission, submission_id)
     asset = refresh_asset(entry)
     package, sha256 = package_hash(entry.repository, asset)
     if sha256 != entry.sha256:
         raise changed()
-    entry = pending(submission_id, lock=True)
-    owner = check_ownership(entry.plugin_id, entry.repository_id, lock=True)
-    check_release_version(entry.plugin_id, entry.tag)
-    if owner is None:
-        db.session.add(PluginMarketPlugin(id=entry.plugin_id, repository_id=entry.repository_id))
-        db.session.flush()
-    version_key = entry.version
-    if db.session.get(PluginMarketVersion, (entry.plugin_id, version_key)):
-        version_key = "release-" + hashlib.sha256(entry.tag.encode()).hexdigest()
-    db.session.add(
-        PluginMarketVersion(
-            plugin_id=entry.plugin_id, version=version_key, submission_id=entry.id, package=package
-        )
-    )
+    lock_account(account_id)
+    entry = owned(PluginMarketSubmission, submission_id, lock=True)
+    owner = check_ownership(entry.plugin_id, entry.repository_id, account_id, lock=True)
+    _ensure_active_version(entry, package, owner)
     entry.status = "approved"
+    entry.reason = None
     entry.repository = asset.repository
     entry.source_public = asset.public
-    db.session.commit()
+    return entry
 
 
-def reject(submission_id, reason):
-    entry = pending(submission_id, lock=True)
-    entry.status, entry.reason = "rejected", reason
-    db.session.commit()
+def unlist_submission(account_id, submission_id, reason=""):
+    lock_account(account_id)
+    entry = owned(PluginMarketSubmission, submission_id, lock=True)
+    version = db.session.scalar(
+        select(PluginMarketVersion)
+        .where(PluginMarketVersion.submission_id == entry.id)
+        .with_for_update()
+    )
+    if version and version.active:
+        version.active, version.package = False, None
+    entry.status = "withdrawn"
+    entry.reason = reason or None
+    return entry
+
+
+def delete_submission(account_id, submission_id):
+    lock_account(account_id)
+    entry = owned(PluginMarketSubmission, submission_id, lock=True)
+    plugin_id = entry.plugin_id
+    plugin = db.session.get(PluginMarketPlugin, plugin_id, with_for_update=True)
+    version = db.session.scalar(
+        select(PluginMarketVersion)
+        .where(PluginMarketVersion.submission_id == entry.id)
+        .with_for_update()
+    )
+    if version is not None:
+        db.session.delete(version)
+        db.session.flush()
+    db.session.delete(entry)
+    db.session.flush()
+    has_versions = db.session.scalar(
+        select(PluginMarketVersion.version).where(PluginMarketVersion.plugin_id == plugin_id).limit(1)
+    )
+    has_submissions = db.session.scalar(
+        select(PluginMarketSubmission.id).where(PluginMarketSubmission.plugin_id == plugin_id).limit(1)
+    )
+    if plugin is not None and has_versions is None and has_submissions is None:
+        db.session.delete(plugin)
 
 
 def unlist(plugin_id, version, reason):

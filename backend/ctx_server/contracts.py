@@ -65,10 +65,11 @@ OPERATIONS = [
     ("get", market.PREFIX + "/catalog/{plugin_id}", None, "none", "插件详情和可下载版本"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/versions/{version}/download", None, "none", "下载插件包"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/releases/{object_id}/download", None, "none", "下载指定 Release 的插件包"),
-    ("get", market.PREFIX + "/submissions", None, "cookie", "本人插件投稿"),
-    ("post", market.PREFIX + "/submissions", market.PluginMarketSubmit, "cookie", "提交已发布的 GitHub Release"),
-    ("get", market.PREFIX + "/reviews", None, "cookie", "管理员查询插件审核队列"),
-    ("post", market.PREFIX + "/reviews/{object_id}", market.PluginMarketReview, "cookie", "管理员审核或下架插件"),
+    ("get", market.PREFIX + "/submissions", None, "cookie", "本人已发布插件列表"),
+    ("post", market.PREFIX + "/submissions", market.PluginMarketSubmit, "cookie", "发布 GitHub Release 插件"),
+    ("post", market.PREFIX + "/submissions/{object_id}/publish", None, "cookie", "重新上架插件版本"),
+    ("post", market.PREFIX + "/submissions/{object_id}/unlist", market.PluginMarketUnlist, "cookie", "下架自己的插件版本"),
+    ("delete", market.PREFIX + "/submissions/{object_id}", None, "cookie", "删除自己的插件版本记录"),
 ]
 
 OPERATION_RESPONSES = {
@@ -87,8 +88,8 @@ OPERATION_RESPONSES = {
     "plugin_market_detail": market.PluginMarketDetail,
     "plugin_market_submissions": market.PluginMarketSubmissionsView,
     "plugin_market_submit": market.PluginMarketSubmissionView,
-    "plugin_market_reviews": market.PluginMarketReviewsView,
-    "plugin_market_review": market.PluginMarketReviewView,
+    "plugin_market_publish": market.PluginMarketSubmissionView,
+    "plugin_market_unlist": market.PluginMarketSubmissionView,
 }
 
 
@@ -203,7 +204,7 @@ def build_openapi():
             )
         if method == "get" and path in (
             "/devices", "/groups", "/resources", "/releases", "/pairing-codes",
-            market.PREFIX + "/catalog", market.PREFIX + "/submissions", market.PREFIX + "/reviews",
+            market.PREFIX + "/catalog", market.PREFIX + "/submissions",
         ):
             parameters.extend(
                 {
@@ -240,7 +241,7 @@ def build_openapi():
             }
         if endpoint in ("plugin_market_download", "plugin_market_release_download"):
             operation["responses"]["200"] = {
-                "description": "已审核的 .ctxpkg 原始字节",
+                "description": "已上架的 .ctxpkg 原始字节",
                 "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
             }
         if endpoint == "plugin_market_submit":
@@ -250,7 +251,6 @@ def build_openapi():
             "/resources": ["q", "kind", "archived"],
             "/releases": ["device_id"],
             market.PREFIX + "/catalog": ["q"],
-            market.PREFIX + "/reviews": ["status"],
         }
         if method == "get" and path in filters:
             parameters.extend(

@@ -109,19 +109,26 @@ def plugin_market_submit():
     return ok(market.submission_view(entry), 201 if created else 200)
 
 
-@api.get(market.PREFIX + "/reviews")
+@api.post(market.PREFIX + "/submissions/<object_id>/publish")
 @account_required
-def plugin_market_reviews():
-    market.require_reviewer(g.account)
-    return paginated(market.review_queue(request.args.get("status", "pending")), market.review_view)
+def plugin_market_publish(object_id):
+    rate_limit("plugin_market_submit", 10, 3600, g.account.id)
+    rate_limit("plugin_market_submit_ip", 30, 3600)
+    return ok(market.submission_view(market.publish_submission(g.account.id, object_id)))
 
 
-@api.post(market.PREFIX + "/reviews/<object_id>")
+@api.post(market.PREFIX + "/submissions/<object_id>/unlist")
 @account_required
-def plugin_market_review(object_id):
-    market.require_reviewer(g.account)
-    entry = market.moderate(object_id, body(market.PluginMarketReview))
-    return ok(market.review_view(entry))
+def plugin_market_unlist(object_id):
+    payload = s.parse(market.PluginMarketUnlist, request.get_json(silent=True) or {})
+    return ok(market.submission_view(market.unlist_submission(g.account.id, object_id, payload.reason)))
+
+
+@api.delete(market.PREFIX + "/submissions/<object_id>")
+@account_required
+def plugin_market_delete(object_id):
+    market.delete_submission(g.account.id, object_id)
+    return ok()
 
 
 @api.get("/health/live")

@@ -62,7 +62,7 @@ docker compose -f compose.test.yaml up -d --wait
 
 ## 插件市场
 
-仓库维护者通过 GitHub Release 发布 `.ctxpkg`。注册用户在「插件市场 → 我的投稿」填写仓库，市场会读取最新正式 Release 的首个插件包。审核后可在网页或 ClassTopLand Next 插件中心下载安装。市场目录支持未登录浏览。仓库配置、审核及定期校验命令见 [插件市场部署](docs/DEPLOYMENT.md#插件市场)。
+仓库维护者通过 GitHub Release 发布 `.ctxpkg`。注册用户在「插件市场 → 我的插件」填写仓库，市场会读取最新正式 Release 的首个插件包并直接上架，发布者可随时下架、重新上架或删除自己的版本记录。在网页或 ClassTopLand Next 插件中心均可下载安装。市场目录支持未登录浏览。仓库配置及定期校验命令见 [插件市场部署](docs/DEPLOYMENT.md#插件市场)。
 
 ## 模拟一台设备
 
