@@ -1,0 +1,91 @@
+{
+  "$defs": {
+    "PluginMarketDownload": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "download_path": {
+          "title": "Download Path",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "size",
+        "sha256",
+        "download_path",
+        "published_at"
+      ],
+      "title": "PluginMarketDownload",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "plugin_id": {
+      "title": "Plugin Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "permissions": {
+      "additionalProperties": true,
+      "title": "Permissions",
+      "type": "object"
+    },
+    "manifest_version": {
+      "const": 3,
+      "title": "Manifest Version",
+      "type": "integer"
+    },
+    "api_version": {
+      "const": 2,
+      "title": "Api Version",
+      "type": "integer"
+    },
+    "versions": {
+      "items": {
+        "$ref": "#/$defs/PluginMarketDownload"
+      },
+      "title": "Versions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plugin_id",
+    "name",
+    "version",
+    "description",
+    "permissions",
+    "manifest_version",
+    "api_version",
+    "versions"
+  ],
+  "title": "PluginMarketDetail",
+  "type": "object"
+}

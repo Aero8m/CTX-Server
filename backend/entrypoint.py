@@ -6,6 +6,7 @@ import time
 
 from ctx_server import create_app
 from ctx_server.extensions import db
+from ctx_server.plugin_market import bootstrap_admin
 from flask_migrate import upgrade
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,5 +31,6 @@ with app.app_context():
         print("Applying database migrations", flush=True)
         upgrade()
         print("Database migrations complete", flush=True)
+        bootstrap_admin()
     db.engine.dispose()
 os.execvp(sys.argv[1], sys.argv[1:])

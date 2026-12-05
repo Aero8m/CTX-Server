@@ -4,7 +4,7 @@
 
 ## 响应与认证
 
-成功返回 `{ "data": ... }`。版本及草稿内容下载直接返回 UTF-8 JSON 字节，不包含 `data` 包装。错误格式：
+成功返回 `{ "data": ... }`。版本及草稿内容下载直接返回 UTF-8 JSON 字节，插件包下载返回 `application/octet-stream` 原始字节。错误格式：
 
 ```json
 {"error":{"code":"revision_conflict","message":"草稿已被修改，请重新载入后合并","details":{"current_revision":2},"request_id":"请求追踪标识"}}
@@ -26,6 +26,16 @@
 ### 设备
 
 配对后使用 `Authorization: Bearer <device_secret>`，不依赖 Cookie 或 CSRF。凭证只能同步自己、提交自己的回执和下载曾分配给自己的发布内容。访问管理接口仍需要浏览器会话。
+
+## 插件市场
+
+- `GET /plugin-market/catalog` 公开返回已上架插件，支持 `q` 按名称或插件 ID 搜索，以及 `page`／`page_size` 分页。每个插件展示最近上架且可下载的版本。
+- `GET /plugin-market/catalog/{plugin_id}` 公开返回插件说明、当前版本权限、清单和插件 API 版本，以及各可用版本的大小、SHA-256 和同源下载路径。
+- `GET /plugin-market/catalog/{plugin_id}/versions/{version}/download` 返回已审核的 `.ctxpkg` 附件。下架、附件变更或源验证已超过 15 分钟的版本返回 404。
+- `POST /plugin-market/submissions` 需要登录和 CSRF。请求包含 `repository`（`owner/name`）、`tag` 和 `asset`（实际发布的 `.ctxpkg` 附件名）。首次投稿返回 201，同一账号重复提交同一附件时返回原记录和 200。
+- `GET /plugin-market/submissions` 需要登录，只列出本账号的投稿，支持分页。状态为 `pending`、`approved`、`rejected` 或 `withdrawn`。
+- `GET /plugin-market/reviews` 仅对配置指定的审核账号开放，支持按 `status` 查询，默认 `pending`。
+- `POST /plugin-market/reviews/{object_id}` 仅对审核账号开放，需要 CSRF。请求中 `decision` 为 `approve`、`reject` 或 `unlist`，拒绝和下架时需填写 `reason`。登录及账号查询通过 `can_review_plugins` 提供网页审核权限。
 
 ## 资源与草稿
 

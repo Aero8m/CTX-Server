@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "size": {
+      "title": "Size",
+      "type": "integer"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "download_path": {
+      "title": "Download Path",
+      "type": "string"
+    },
+    "published_at": {
+      "title": "Published At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "size",
+    "sha256",
+    "download_path",
+    "published_at"
+  ],
+  "title": "PluginMarketDownload",
+  "type": "object"
+}

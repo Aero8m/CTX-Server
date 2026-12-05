@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
 from . import operations as ops
+from . import plugin_market as market
 from . import schemas as s
 from . import screens
 from . import services as service
@@ -54,6 +55,63 @@ def paginated(stmt, serialize):
     total = db.session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
     items = db.session.scalars(stmt.limit(size).offset((page - 1) * size)).all()
     return ok({"items": [serialize(item) for item in items], "total": total, "page": page, "page_size": size})
+
+
+@api.get(market.PREFIX + "/catalog")
+def plugin_market_catalog():
+    query = request.args.get("q", "").strip()
+    if len(query) > 128:
+        raise APIError("validation_error", "插件搜索词不能超过 128 个字符", 422)
+    return paginated(market.catalog(query), market.listing)
+
+
+@api.get(market.PREFIX + "/catalog/<plugin_id>")
+def plugin_market_detail(plugin_id):
+    return ok(market.detail(plugin_id))
+
+
+@api.get(market.PREFIX + "/catalog/<plugin_id>/versions/<version>/download")
+def plugin_market_download(plugin_id, version):
+    rate_limit("plugin_market_download", 20)
+    package = market.download(plugin_id, version)
+    return Response(package, mimetype="application/octet-stream", headers={
+        "Content-Disposition": f'attachment; filename="{plugin_id}-{version}.ctxpkg"',
+    })
+
+
+@api.get(market.PREFIX + "/submissions")
+@account_required
+def plugin_market_submissions():
+    stmt = (
+        select(market.PluginMarketSubmission)
+        .where(market.PluginMarketSubmission.account_id == g.account.id)
+        .order_by(market.PluginMarketSubmission.created_at.desc(), market.PluginMarketSubmission.id.desc())
+    )
+    return paginated(stmt, market.submission_view)
+
+
+@api.post(market.PREFIX + "/submissions")
+@account_required
+def plugin_market_submit():
+    rate_limit("plugin_market_submit", 10, 3600, g.account.id)
+    rate_limit("plugin_market_submit_ip", 30, 3600)
+    entry, created = market.submit_release(g.account.id, body(market.PluginMarketSubmit))
+    return ok(market.submission_view(entry), 201 if created else 200)
+
+
+@api.get(market.PREFIX + "/reviews")
+@account_required
+def plugin_market_reviews():
+    market.require_reviewer(g.account)
+    return paginated(market.review_queue(request.args.get("status", "pending")), market.review_view)
+
+
+@api.post(market.PREFIX + "/reviews/<object_id>")
+@account_required
+def plugin_market_review(object_id):
+    market.require_reviewer(g.account)
+    entry = market.moderate(object_id, body(market.PluginMarketReview))
+    return ok(market.review_view(entry))
 
 
 @api.get("/health/live")

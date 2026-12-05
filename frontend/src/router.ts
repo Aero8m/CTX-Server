@@ -8,6 +8,11 @@ export const router = createRouter({
     { path: '/login', component: () => import('./views/AuthView.vue'), meta: { title: '登录' } },
     { path: '/', redirect: '/home' },
     {
+      path: '/plugins/:pluginId?',
+      component: () => import('./views/PluginMarketView.vue'),
+      meta: { title: '插件市场', caption: '浏览和下载 ClassTopLand Next 插件。', public: true },
+    },
+    {
       path: '/home',
       component: () => import('./views/HomeView.vue'),
       meta: { title: '工作台', caption: '准备好课表，把更新送到教室。' },
@@ -86,10 +91,10 @@ router.beforeEach(async (to) => {
   try {
     await auth.initialize()
   } catch {
-    return to.path === '/login' ? true : '/login'
+    return to.path === '/login' || to.meta.public ? true : '/login'
   }
-  if (!auth.account && to.path !== '/login') return '/login'
-  if (auth.account && to.path === '/login') return '/home'
+  if (!auth.account && to.path !== '/login' && !to.meta.public) return '/login'
+  if (auth.account && to.path === '/login') return to.query.from === 'plugins' ? '/plugins' : '/home'
 })
 window.addEventListener('ctx-session-expired', () => {
   const auth = useAuth()

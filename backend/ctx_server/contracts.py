@@ -3,6 +3,7 @@
 from flask import current_app, has_app_context
 
 from . import operations as ops
+from . import plugin_market as market
 from . import responses as r
 from . import schemas as s
 from . import screens
@@ -60,6 +61,13 @@ OPERATIONS = [
     ("post", "/device/screen/poll", None, "bearer", "领取当前待处理的截屏请求"),
     ("post", "/device/screen/{object_id}/frame", None, "bearer", "上传当前截屏请求的一张 JPEG"),
     ("post", "/device/screen/{object_id}/stop", screens.ScreenDeviceStop, "bearer", "报告截屏失败"),
+    ("get", market.PREFIX + "/catalog", None, "none", "搜索已上架插件"),
+    ("get", market.PREFIX + "/catalog/{plugin_id}", None, "none", "插件详情和可下载版本"),
+    ("get", market.PREFIX + "/catalog/{plugin_id}/versions/{version}/download", None, "none", "下载插件包"),
+    ("get", market.PREFIX + "/submissions", None, "cookie", "本人插件投稿"),
+    ("post", market.PREFIX + "/submissions", market.PluginMarketSubmit, "cookie", "提交已发布的 GitHub Release"),
+    ("get", market.PREFIX + "/reviews", None, "cookie", "管理员查询插件审核队列"),
+    ("post", market.PREFIX + "/reviews/{object_id}", market.PluginMarketReview, "cookie", "管理员审核或下架插件"),
 ]
 
 OPERATION_RESPONSES = {
@@ -74,6 +82,12 @@ OPERATION_RESPONSES = {
     "stop_screen": screens.ScreenView,
     "poll_screen": screens.ScreenPollView,
     "stop_device_screen": screens.ScreenView,
+    "plugin_market_catalog": market.PluginMarketCatalogView,
+    "plugin_market_detail": market.PluginMarketDetail,
+    "plugin_market_submissions": market.PluginMarketSubmissionsView,
+    "plugin_market_submit": market.PluginMarketSubmissionView,
+    "plugin_market_reviews": market.PluginMarketReviewsView,
+    "plugin_market_review": market.PluginMarketReviewView,
 }
 
 
@@ -82,6 +96,7 @@ def wire_schemas():
     classes.update(NativeProfile=s.NativeProfile, DisplayConfig=s.DisplayConfig)
     classes.update({model.__name__: model for model in r.RESPONSE_MODELS})
     classes.update({model.__name__: model for model in OPERATION_RESPONSES.values()})
+    classes.update({model.__name__: model for model in (market.PluginMarketListing, market.PluginMarketDownload)})
     return {name: schema.model_json_schema() for name, schema in classes.items()}
 
 
@@ -159,7 +174,7 @@ def build_openapi():
             },
         }
         parameters = []
-        for parameter in ("object_id", "operation_id"):
+        for parameter in ("object_id", "operation_id", "plugin_id", "version"):
             if f"{{{parameter}}}" not in path:
                 continue
             parameters.append(
@@ -167,7 +182,10 @@ def build_openapi():
                     "name": parameter,
                     "in": "path",
                     "required": True,
-                    "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+                    "schema": (
+                        {"type": "string", "pattern": "^[a-f0-9]{32}$"}
+                        if parameter in ("object_id", "operation_id") else {"type": "string", "maxLength": 128}
+                    ),
                 }
             )
         if method not in ("get", "head") and auth in ("cookie", "csrf"):
@@ -179,7 +197,10 @@ def build_openapi():
                 {"name": name, "in": "header", "required": True, "schema": {"type": "string"}}
                 for name in ("Idempotency-Key", "X-Preview-Token")
             )
-        if method == "get" and path in ("/devices", "/groups", "/resources", "/releases", "/pairing-codes"):
+        if method == "get" and path in (
+            "/devices", "/groups", "/resources", "/releases", "/pairing-codes",
+            market.PREFIX + "/catalog", market.PREFIX + "/submissions", market.PREFIX + "/reviews",
+        ):
             parameters.extend(
                 {
                     "name": name,
@@ -213,10 +234,19 @@ def build_openapi():
                 "required": True,
                 "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
             }
+        if endpoint == "plugin_market_download":
+            operation["responses"]["200"] = {
+                "description": "已审核的 .ctxpkg 原始字节",
+                "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        if endpoint == "plugin_market_submit":
+            operation["responses"]["201"] = operation["responses"]["200"]
         filters = {
             "/devices": ["q", "group_id", "revoked"],
             "/resources": ["q", "kind", "archived"],
             "/releases": ["device_id"],
+            market.PREFIX + "/catalog": ["q"],
+            market.PREFIX + "/reviews": ["status"],
         }
         if method == "get" and path in filters:
             parameters.extend(

@@ -95,6 +95,8 @@ def main():
     prepare_dependencies(npm)
     print("Applying database migrations...", flush=True)
     subprocess.run([*FLASK, "db", "upgrade"], cwd=BACKEND, env=env, check=True)
+    if env.get("PLUGIN_MARKET_ADMIN_ID", "").strip():
+        subprocess.run([*FLASK, "plugin-market", "bootstrap-admin"], cwd=BACKEND, env=env, check=True)
 
     signal.signal(signal.SIGTERM, interrupt)
     if WINDOWS:

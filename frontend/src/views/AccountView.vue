@@ -27,7 +27,10 @@ async function save() {
 <template>
   <section class="panel" style="max-width: 650px">
     <h2>修改登录密码</h2>
-    <p class="muted">账号：{{ auth.account?.username }}。修改成功后，所有浏览器会话都会退出。</p>
+    <p class="muted">
+      账号：{{ auth.account?.username }} · 账号 ID：<code>{{ auth.account?.id }}</code>
+    </p>
+    <p class="muted">修改成功后，所有浏览器会话都会退出。</p>
     <el-form label-position="top" style="max-width: 400px; margin-top: 25px" @submit.prevent="save"
       ><el-form-item label="原密码"
         ><el-input

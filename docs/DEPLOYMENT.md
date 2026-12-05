@@ -85,6 +85,32 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 
 密码通过隐藏输入读取。重置密码撤销全部浏览器会话；停用账号同时禁止设备认证。可将 `cleanup` 加入现有运维调度，每日清理过期临时记录；发布版本和回执历史不会被清理。
 
+## 插件市场
+
+插件维护者在每个插件的源码仓库发布 GitHub Release，并附上通过 ClassTopLand Next 插件中心导出的 `.ctxpkg`。在 `PLUGIN_MARKET_REPOSITORIES` 中配置可投稿的 `owner/name`，多个仓库用逗号分隔。配置为空时市场目录为空。
+
+公开仓库可以匿名读取。若配置 GitHub App，授予仓库 `Contents: Read-only`，安装范围选择市场仓库，并将市场使用的全部仓库加入该安装。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`。部署时把 PEM 只读挂载到最后一项指定的容器路径，确保 API 进程有读取权限。
+
+用户登录 CTX 网页，在「插件市场 → 我的投稿」填写仓库、标签和附件文件名。
+
+部署时在 Compose 环境文件中设置 `PLUGIN_MARKET_ADMIN_ID`。本地使用 `dev.cmd` 或 `dev.sh` 时，在启动脚本前设置同名环境变量。值为 32 位十六进制 CTX 账号 ID。复用账号时，从网页「账号设置」复制它的 ID。创建独立审核账号时，可以用 `python -c "import uuid; print(uuid.uuid4().hex)"` 生成新 ID。
+
+这些启动流程会在数据库迁移后检查账号。如果 ID 尚不存在，会创建账号并仅在创建成功时向启动控制台输出用户名和随机初始密码。手动启动 Flask 时，可在迁移后运行 `flask --app ctx_server:create_app plugin-market bootstrap-admin`。
+
+管理员登录网页后，在「插件市场 → 审核管理」可以查看 GitHub Release 和权限声明，通过、拒绝投稿或下架版本。已有管理员账号沿用当前密码。以下命令也可用于运维审核和同步。
+
+```sh
+docker compose exec -T api flask --app ctx_server:create_app plugin-market pending
+docker compose exec -T api flask --app ctx_server:create_app plugin-market approve SUBMISSION_ID
+docker compose exec -T api flask --app ctx_server:create_app plugin-market reject SUBMISSION_ID --reason "审核原因"
+docker compose exec -T api flask --app ctx_server:create_app plugin-market unlist org.example.tools 1.0.0 --reason "下架原因"
+docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
+```
+
+将最后一条命令加入宿主机调度，每 5 分钟执行一次。附件被替换或撤回时同步下架。GitHub 暂时不可用时，缓存可继续分发至上次验证后 15 分钟，再暂停至同步恢复。只发布一个版本时，也可用这条命令手动触发校验。
+
+批准时，服务从 Release 再次下载并校验摘要，将已审核的原始字节保存在数据库。插件包上限为 32 MiB，生产 MySQL 建议将 `max_allowed_packet` 设为 128 MiB，给驱动转义二进制数据留出空间。使用现有数据库备份流程即可一并备份市场数据。网页投稿只传 GitHub Release 信息，Nginx 和 Flask 沿用现有请求体限制。
+
 ## 更新与回退
 
 1. 记录当前 Git 版本、后端镜像 ID 和前端静态文件版本，备份数据库与 `.env`。

@@ -1,0 +1,195 @@
+"""Read a nominated Release and its package from GitHub's REST API."""
+
+import base64
+import io
+import json
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+import requests
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from flask import current_app
+
+from .errors import APIError
+from .plugin_package import MAX_PACKAGE
+
+API = "https://api.github.com"
+ASSET_HOSTS = {
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+    "github-releases.githubusercontent.com",
+}
+REPOSITORY_PATTERN = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}"
+
+
+def unavailable():
+    return APIError("github_unavailable", "暂时无法读取 GitHub Release，请稍后重试", 503)
+
+
+def missing():
+    return APIError("github_release_unavailable", "Release 或指定附件不存在、未发布或已撤回", 404)
+
+
+@contextmanager
+def github_request(method, url, *, token="", accept="application/vnd.github+json", **options):
+    headers = {"Accept": accept, "X-GitHub-Api-Version": "2026-03-10", "User-Agent": "CTX-Server"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with requests.Session() as session:
+            session.trust_env = (
+                False  # Do not send local netrc credentials or follow user-configured proxies.
+            )
+            with session.request(
+                method, url, headers=headers, allow_redirects=False, timeout=(3, 5), **options
+            ) as response:
+                yield response
+    except requests.RequestException as error:
+        raise unavailable() from error
+
+
+def github_object(url, *, token="", payload=None):
+    with github_request("GET" if payload is None else "POST", url, token=token, json=payload) as response:
+        if response.status_code == 404:
+            raise missing()
+        if response.status_code not in (200, 201):
+            raise unavailable()
+        try:
+            obj = response.json()
+        except ValueError as error:
+            raise unavailable() from error
+        if not isinstance(obj, dict):
+            raise unavailable()
+        return obj
+
+
+def base64url(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=")
+
+
+def installation_token(repository):
+    app_id = current_app.config["PLUGIN_MARKET_GITHUB_APP_ID"]
+    installation = current_app.config["PLUGIN_MARKET_GITHUB_INSTALLATION_ID"]
+    key_file = current_app.config["PLUGIN_MARKET_GITHUB_KEY_FILE"]
+    if not (app_id or installation or key_file):
+        return ""
+    if not (app_id.isdecimal() and installation.isdecimal() and key_file):
+        raise unavailable()
+    cached = current_app.extensions.setdefault("plugin_market_github_tokens", {})
+    now = int(time.time())
+    if repository in cached and cached[repository][0] > now:
+        return cached[repository][1]
+    try:
+        key = serialization.load_pem_private_key(Path(key_file).read_bytes(), password=None)
+        if not isinstance(key, rsa.RSAPrivateKey):
+            raise ValueError("GitHub App key is not RSA")
+        claims = json.dumps({"iat": now - 60, "exp": now + 540, "iss": app_id}).encode()
+        message = base64url(b'{"alg":"RS256","typ":"JWT"}') + b"." + base64url(claims)
+        signature = key.sign(message, padding.PKCS1v15(), hashes.SHA256())
+    except (OSError, ValueError, TypeError) as error:
+        raise unavailable() from error
+    jwt = (message + b"." + base64url(signature)).decode("ascii")
+    try:
+        auth = github_object(
+            f"{API}/app/installations/{installation}/access_tokens",
+            token=jwt,
+            payload={"repositories": [repository.split("/")[1]], "permissions": {"contents": "read"}},
+        )
+    except APIError as error:
+        raise unavailable() from error
+    token = auth.get("token")
+    if not isinstance(token, str) or not token:
+        raise unavailable()
+    cached[repository] = (now + 50 * 60, token)
+    return token
+
+
+@dataclass(frozen=True)
+class ReleaseAsset:
+    repository_id: int
+    release_id: int
+    asset_id: int
+    size: int
+    digest: str | None
+
+
+def release_asset(repository, tag, asset_name):
+    token = installation_token(repository)
+    repo_url = f"{API}/repos/{repository}"
+    repo = github_object(repo_url, token=token)
+    if str(repo.get("full_name", "")).lower() != repository:
+        raise missing()
+    release = github_object(f"{repo_url}/releases/tags/{quote(tag, safe='')}", token=token)
+    if release.get("draft") is not False or not release.get("published_at") or release.get("tag_name") != tag:
+        raise missing()
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        raise unavailable()
+    asset = next(
+        (
+            item
+            for item in assets
+            if isinstance(item, dict) and item.get("name") == asset_name and item.get("state") == "uploaded"
+        ),
+        None,
+    )
+    if asset is None:
+        raise missing()
+    ids = repo.get("id"), release.get("id"), asset.get("id")
+    size = asset.get("size")
+    if any(type(value) is not int or not 0 < value < 2**63 for value in ids) or type(size) is not int:
+        raise unavailable()
+    if not 0 < size <= MAX_PACKAGE:
+        raise APIError("invalid_plugin_package", "插件包为空或超过 32 MiB", 422)
+    digest = asset.get("digest")
+    if digest is not None and not isinstance(digest, str):
+        raise unavailable()
+    return ReleaseAsset(*ids, size, digest)
+
+
+def asset_bytes(repository, asset):
+    url = f"{API}/repos/{repository}/releases/assets/{asset.asset_id}"
+    token = installation_token(repository)
+    start = time.monotonic()
+    for hop in range(2):
+        with github_request(
+            "GET", url, token=token, accept="application/octet-stream", stream=True
+        ) as response:
+            if response.status_code == 404:
+                raise missing()
+            if response.status_code in (301, 302, 303, 307, 308) and hop == 0:
+                url = response.headers.get("Location", "")
+                try:
+                    parsed = urlsplit(url)
+                    if (
+                        parsed.scheme != "https"
+                        or parsed.hostname not in ASSET_HOSTS
+                        or parsed.username is not None
+                        or parsed.password is not None
+                        or parsed.port not in (None, 443)
+                    ):
+                        raise unavailable()
+                except ValueError as error:
+                    raise unavailable() from error
+                token = ""
+                continue
+            if response.status_code != 200:
+                raise unavailable()
+            content = io.BytesIO()
+            try:
+                for chunk in response.iter_content(64 * 1024):
+                    if time.monotonic() - start > 15:
+                        raise unavailable()
+                    if content.tell() + len(chunk) > asset.size:
+                        raise APIError("release_asset_changed", "插件包与 Release 声明的大小不符", 409)
+                    content.write(chunk)
+            except requests.RequestException as error:
+                raise unavailable() from error
+            if content.tell() != asset.size:
+                raise APIError("release_asset_changed", "插件包与 Release 声明的大小不符", 409)
+            return content.getvalue()
+    raise unavailable()

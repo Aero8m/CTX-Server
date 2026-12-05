@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 
@@ -9,6 +10,9 @@ def config():
     database = os.getenv("DATABASE_URL", "sqlite:///ctx-development.db")
     hosts = [x.strip() for x in os.getenv("TRUSTED_HOSTS", "").split(",") if x.strip()]
     proxy_hops = int(os.getenv("PROXY_HOPS", "0"))
+    market_admin_id = os.getenv("PLUGIN_MARKET_ADMIN_ID", "").strip().lower()
+    if market_admin_id and not re.fullmatch(r"[a-f0-9]{32}", market_admin_id):
+        raise RuntimeError("PLUGIN_MARKET_ADMIN_ID must be a 32-character hexadecimal account ID")
     if production:
         if len(secret) < 32 or secret.startswith(("development-", "replace-")):
             raise RuntimeError("Production requires a stable random SECRET_KEY of at least 32 characters")
@@ -43,4 +47,12 @@ def config():
         DATABASE_STARTUP_ATTEMPTS=3,
         PUBLIC_URL=os.getenv("PUBLIC_URL", "http://localhost:5173"),
         SCHEMA_DIR=str(Path(__file__).resolve().parents[2] / "contracts"),
+        PLUGIN_MARKET_REPOSITORIES=frozenset(
+            name.strip().lower() for name in os.getenv("PLUGIN_MARKET_REPOSITORIES", "").split(",")
+            if name.strip()
+        ),
+        PLUGIN_MARKET_GITHUB_APP_ID=os.getenv("PLUGIN_MARKET_GITHUB_APP_ID", ""),
+        PLUGIN_MARKET_GITHUB_INSTALLATION_ID=os.getenv("PLUGIN_MARKET_GITHUB_INSTALLATION_ID", ""),
+        PLUGIN_MARKET_GITHUB_KEY_FILE=os.getenv("PLUGIN_MARKET_GITHUB_KEY_FILE", ""),
+        PLUGIN_MARKET_ADMIN_ID=market_admin_id,
     )

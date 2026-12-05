@@ -7,6 +7,7 @@ import {
   Upload,
   Setting,
   Reading,
+  Grid,
   User,
   SwitchButton,
 } from '@element-plus/icons-vue'
@@ -21,6 +22,7 @@ const links = [
   { path: '/display', label: '我的配置', icon: Setting },
   { path: '/devices', label: '教室设备', icon: Monitor },
   { path: '/releases', label: '发布记录', icon: Upload },
+  { path: '/plugins', label: '插件市场', icon: Grid },
   { path: '/guide', label: '使用帮助', icon: Reading },
 ]
 async function logout() {
@@ -37,7 +39,19 @@ async function logout() {
 }
 </script>
 <template>
-  <router-view v-if="!auth.account" v-slot="{ Component }">
+  <main v-if="!auth.account && route.meta.public" class="main">
+    <header class="page-header">
+      <div>
+        <h1>{{ route.meta.title }}</h1>
+        <p>{{ route.meta.caption }}</p>
+      </div>
+      <router-link :to="{ path: '/login', query: { from: 'plugins' } }" class="workspace-badge">
+        登录或注册
+      </router-link>
+    </header>
+    <router-view :key="route.path" />
+  </main>
+  <router-view v-else-if="!auth.account" v-slot="{ Component }">
     <Transition name="page" mode="out-in" appear>
       <div v-if="Component" :key="route.path"><component :is="Component" /></div>
     </Transition>

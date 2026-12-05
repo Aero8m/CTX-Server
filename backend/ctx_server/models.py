@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import event
-from sqlalchemy.dialects.mysql import LONGTEXT
+from sqlalchemy.dialects.mysql import LONGBLOB, LONGTEXT
 from sqlalchemy.orm import Session as SASession
+from sqlalchemy.orm import deferred
 
 from .extensions import db
 
@@ -36,6 +37,49 @@ class Account(Base):
     username = db.Column(db.String(32), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class PluginMarketSubmission(Base):
+    __tablename__ = "plugin_market_submissions"
+    __table_args__ = (
+        db.UniqueConstraint("account_id", "repository_id", "asset_id", name="uq_plugin_market_submission"),
+        TABLE_OPTIONS,
+    )
+    account_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False)
+    repository = db.Column(db.String(140), nullable=False)
+    repository_id = db.Column(db.BigInteger, nullable=False)
+    release_id = db.Column(db.BigInteger, nullable=False)
+    asset_id = db.Column(db.BigInteger, nullable=False)
+    tag = db.Column(db.String(255), nullable=False)
+    asset = db.Column(db.String(255), nullable=False)
+    plugin_id = db.Column(db.String(128), nullable=False)
+    version = db.Column(db.String(128), nullable=False)
+    manifest = db.Column(db.JSON, nullable=False)
+    size = db.Column(db.Integer, nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending", index=True)
+    reason = db.Column(db.String(500))
+
+
+class PluginMarketPlugin(db.Model):
+    __tablename__ = "plugin_market_plugins"
+    __table_args__ = TABLE_OPTIONS
+    id = db.Column(db.String(128), primary_key=True)
+    repository_id = db.Column(db.BigInteger, nullable=False, unique=True)
+
+
+class PluginMarketVersion(db.Model):
+    __tablename__ = "plugin_market_versions"
+    __table_args__ = TABLE_OPTIONS
+    plugin_id = db.Column(db.String(128), db.ForeignKey("plugin_market_plugins.id"), primary_key=True)
+    version = db.Column(db.String(128), primary_key=True)
+    submission_id = db.Column(
+        db.String(32), db.ForeignKey("plugin_market_submissions.id"), nullable=False, unique=True
+    )
+    published_at = db.Column(db.DateTime, nullable=False, default=now)
+    verified_at = db.Column(db.DateTime, nullable=False, default=now)
+    active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    package = deferred(db.Column(db.LargeBinary().with_variant(LONGBLOB(), "mysql")))
 
 
 class BrowserSession(Base):

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, get, initializeCsrf, post } from '../api'
 import { useAuth } from '../store'
 import type { Account } from '../types'
 import appIcon from '../assets/classtopland-next.png'
 
 const router = useRouter(),
+  route = useRoute(),
   auth = useAuth()
 const mode = ref<'login' | 'register'>('login'),
   busy = ref(false),
@@ -47,7 +48,7 @@ async function submit() {
         : {}),
     })
     auth.accept(result)
-    await router.push('/home')
+    await router.push(route.query.from === 'plugins' ? '/plugins' : '/home')
   } catch (error) {
     if (error instanceof ApiError) {
       details.value = error.message
@@ -137,6 +138,7 @@ onMounted(async () => {
         }}</el-button>
       </p>
       <p class="form-hint" style="text-align: center">忘记密码时，请联系服务部署者重置。</p>
+      <p class="login-switch"><router-link to="/plugins">浏览插件市场</router-link></p>
     </section>
   </div>
 </template>

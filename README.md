@@ -60,6 +60,10 @@ docker compose -f compose.test.yaml up -d --wait
 
 配对向导会等待设备真实完成配对。ClassTopLand Next 桌面客户端支持云同步；窗口拦截与插件偏好需要支持配置格式 v2 的版本，也可以使用下方模拟设备验证发布流程。操作说明、兼容入口和真人验收清单见 [管理端使用与易用性验收](docs/USABILITY.md)。
 
+## 插件市场
+
+仓库维护者通过 GitHub Release 发布 `.ctxpkg`。注册用户可在「插件市场 → 我的投稿」提交已发布的附件，审核后可在网页或 ClassTopLand Next 插件中心下载安装。市场目录支持未登录浏览。仓库配置、审核及定期校验命令见 [插件市场部署](docs/DEPLOYMENT.md#插件市场)。
+
 ## 模拟一台设备
 
 从网页取得配对码后，在仓库根目录执行：
@@ -110,4 +114,4 @@ npm run test:e2e
 
 更新协议后，在 `backend` 目录运行 `python -m flask --app ctx_server:create_app export-contracts --output ../contracts`，再在 `frontend` 执行 `npm run contracts` 并提交生成结果。
 
-本次交付不修改 ClassTopLand Next 的 C++ 代码。真实 Qt 客户端仍需按协议完成接入和实际保存、草稿冲突验证。
+桌面端浏览市场需要支持该入口的 ClassTopLand Next 版本。已下载的插件包也可从客户端的插件中心手动安装。
