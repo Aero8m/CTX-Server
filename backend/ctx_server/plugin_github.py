@@ -71,7 +71,11 @@ def base64url(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=")
 
 
-def installation_token(repository):
+def private_repositories():
+    return current_app.config["PLUGIN_MARKET_REPOSITORIES"]
+
+
+def installation_token(repository=None):
     app_id = current_app.config["PLUGIN_MARKET_GITHUB_APP_ID"]
     installation = current_app.config["PLUGIN_MARKET_GITHUB_INSTALLATION_ID"]
     key_file = current_app.config["PLUGIN_MARKET_GITHUB_KEY_FILE"]
@@ -93,11 +97,14 @@ def installation_token(repository):
     except (OSError, ValueError, TypeError) as error:
         raise unavailable() from error
     jwt = (message + b"." + base64url(signature)).decode("ascii")
+    scope = {"permissions": {"contents": "read"}}
+    if repository:
+        scope["repositories"] = [repository.split("/")[1]]
     try:
         auth = github_object(
             f"{API}/app/installations/{installation}/access_tokens",
             token=jwt,
-            payload={"repositories": [repository.split("/")[1]], "permissions": {"contents": "read"}},
+            payload=scope,
         )
     except APIError as error:
         raise unavailable() from error
@@ -115,13 +122,31 @@ class ReleaseAsset:
     asset_id: int
     size: int
     digest: str | None
+    public: bool
 
 
 def release_asset(repository, tag, asset_name):
-    token = installation_token(repository)
     repo_url = f"{API}/repos/{repository}"
-    repo = github_object(repo_url, token=token)
+    configured = repository in private_repositories()
+    try:
+        token = installation_token(repository if configured else None)
+    except APIError as error:
+        # App configuration only gates access to private repositories.
+        token = ""
+        try:
+            repo = github_object(repo_url)
+        except APIError as lookup_error:
+            if configured:
+                raise error from lookup_error
+            raise
+    else:
+        repo = github_object(repo_url, token=token)
     if str(repo.get("full_name", "")).lower() != repository:
+        raise missing()
+    private = repo.get("private")
+    if not isinstance(private, bool):
+        raise unavailable()
+    if private and not (configured and token):
         raise missing()
     release = github_object(f"{repo_url}/releases/tags/{quote(tag, safe='')}", token=token)
     if release.get("draft") is not False or not release.get("published_at") or release.get("tag_name") != tag:
@@ -148,12 +173,17 @@ def release_asset(repository, tag, asset_name):
     digest = asset.get("digest")
     if digest is not None and not isinstance(digest, str):
         raise unavailable()
-    return ReleaseAsset(*ids, size, digest)
+    return ReleaseAsset(*ids, size, digest, public=not private)
 
 
 def asset_bytes(repository, asset):
     url = f"{API}/repos/{repository}/releases/assets/{asset.asset_id}"
-    token = installation_token(repository)
+    # Public packages stay accessible through GitHub's anonymous download endpoint.
+    token = ""
+    if not asset.public:
+        if repository not in private_repositories():
+            raise missing()
+        token = installation_token(repository)
     start = time.monotonic()
     for hop in range(2):
         with github_request(

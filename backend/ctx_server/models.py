@@ -48,6 +48,7 @@ class PluginMarketSubmission(Base):
     account_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False)
     repository = db.Column(db.String(140), nullable=False)
     repository_id = db.Column(db.BigInteger, nullable=False)
+    source_public = db.Column(db.Boolean)
     release_id = db.Column(db.BigInteger, nullable=False)
     asset_id = db.Column(db.BigInteger, nullable=False)
     tag = db.Column(db.String(255), nullable=False)

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from ctx_server import plugin_github
 from ctx_server.errors import APIError
 from ctx_server.extensions import db
-from ctx_server.models import Account, PluginMarketVersion, now
+from ctx_server.models import Account, PluginMarketSubmission, PluginMarketVersion, now
 from ctx_server.plugin_package import manifest_for
 
 MARKET = "/plugin-market"
@@ -43,13 +43,17 @@ def plugin_package(*, version="1.0.0", bad_path=None, wrapped=False):
 
 @pytest.fixture
 def releases(app, monkeypatch):
-    app.config["PLUGIN_MARKET_REPOSITORIES"] = {REPOSITORY, "test-owner/other"}
     assets = {}
 
     def add(repository=REPOSITORY, version="1.0.0", repository_id=71, release_id=81, asset_id=91):
         package = plugin_package(version=version, wrapped=True)
         asset = plugin_github.ReleaseAsset(
-            repository_id, release_id, asset_id, len(package), "sha256:" + hashlib.sha256(package).hexdigest()
+            repository_id,
+            release_id,
+            asset_id,
+            len(package),
+            "sha256:" + hashlib.sha256(package).hexdigest(),
+            public=True,
         )
         assets[repository, "v" + version, "demo.ctxpkg"] = asset, package
         return package
@@ -136,9 +140,9 @@ def test_sync_withdraws_changed_release(app, client, owner, releases, change):
     if change == "missing":
         del assets[key]
     elif change == "replaced":
-        assets[key] = plugin_github.ReleaseAsset(71, 81, 92, asset.size, asset.digest), package
+        assets[key] = plugin_github.ReleaseAsset(71, 81, 92, asset.size, asset.digest, public=True), package
     else:
-        assets[key] = plugin_github.ReleaseAsset(71, 81, 91, asset.size, None), b"x" * asset.size
+        assets[key] = plugin_github.ReleaseAsset(71, 81, 91, asset.size, None, public=True), b"x" * asset.size
     cli(app, "sync")
     assert client.get(path).status_code == 404
     assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
@@ -260,6 +264,7 @@ def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redi
         )
     )
     app.config.update(
+        PLUGIN_MARKET_REPOSITORIES={REPOSITORY},
         PLUGIN_MARKET_GITHUB_APP_ID="123",
         PLUGIN_MARKET_GITHUB_INSTALLATION_ID="456",
         PLUGIN_MARKET_GITHUB_KEY_FILE=str(key_path),
@@ -291,7 +296,7 @@ def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redi
         else:
             assert headers["Authorization"] == "Bearer fixture-installation-token"
             if url == repo_url:
-                payload = {"id": 71, "full_name": REPOSITORY}
+                payload = {"id": 71, "full_name": REPOSITORY, "private": True}
             elif url == f"{repo_url}/releases/tags/stable%2Fv1":
                 payload = {
                     "id": 81,
@@ -321,6 +326,7 @@ def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redi
     monkeypatch.setattr(requests.Session, "request", request)
     asset = plugin_github.release_asset(REPOSITORY, "stable/v1", "demo.ctxpkg")
     assert (asset.repository_id, asset.release_id, asset.asset_id, asset.digest) == (71, 81, 91, digest)
+    assert asset.public is False
     assert plugin_github.asset_bytes(REPOSITORY, asset) == package
     assert calls == [
         f"{api}/app/installations/456/access_tokens",
@@ -329,3 +335,32 @@ def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redi
         f"{repo_url}/releases/assets/91",
         cdn_url,
     ]
+
+
+def test_unconfigured_private_repository_has_no_release_access(app, monkeypatch):
+    app.config["PLUGIN_MARKET_REPOSITORIES"] = set()
+    monkeypatch.setattr(plugin_github, "installation_token", lambda repository: "fixture-installation-token")
+
+    def metadata(url, *, token):
+        assert url == f"{plugin_github.API}/repos/{REPOSITORY}"
+        assert token == "fixture-installation-token"
+        return {"id": 71, "full_name": REPOSITORY, "private": True}
+
+    monkeypatch.setattr(plugin_github, "github_object", metadata)
+    with pytest.raises(APIError) as error:
+        plugin_github.release_asset(REPOSITORY, "v1.0.0", "demo.ctxpkg")
+    assert error.value.status == 404
+
+
+def test_sync_classifies_legacy_public_entries(app, client, owner, releases):
+    _, add = releases
+    add()
+    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
+    cli(app, "approve", entry["id"])
+    with app.app_context():
+        db.session.get(PluginMarketSubmission, entry["id"]).source_public = None
+        db.session.commit()
+    catalog = "/api/v1" + MARKET + "/catalog"
+    assert unpack(client.get(catalog))["total"] == 0
+    cli(app, "sync")
+    assert unpack(client.get(catalog))["total"] == 1

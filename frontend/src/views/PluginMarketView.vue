@@ -171,7 +171,7 @@ onMounted(() => void loadCatalog())
           后可投稿并查看审核结果。
         </p>
         <template v-else>
-          <p class="muted">选择已在 GitHub Release 发布的插件包，填写仓库、标签及附件名。</p>
+          <p class="muted">公开 GitHub 仓库可直接投稿。请填写已发布的 Release 标签和插件包附件名。</p>
           <el-form class="market-submission" label-position="top" @submit.prevent="submit">
             <el-form-item label="GitHub 仓库"
               ><el-input v-model="form.repository" required maxlength="140" placeholder="所有者/仓库"

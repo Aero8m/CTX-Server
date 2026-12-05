@@ -87,9 +87,9 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 
 ## 插件市场
 
-插件维护者在每个插件的源码仓库发布 GitHub Release，并附上通过 ClassTopLand Next 插件中心导出的 `.ctxpkg`。在 `PLUGIN_MARKET_REPOSITORIES` 中配置可投稿的 `owner/name`，多个仓库用逗号分隔。配置为空时市场目录为空。
+插件维护者在各自的 GitHub 仓库发布 Release，并附上通过 ClassTopLand Next 插件中心导出的 `.ctxpkg`。所有公开 GitHub 仓库都可直接投稿，上架仍需管理员审核。需要接收私有仓库时，可在 `PLUGIN_MARKET_REPOSITORIES` 中填写对应的 `owner/name`，多个仓库用逗号分隔。
 
-公开仓库可以匿名读取。若配置 GitHub App，授予仓库 `Contents: Read-only`，安装范围选择市场仓库，并将市场使用的全部仓库加入该安装。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`。部署时把 PEM 只读挂载到最后一项指定的容器路径，确保 API 进程有读取权限。
+公开仓库可匿名读取。可配置 GitHub App 提高 Release 元数据同步的请求额度。读取私有仓库时，GitHub App 需要 `Contents: Read-only` 权限，并安装到允许投稿的私有仓库。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`，将 PEM 只读挂载到最后一项指定的容器路径。[GitHub API 请求额度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
 用户登录 CTX 网页，在「插件市场 → 我的投稿」填写仓库、标签和附件文件名。
 
@@ -108,6 +108,8 @@ docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
 ```
 
 将最后一条命令加入宿主机调度，每 5 分钟执行一次。附件被替换或撤回时同步下架。GitHub 暂时不可用时，缓存可继续分发至上次验证后 15 分钟，再暂停至同步恢复。只发布一个版本时，也可用这条命令手动触发校验。
+
+从要求公开仓库预先配置的版本升级后，可立即运行一次 `plugin-market sync`，让现有条目补齐来源仓库的公开状态。
 
 批准时，服务从 Release 再次下载并校验摘要，将已审核的原始字节保存在数据库。插件包上限为 32 MiB，生产 MySQL 建议将 `max_allowed_packet` 设为 128 MiB，给驱动转义二进制数据留出空间。使用现有数据库备份流程即可一并备份市场数据。网页投稿只传 GitHub Release 信息，Nginx 和 Flask 沿用现有请求体限制。
 

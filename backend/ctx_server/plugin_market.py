@@ -193,10 +193,6 @@ def moderate(submission_id, review):
     return db.session.get(PluginMarketSubmission, submission_id)
 
 
-def repositories():
-    return current_app.config["PLUGIN_MARKET_REPOSITORIES"]
-
-
 def submission_view(entry):
     return {
         "id": entry.id,
@@ -226,7 +222,12 @@ def not_visible():
 
 
 def visible(version=PluginMarketVersion):
-    return (version.active.is_(True), version.verified_at >= now() - VERIFY_TTL)
+    return (
+        version.active.is_(True),
+        version.verified_at >= now() - VERIFY_TTL,
+        PluginMarketSubmission.source_public.is_(True)
+        | PluginMarketSubmission.repository.in_(github.private_repositories()),
+    )
 
 
 def catalog(query):
@@ -237,7 +238,6 @@ def catalog(query):
         .where(
             newer.plugin_id == PluginMarketVersion.plugin_id,
             *visible(newer),
-            PluginMarketSubmission.repository.in_(repositories()),
         )
         .order_by(newer.published_at.desc(), newer.version.desc())
         .limit(1)
@@ -250,7 +250,6 @@ def catalog(query):
         .where(
             *visible(),
             PluginMarketVersion.version == latest,
-            PluginMarketSubmission.repository.in_(repositories()),
         )
         .order_by(PluginMarketVersion.published_at.desc(), PluginMarketVersion.plugin_id)
     )
@@ -270,7 +269,6 @@ def detail(plugin_id):
         .where(
             PluginMarketVersion.plugin_id == plugin_id,
             *visible(),
-            PluginMarketSubmission.repository.in_(repositories()),
         )
         .order_by(PluginMarketVersion.published_at.desc(), PluginMarketVersion.version.desc())
     ).all()
@@ -305,7 +303,6 @@ def download(plugin_id, version):
             PluginMarketVersion.plugin_id == plugin_id,
             PluginMarketVersion.version == version,
             *visible(),
-            PluginMarketSubmission.repository.in_(repositories()),
         )
     )
     if not package:
@@ -339,8 +336,6 @@ def check_ownership(plugin_id, repository_id):
 
 def submit_release(account_id, payload):
     repository = payload.repository.lower()
-    if repository not in repositories():
-        raise APIError("plugin_repository_not_allowed", "该 GitHub 仓库未开通市场投稿", 422)
     asset = github.release_asset(repository, payload.tag, payload.asset)
     existing = select(PluginMarketSubmission).where(
         PluginMarketSubmission.account_id == account_id,
@@ -361,6 +356,7 @@ def submit_release(account_id, payload):
         account_id=account_id,
         repository=repository,
         repository_id=asset.repository_id,
+        source_public=asset.public,
         release_id=asset.release_id,
         asset_id=asset.asset_id,
         tag=payload.tag,
@@ -395,8 +391,6 @@ def check_asset(entry, asset):
 
 
 def refresh_asset(entry):
-    if entry.repository not in repositories():
-        raise APIError("plugin_repository_not_allowed", "该 GitHub 仓库未开通市场投稿", 422)
     asset = github.release_asset(entry.repository, entry.tag, entry.asset)
     check_asset(entry, asset)
     return asset
@@ -433,6 +427,7 @@ def approve(submission_id):
         )
     )
     entry.status = "approved"
+    entry.source_public = asset.public
     db.session.commit()
 
 
@@ -480,5 +475,6 @@ def sync_versions():
         row = db.session.get(PluginMarketVersion, key, with_for_update=True)
         if row.active:
             row.verified_at = now()
+            entry.source_public = asset.public
         db.session.commit()
         yield key, None
