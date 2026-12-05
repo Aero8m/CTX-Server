@@ -123,9 +123,13 @@ class ReleaseAsset:
     size: int
     digest: str | None
     public: bool
+    repository: str
+    tag: str
+    name: str
 
 
-def release_asset(repository, tag, asset_name):
+def release_asset(repository, tag=None, asset_name=None):
+    repository = repository.lower()
     repo_url = f"{API}/repos/{repository}"
     configured = repository in private_repositories()
     try:
@@ -141,15 +145,25 @@ def release_asset(repository, tag, asset_name):
             raise
     else:
         repo = github_object(repo_url, token=token)
-    if str(repo.get("full_name", "")).lower() != repository:
+    canonical_repository = repo.get("full_name")
+    if not isinstance(canonical_repository, str) or canonical_repository.lower() != repository:
         raise missing()
     private = repo.get("private")
     if not isinstance(private, bool):
         raise unavailable()
     if private and not (configured and token):
         raise missing()
-    release = github_object(f"{repo_url}/releases/tags/{quote(tag, safe='')}", token=token)
-    if release.get("draft") is not False or not release.get("published_at") or release.get("tag_name") != tag:
+    release_path = "latest" if tag is None else f"tags/{quote(tag, safe='')}"
+    release = github_object(f"{repo_url}/releases/{release_path}", token=token)
+    release_tag = release.get("tag_name")
+    if (
+        release.get("draft") is not False
+        or not release.get("published_at")
+        or not isinstance(release_tag, str)
+        or not 1 <= len(release_tag) <= 255
+        or (tag is None and release.get("prerelease") is True)
+        or (tag is not None and release_tag != tag)
+    ):
         raise missing()
     assets = release.get("assets")
     if not isinstance(assets, list):
@@ -158,12 +172,20 @@ def release_asset(repository, tag, asset_name):
         (
             item
             for item in assets
-            if isinstance(item, dict) and item.get("name") == asset_name and item.get("state") == "uploaded"
+            if isinstance(item, dict)
+            and item.get("state") == "uploaded"
+            and isinstance(item.get("name"), str)
+            and item["name"].lower().endswith(".ctxpkg")
+            and (asset_name is None or item["name"] == asset_name)
         ),
         None,
     )
     if asset is None:
+        if asset_name is None:
+            raise APIError("plugin_release_missing_package", "最新 GitHub Release 没有 .ctxpkg 附件", 422)
         raise missing()
+    if len(asset["name"]) > 255:
+        raise APIError("invalid_plugin_package", "插件包附件名过长", 422)
     ids = repo.get("id"), release.get("id"), asset.get("id")
     size = asset.get("size")
     if any(type(value) is not int or not 0 < value < 2**63 for value in ids) or type(size) is not int:
@@ -173,7 +195,7 @@ def release_asset(repository, tag, asset_name):
     digest = asset.get("digest")
     if digest is not None and not isinstance(digest, str):
         raise unavailable()
-    return ReleaseAsset(*ids, size, digest, public=not private)
+    return ReleaseAsset(*ids, size, digest, not private, canonical_repository, release_tag, asset["name"])
 
 
 def asset_bytes(repository, asset):
@@ -181,6 +203,7 @@ def asset_bytes(repository, asset):
     # Public packages stay accessible through GitHub's anonymous download endpoint.
     token = ""
     if not asset.public:
+        repository = repository.lower()
         if repository not in private_repositories():
             raise missing()
         token = installation_token(repository)

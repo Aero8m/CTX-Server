@@ -29,10 +29,10 @@
 
 ## 插件市场
 
-- `GET /plugin-market/catalog` 公开返回已上架插件，支持 `q` 按名称或插件 ID 搜索，以及 `page`／`page_size` 分页。每个插件展示最近上架且可下载的版本。
-- `GET /plugin-market/catalog/{plugin_id}` 公开返回插件说明、当前版本权限、清单和插件 API 版本，以及各可用版本的大小、SHA-256 和同源下载路径。
-- `GET /plugin-market/catalog/{plugin_id}/versions/{version}/download` 返回已审核的 `.ctxpkg` 附件。下架、附件变更或源验证已超过 15 分钟的版本返回 404。
-- `POST /plugin-market/submissions` 需要登录和 CSRF。公开仓库可直接投稿。请求包含 `repository`（`owner/name`）、`tag` 和 `asset`（实际发布的 `.ctxpkg` 附件名）。首次投稿返回 201，同一账号重复提交同一附件时返回原记录和 200。
+- `GET /plugin-market/catalog` 公开返回已上架插件，支持 `q` 按名称或插件 ID 搜索，以及 `page`／`page_size` 分页。每个插件展示最近上架且可下载的 Release 标签（`release_version`）和仓库所有者（`author`）。
+- `GET /plugin-market/catalog/{plugin_id}` 返回插件说明、权限和可用的 `releases`。每条 Release 的 `version` 为 GitHub 标签，`package_version` 用于客户端安装校验。`versions` 为旧客户端保留按包内版本下载的列表。
+- `GET /plugin-market/catalog/{plugin_id}/releases/{object_id}/download` 返回指定审核记录的 `.ctxpkg`。旧客户端可继续访问 `/plugin-market/catalog/{plugin_id}/versions/{version}/download`。下架、附件变更或源验证已超过 15 分钟的版本返回 404。
+- `POST /plugin-market/submissions` 需要登录和 CSRF。请求只需 `repository`（`owner/name`）。服务选择 GitHub 最新正式 Release 中第一个已上传的 `.ctxpkg`，将该版本和附件固定到投稿。首次投稿返回 201，同一账号重复提交同一附件时返回原记录和 200。
 - `GET /plugin-market/submissions` 需要登录，只列出本账号的投稿，支持分页。状态为 `pending`、`approved`、`rejected` 或 `withdrawn`。
 - `GET /plugin-market/reviews` 仅对配置指定的审核账号开放，支持按 `status` 查询，默认 `pending`。
 - `POST /plugin-market/reviews/{object_id}` 仅对审核账号开放，需要 CSRF。请求中 `decision` 为 `approve`、`reject` 或 `unlist`，拒绝和下架时需填写 `reason`。登录及账号查询通过 `can_review_plugins` 提供网页审核权限。

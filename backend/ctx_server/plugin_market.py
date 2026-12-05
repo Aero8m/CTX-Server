@@ -1,7 +1,6 @@
 """Market submissions and reviewed copies of immutable plugin package bytes."""
 
 import hashlib
-import re
 import secrets
 from datetime import timedelta
 from typing import Annotated, Literal
@@ -9,7 +8,7 @@ from urllib.parse import quote
 
 from flask import current_app
 from pydantic import Field, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 from werkzeug.security import generate_password_hash
@@ -28,29 +27,12 @@ ReviewStatus = Literal["pending", "approved", "rejected", "withdrawn"]
 
 class PluginMarketSubmit(Wire):
     repository: Annotated[str, Field(pattern=f"^{github.REPOSITORY_PATTERN}$")]
-    tag: Annotated[str, Field(min_length=1, max_length=255)]
-    asset: Annotated[str, Field(min_length=8, max_length=255)]
 
     @field_validator("repository")
     @classmethod
     def valid_repository(cls, value):
         if value.split("/")[1] in (".", ".."):
             raise ValueError("仓库需使用 owner/name 格式")
-        return value
-
-    @field_validator("tag", "asset")
-    @classmethod
-    def valid_release_input(cls, value):
-        if not value.strip() or value.strip() != value or re.search(r"[\x00-\x1f\x7f]", value):
-            raise ValueError("标签和附件名必须是有效文本，且不能有首尾空格")
-        value.encode("utf-8")
-        return value
-
-    @field_validator("asset")
-    @classmethod
-    def valid_asset(cls, value):
-        if not value.lower().endswith(".ctxpkg") or "/" in value or "\\" in value:
-            raise ValueError("请输入 GitHub Release 中的 .ctxpkg 附件名")
         return value
 
 
@@ -71,6 +53,8 @@ class PluginMarketListing(Wire):
     plugin_id: str
     name: str
     version: str
+    release_version: str
+    author: str
     description: str
 
 
@@ -82,11 +66,17 @@ class PluginMarketDownload(Wire):
     published_at: str
 
 
+class PluginMarketReleaseDownload(PluginMarketDownload):
+    id: str
+    package_version: str
+
+
 class PluginMarketDetail(PluginMarketListing):
     permissions: dict
     manifest_version: Literal[3]
     api_version: Literal[2]
     versions: list[PluginMarketDownload]
+    releases: list[PluginMarketReleaseDownload]
 
 
 class PluginMarketCatalogView(Wire):
@@ -189,7 +179,7 @@ def moderate(submission_id, review):
         )
         if not version:
             raise not_visible()
-        unlist(version.plugin_id, version.version, review.reason)
+        withdraw_version(version.plugin_id, version.version, review.reason)
     return db.session.get(PluginMarketSubmission, submission_id)
 
 
@@ -200,7 +190,7 @@ def submission_view(entry):
         "tag": entry.tag,
         "asset": entry.asset,
         "plugin_id": entry.plugin_id,
-        "version": entry.version,
+        "version": entry.tag,
         "name": entry.manifest["name"],
         "status": entry.status,
         "reason": entry.reason,
@@ -212,6 +202,8 @@ def listing(entry):
     return {
         "plugin_id": entry.plugin_id,
         "version": entry.version,
+        "release_version": entry.tag,
+        "author": entry.repository.split("/", 1)[0],
         "name": entry.manifest["name"],
         "description": entry.manifest["description"][:500],
     }
@@ -226,7 +218,7 @@ def visible(version=PluginMarketVersion):
         version.active.is_(True),
         version.verified_at >= now() - VERIFY_TTL,
         PluginMarketSubmission.source_public.is_(True)
-        | PluginMarketSubmission.repository.in_(github.private_repositories()),
+        | func.lower(PluginMarketSubmission.repository).in_(github.private_repositories()),
     )
 
 
@@ -275,16 +267,32 @@ def detail(plugin_id):
     if not rows:
         raise not_visible()
     entry = rows[0][1]
-    versions = [
-        {
-            "version": version.version,
+    versions, releases = [], []
+    base_path = f"/api/v1{PREFIX}/catalog/{plugin_id}"
+    for version, submission in rows:
+        package = {
             "size": submission.size,
             "sha256": submission.sha256,
-            "download_path": f"/api/v1{PREFIX}/catalog/{version.plugin_id}/versions/{version.version}/download",
             "published_at": iso(version.published_at),
         }
-        for version, submission in rows
-    ]
+        # Older clients use manifest versions both as URLs and for install-time checks.
+        if version.version == submission.version:
+            versions.append(
+                {
+                    **package,
+                    "version": version.version,
+                    "download_path": f"{base_path}/versions/{version.version}/download",
+                }
+            )
+        releases.append(
+            {
+                **package,
+                "id": submission.id,
+                "version": submission.tag,
+                "package_version": submission.version,
+                "download_path": f"{base_path}/releases/{submission.id}/download",
+            }
+        )
     return {
         **listing(entry),
         "description": entry.manifest["description"],
@@ -292,6 +300,7 @@ def detail(plugin_id):
         "manifest_version": 3,
         "api_version": 2,
         "versions": versions,
+        "releases": releases,
     }
 
 
@@ -302,12 +311,28 @@ def download(plugin_id, version):
         .where(
             PluginMarketVersion.plugin_id == plugin_id,
             PluginMarketVersion.version == version,
+            PluginMarketSubmission.version == version,
             *visible(),
         )
     )
     if not package:
         raise not_visible()
     return package
+
+
+def download_release(plugin_id, submission_id):
+    row = db.session.execute(
+        select(PluginMarketVersion.package, PluginMarketSubmission.version)
+        .join(PluginMarketSubmission)
+        .where(
+            PluginMarketVersion.plugin_id == plugin_id,
+            PluginMarketVersion.submission_id == submission_id,
+            *visible(),
+        )
+    ).one_or_none()
+    if not row or not row.package:
+        raise not_visible()
+    return row.package, row.version
 
 
 def package_hash(repository, asset):
@@ -322,8 +347,8 @@ def changed():
     return APIError("release_asset_changed", "Release 附件已变更，请提交新的 Release 版本", 409)
 
 
-def check_ownership(plugin_id, repository_id):
-    owner = db.session.get(PluginMarketPlugin, plugin_id)
+def check_ownership(plugin_id, repository_id, *, lock=False):
+    owner = db.session.get(PluginMarketPlugin, plugin_id, with_for_update=lock)
     if owner is not None and owner.repository_id != repository_id:
         raise APIError("plugin_id_taken", "插件 ID 已绑定其他仓库", 409)
     registered_id = db.session.scalar(
@@ -334,9 +359,22 @@ def check_ownership(plugin_id, repository_id):
     return owner
 
 
+def check_release_version(plugin_id, tag):
+    existing = db.session.scalar(
+        select(PluginMarketVersion.version)
+        .join(PluginMarketSubmission)
+        .where(PluginMarketVersion.plugin_id == plugin_id, PluginMarketSubmission.tag == tag)
+        .limit(1)
+    )
+    if existing is not None:
+        raise APIError(
+            "plugin_version_exists", "此 GitHub Release 版本已审核发布，请创建带新标签的 Release", 409
+        )
+
+
 def submit_release(account_id, payload):
     repository = payload.repository.lower()
-    asset = github.release_asset(repository, payload.tag, payload.asset)
+    asset = github.release_asset(repository)
     existing = select(PluginMarketSubmission).where(
         PluginMarketSubmission.account_id == account_id,
         PluginMarketSubmission.repository_id == asset.repository_id,
@@ -345,22 +383,22 @@ def submit_release(account_id, payload):
     entry = db.session.scalar(existing)
     if entry:
         check_asset(entry, asset)
+        entry.repository = asset.repository
         return entry, False
     package, sha256 = package_hash(repository, asset)
     manifest = manifest_for(package)
     plugin_id, version = manifest["plugin_id"], manifest["version"]
     check_ownership(plugin_id, asset.repository_id)
-    if db.session.get(PluginMarketVersion, (plugin_id, version)):
-        raise APIError("plugin_version_exists", "该插件版本已被审核发布，请使用新的插件版本号", 409)
+    check_release_version(plugin_id, asset.tag)
     entry = PluginMarketSubmission(
         account_id=account_id,
-        repository=repository,
+        repository=asset.repository,
         repository_id=asset.repository_id,
         source_public=asset.public,
         release_id=asset.release_id,
         asset_id=asset.asset_id,
-        tag=payload.tag,
-        asset=payload.asset,
+        tag=asset.tag,
+        asset=asset.name,
         plugin_id=plugin_id,
         version=version,
         manifest=manifest,
@@ -381,11 +419,13 @@ def submit_release(account_id, payload):
 
 
 def check_asset(entry, asset):
-    if (entry.repository_id, entry.release_id, entry.asset_id, entry.size) != (
+    if (entry.repository_id, entry.release_id, entry.asset_id, entry.size, entry.tag, entry.asset) != (
         asset.repository_id,
         asset.release_id,
         asset.asset_id,
         asset.size,
+        asset.tag,
+        asset.name,
     ) or asset.digest not in (None, f"sha256:{entry.sha256}"):
         raise changed()
 
@@ -415,18 +455,21 @@ def approve(submission_id):
     if sha256 != entry.sha256:
         raise changed()
     entry = pending(submission_id, lock=True)
-    owner = check_ownership(entry.plugin_id, entry.repository_id)
-    if db.session.get(PluginMarketVersion, (entry.plugin_id, entry.version)):
-        raise APIError("plugin_version_exists", "该插件版本已审核发布", 409)
+    owner = check_ownership(entry.plugin_id, entry.repository_id, lock=True)
+    check_release_version(entry.plugin_id, entry.tag)
     if owner is None:
         db.session.add(PluginMarketPlugin(id=entry.plugin_id, repository_id=entry.repository_id))
         db.session.flush()
+    version_key = entry.version
+    if db.session.get(PluginMarketVersion, (entry.plugin_id, version_key)):
+        version_key = "release-" + hashlib.sha256(entry.tag.encode()).hexdigest()
     db.session.add(
         PluginMarketVersion(
-            plugin_id=entry.plugin_id, version=entry.version, submission_id=entry.id, package=package
+            plugin_id=entry.plugin_id, version=version_key, submission_id=entry.id, package=package
         )
     )
     entry.status = "approved"
+    entry.repository = asset.repository
     entry.source_public = asset.public
     db.session.commit()
 
@@ -438,7 +481,18 @@ def reject(submission_id, reason):
 
 
 def unlist(plugin_id, version, reason):
-    row = db.session.get(PluginMarketVersion, (plugin_id, version), with_for_update=True)
+    key = db.session.scalar(
+        select(PluginMarketVersion.version)
+        .join(PluginMarketSubmission)
+        .where(PluginMarketVersion.plugin_id == plugin_id, PluginMarketSubmission.tag == version)
+        .order_by(PluginMarketVersion.published_at.desc(), PluginMarketVersion.version.desc())
+        .limit(1)
+    )
+    withdraw_version(plugin_id, key if key is not None else version, reason)
+
+
+def withdraw_version(plugin_id, version_key, reason):
+    row = db.session.get(PluginMarketVersion, (plugin_id, version_key), with_for_update=True)
     if not row:
         raise not_visible()
     if row.active:
@@ -449,32 +503,34 @@ def unlist(plugin_id, version, reason):
 
 
 def sync_versions():
-    entries = db.session.scalars(
-        select(PluginMarketVersion.submission_id)
+    entries = db.session.execute(
+        select(PluginMarketVersion.plugin_id, PluginMarketVersion.version, PluginMarketVersion.submission_id)
         .where(PluginMarketVersion.active.is_(True))
         .order_by(PluginMarketVersion.verified_at)
     ).all()
     db.session.rollback()
-    for submission_id in entries:
+    for plugin_id, version_key, submission_id in entries:
         entry = db.session.get(PluginMarketSubmission, submission_id)
         if entry.status != "approved":
             db.session.rollback()
             continue
-        key = entry.plugin_id, entry.version
+        key = plugin_id, version_key
+        label = plugin_id, entry.tag
         try:
             asset = refresh_asset(entry)
             if asset.digest is None and package_hash(entry.repository, asset)[1] != entry.sha256:
                 raise changed()
         except APIError as error:
             if error.status in (404, 409, 422):
-                unlist(*key, error.message)
+                withdraw_version(*key, error.message)
             else:
                 db.session.rollback()
-            yield key, error
+            yield label, error
             continue
         row = db.session.get(PluginMarketVersion, key, with_for_update=True)
         if row.active:
             row.verified_at = now()
+            entry.repository = asset.repository
             entry.source_public = asset.public
         db.session.commit()
-        yield key, None
+        yield label, None

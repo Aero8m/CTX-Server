@@ -73,7 +73,17 @@ def plugin_market_detail(plugin_id):
 @api.get(market.PREFIX + "/catalog/<plugin_id>/versions/<version>/download")
 def plugin_market_download(plugin_id, version):
     rate_limit("plugin_market_download", 20)
-    package = market.download(plugin_id, version)
+    return plugin_package_response(market.download(plugin_id, version), plugin_id, version)
+
+
+@api.get(market.PREFIX + "/catalog/<plugin_id>/releases/<object_id>/download")
+def plugin_market_release_download(plugin_id, object_id):
+    rate_limit("plugin_market_download", 20)
+    package, version = market.download_release(plugin_id, object_id)
+    return plugin_package_response(package, plugin_id, version)
+
+
+def plugin_package_response(package, plugin_id, version):
     return Response(package, mimetype="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{plugin_id}-{version}.ctxpkg"',
     })

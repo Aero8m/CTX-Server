@@ -3335,6 +3335,56 @@
         "security": []
       }
     },
+    "/plugin-market/catalog/{plugin_id}/releases/{object_id}/download": {
+      "get": {
+        "summary": "下载指定 Release 的插件包",
+        "operationId": "get_plugin-market_catalog_plugin_id_releases_object_id_download",
+        "responses": {
+          "200": {
+            "description": "已审核的 .ctxpkg 原始字节",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "security": []
+      }
+    },
     "/plugin-market/submissions": {
       "get": {
         "summary": "本人插件投稿",
@@ -5013,24 +5063,10 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$",
             "title": "Repository",
             "type": "string"
-          },
-          "tag": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Tag",
-            "type": "string"
-          },
-          "asset": {
-            "maxLength": 255,
-            "minLength": 8,
-            "title": "Asset",
-            "type": "string"
           }
         },
         "required": [
-          "repository",
-          "tag",
-          "asset"
+          "repository"
         ],
         "title": "PluginMarketSubmit",
         "type": "object"
@@ -7114,6 +7150,14 @@
             "title": "Version",
             "type": "string"
           },
+          "release_version": {
+            "title": "Release Version",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -7123,6 +7167,8 @@
           "plugin_id",
           "name",
           "version",
+          "release_version",
+          "author",
           "description"
         ],
         "title": "PluginMarketListing",
@@ -7194,6 +7240,50 @@
         "title": "PluginMarketDownload",
         "type": "object"
       },
+      "PluginMarketReleaseDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "download_path": {
+            "title": "Download Path",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "package_version": {
+            "title": "Package Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "size",
+          "sha256",
+          "download_path",
+          "published_at",
+          "id",
+          "package_version"
+        ],
+        "title": "PluginMarketReleaseDownload",
+        "type": "object"
+      },
       "PluginMarketDetail": {
         "additionalProperties": false,
         "properties": {
@@ -7207,6 +7297,14 @@
           },
           "version": {
             "title": "Version",
+            "type": "string"
+          },
+          "release_version": {
+            "title": "Release Version",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
             "type": "string"
           },
           "description": {
@@ -7234,17 +7332,27 @@
             },
             "title": "Versions",
             "type": "array"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/PluginMarketReleaseDownload"
+            },
+            "title": "Releases",
+            "type": "array"
           }
         },
         "required": [
           "plugin_id",
           "name",
           "version",
+          "release_version",
+          "author",
           "description",
           "permissions",
           "manifest_version",
           "api_version",
-          "versions"
+          "versions",
+          "releases"
         ],
         "title": "PluginMarketDetail",
         "type": "object"

@@ -3,6 +3,7 @@ import io
 import json
 import stat
 import zipfile
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -54,12 +55,19 @@ def releases(app, monkeypatch):
             len(package),
             "sha256:" + hashlib.sha256(package).hexdigest(),
             public=True,
+            repository=repository,
+            tag="v" + version,
+            name="demo.ctxpkg",
         )
-        assets[repository, "v" + version, "demo.ctxpkg"] = asset, package
+        assets[repository, asset.tag, asset.name] = asset, package
         return package
 
-    def metadata(repository, tag, name):
-        result = assets.get((repository, tag, name))
+    def metadata(repository, tag=None, name=None):
+        result = (
+            next((assets[key] for key in reversed(assets) if key[0] == repository), None)
+            if tag is None
+            else assets.get((repository, tag, name))
+        )
         if not result:
             raise plugin_github.missing()
         return result[0]
@@ -74,8 +82,8 @@ def releases(app, monkeypatch):
     return assets, add
 
 
-def submission(repository=REPOSITORY, version="1.0.0"):
-    return {"repository": repository, "tag": "v" + version, "asset": "demo.ctxpkg"}
+def submission(repository=REPOSITORY):
+    return {"repository": repository}
 
 
 def cli(app, *args, exit_code=0):
@@ -112,18 +120,18 @@ def test_release_submission_review_catalog_and_download(app, client, owner, rele
     assert download.headers["Content-Disposition"].endswith(f'{ID}-1.0.0.ctxpkg"')
 
     add("test-owner/other", "2.0.0", repository_id=72, release_id=82, asset_id=92)
-    hijack = owner.post(path, submission("test-owner/other", "2.0.0"))
+    hijack = owner.post(path, submission("test-owner/other"))
     assert hijack.status_code == 409
     assert hijack.json["error"]["code"] == "plugin_id_taken"
     add(version="2.0.0", release_id=83, asset_id=93)
-    update = unpack(another.post(path, submission(version="2.0.0")), 201)
+    update = unpack(another.post(path, submission()), 201)
     cli(app, "approve", update["id"])
     assert unpack(client.get(catalog))["total"] == 1
     assert {item["version"] for item in unpack(client.get(f"{catalog}/{ID}"))["versions"]} == {
         "1.0.0",
         "2.0.0",
     }
-    cli(app, "unlist", ID, "2.0.0", "--reason", "下架测试")
+    cli(app, "unlist", ID, "v2.0.0", "--reason", "下架测试")
     assert unpack(client.get(f"{catalog}/{ID}"))["version"] == "1.0.0"
 
 
@@ -140,9 +148,9 @@ def test_sync_withdraws_changed_release(app, client, owner, releases, change):
     if change == "missing":
         del assets[key]
     elif change == "replaced":
-        assets[key] = plugin_github.ReleaseAsset(71, 81, 92, asset.size, asset.digest, public=True), package
+        assets[key] = replace(asset, asset_id=92), package
     else:
-        assets[key] = plugin_github.ReleaseAsset(71, 81, 91, asset.size, None, public=True), b"x" * asset.size
+        assets[key] = replace(asset, digest=None), b"x" * asset.size
     cli(app, "sync")
     assert client.get(path).status_code == 404
     assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
@@ -154,10 +162,10 @@ def test_unavailable_source_expires_and_pending_can_be_rejected(app, client, own
     entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
     cli(app, "approve", entry["id"])
     add(version="2.0.0", release_id=82, asset_id=92)
-    second = unpack(owner.post(MARKET + "/submissions", submission(version="2.0.0")), 201)
+    second = unpack(owner.post(MARKET + "/submissions", submission()), 201)
     cli(app, "reject", second["id"], "--reason", "示例")
     statuses = {row["version"]: row["status"] for row in unpack(owner.get(MARKET + "/submissions"))["items"]}
-    assert statuses == {"1.0.0": "approved", "2.0.0": "rejected"}
+    assert statuses == {"v1.0.0": "approved", "v2.0.0": "rejected"}
 
     def unavailable(*args):
         raise plugin_github.unavailable()
@@ -213,7 +221,7 @@ def test_web_review_is_restricted_to_configured_account(app, client, owner, rele
     )
     assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
     add(version="2.0.0", release_id=82, asset_id=92)
-    another = unpack(owner.post(MARKET + "/submissions", submission(version="2.0.0")), 201)
+    another = unpack(owner.post(MARKET + "/submissions", submission()), 201)
     assert (
         unpack(reviewer.post(reviews + "/" + another["id"], {"decision": "reject", "reason": "请修订"}))[
             "status"

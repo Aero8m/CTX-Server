@@ -91,7 +91,9 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 
 公开仓库可匿名读取。可配置 GitHub App 提高 Release 元数据同步的请求额度。读取私有仓库时，GitHub App 需要 `Contents: Read-only` 权限，并安装到允许投稿的私有仓库。设置 `PLUGIN_MARKET_GITHUB_APP_ID`、`PLUGIN_MARKET_GITHUB_INSTALLATION_ID` 和 `PLUGIN_MARKET_GITHUB_KEY_FILE`，将 PEM 只读挂载到最后一项指定的容器路径。[GitHub API 请求额度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-用户登录 CTX 网页，在「插件市场 → 我的投稿」填写仓库、标签和附件文件名。
+用户登录 CTX 网页，在「插件市场 → 我的投稿」填写 `owner/name`。服务选择 GitHub 最新正式 Release 中第一个 `.ctxpkg` 附件。上架版本展示 Release 标签，作者展示 GitHub 仓库所有者。
+
+插件更新沿用同一流程。维护者发布带新标签的 Release 后，再次提交仓库并审核上架。用户在 Qt 插件中心选择新版并确认替换。
 
 部署时在 Compose 环境文件中设置 `PLUGIN_MARKET_ADMIN_ID`。本地使用 `dev.cmd` 或 `dev.sh` 时，在启动脚本前设置同名环境变量。值为 32 位十六进制 CTX 账号 ID。复用账号时，从网页「账号设置」复制它的 ID。创建独立审核账号时，可以用 `python -c "import uuid; print(uuid.uuid4().hex)"` 生成新 ID。
 
@@ -103,7 +105,7 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 docker compose exec -T api flask --app ctx_server:create_app plugin-market pending
 docker compose exec -T api flask --app ctx_server:create_app plugin-market approve SUBMISSION_ID
 docker compose exec -T api flask --app ctx_server:create_app plugin-market reject SUBMISSION_ID --reason "审核原因"
-docker compose exec -T api flask --app ctx_server:create_app plugin-market unlist org.example.tools 1.0.0 --reason "下架原因"
+docker compose exec -T api flask --app ctx_server:create_app plugin-market unlist org.example.tools v1.0.0 --reason "下架原因"
 docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
 ```
 

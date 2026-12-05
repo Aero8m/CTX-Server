@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { get, post } from '../api'
@@ -23,7 +23,7 @@ const query = ref('')
 const catalog = ref<PluginMarketCatalogView>()
 const detail = ref<PluginMarketDetail>()
 const submissions = ref<PluginMarketSubmissionsView>()
-const form = reactive<PluginMarketSubmit>({ repository: '', tag: '', asset: '' })
+const repository = ref('')
 const catalogBusy = ref(false)
 const submissionsBusy = ref(false)
 const submitting = ref(false)
@@ -78,13 +78,10 @@ async function submit() {
   if (submitting.value) return
   submitting.value = true
   try {
-    const result = await post<PluginMarketSubmissionView>(market + '/submissions', {
-      repository: form.repository.trim(),
-      tag: form.tag.trim(),
-      asset: form.asset.trim(),
-    })
+    const payload: PluginMarketSubmit = { repository: repository.value.trim() }
+    const result = await post<PluginMarketSubmissionView>(market + '/submissions', payload)
     ElMessage.success('投稿状态：' + statusLabels[result.status])
-    form.repository = form.tag = form.asset = ''
+    repository.value = ''
     await loadSubmissions()
   } catch {
     /* The request layer displays the error and the form keeps its values. */
@@ -101,13 +98,13 @@ onMounted(() => void loadCatalog())
     <router-link to="/plugins" class="market-link">返回插件市场</router-link>
     <template v-if="detail">
       <h2>{{ detail.name }}</h2>
-      <p class="muted">{{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
+      <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
       <p v-if="detail.description" class="market-description">{{ detail.description }}</p>
       <details v-if="Object.keys(detail.permissions).length">
-        <summary>查看 {{ detail.version }} 的插件权限</summary>
+        <summary>查看 {{ detail.release_version }} 的插件权限</summary>
         <pre class="market-permissions">{{ JSON.stringify(detail.permissions, null, 2) }}</pre>
       </details>
-      <el-table :data="detail.versions">
+      <el-table :data="detail.releases">
         <el-table-column prop="version" label="版本" min-width="130" />
         <el-table-column label="大小" min-width="100">
           <template #default="{ row }">{{ (row.size / 1024).toFixed(1) }} KiB</template>
@@ -146,7 +143,7 @@ onMounted(() => void loadCatalog())
               <router-link :to="'/plugins/' + encodeURIComponent(plugin.plugin_id)" class="market-link">
                 {{ plugin.name }}
               </router-link>
-              <span class="muted">{{ plugin.plugin_id }} · {{ plugin.version }}</span>
+              <span class="muted">{{ plugin.author }} · {{ plugin.release_version }}</span>
               <p v-if="plugin.description" class="market-description">{{ plugin.description }}</p>
             </li>
           </ul>
@@ -171,16 +168,10 @@ onMounted(() => void loadCatalog())
           后可投稿并查看审核结果。
         </p>
         <template v-else>
-          <p class="muted">公开 GitHub 仓库可直接投稿。请填写已发布的 Release 标签和插件包附件名。</p>
+          <p class="muted">市场会从 GitHub 的最新正式 Release 选取第一个 .ctxpkg 附件。</p>
           <el-form class="market-submission" label-position="top" @submit.prevent="submit">
             <el-form-item label="GitHub 仓库"
-              ><el-input v-model="form.repository" required maxlength="140" placeholder="所有者/仓库"
-            /></el-form-item>
-            <el-form-item label="Release 标签"
-              ><el-input v-model="form.tag" required maxlength="255" placeholder="v1.0.0"
-            /></el-form-item>
-            <el-form-item label="附件名"
-              ><el-input v-model="form.asset" required maxlength="255" placeholder="plugin.ctxpkg"
+              ><el-input v-model="repository" required maxlength="140" placeholder="所有者/仓库"
             /></el-form-item>
             <el-button type="primary" native-type="submit" :loading="submitting">提交审核</el-button>
           </el-form>

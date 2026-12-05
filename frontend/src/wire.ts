@@ -202,8 +202,6 @@ export type FieldTargetBuild = number | null
 export type FieldMonitor = string
 export type FieldReason2 = 'desktop_unavailable' | 'monitor_unavailable' | 'capture_failed' | 'upload_failed'
 export type FieldRepository = string
-export type FieldTag = string
-export type FieldAsset = string
 export type FieldDecision = 'approve' | 'reject' | 'unlist'
 export type FieldReason3 = string
 export type FieldThemecolor = string
@@ -473,6 +471,8 @@ export type FieldMonitor2 = string
 export type FieldPluginId = string
 export type FieldName20 = string
 export type FieldVersion1 = string
+export type FieldReleaseVersion = string
+export type FieldAuthor = string
 export type FieldDescription = string
 export type FieldItems1 = PluginMarketListing[]
 export type FieldTotal1 = number
@@ -483,19 +483,29 @@ export type FieldSize = number
 export type FieldSha2563 = string
 export type FieldDownloadPath = string
 export type FieldPublishedAt = string
+export type FieldVersion3 = string
+export type FieldSize1 = number
+export type FieldSha2564 = string
+export type FieldDownloadPath1 = string
+export type FieldPublishedAt1 = string
+export type FieldId20 = string
+export type FieldPackageVersion = string
 export type FieldPluginId1 = string
 export type FieldName21 = string
-export type FieldVersion3 = string
+export type FieldVersion4 = string
+export type FieldReleaseVersion1 = string
+export type FieldAuthor1 = string
 export type FieldDescription1 = string
 export type FieldManifestVersion = 3
 export type FieldApiVersion = 2
 export type FieldVersions2 = PluginMarketDownload[]
-export type FieldId20 = string
+export type FieldReleases = PluginMarketReleaseDownload[]
+export type FieldId21 = string
 export type FieldRepository1 = string
-export type FieldTag1 = string
-export type FieldAsset1 = string
+export type FieldTag = string
+export type FieldAsset = string
 export type FieldPluginId2 = string
-export type FieldVersion4 = string
+export type FieldVersion5 = string
 export type FieldName22 = string
 export type FieldStatus7 = 'pending' | 'approved' | 'rejected' | 'withdrawn'
 export type FieldReason12 = string | null
@@ -504,18 +514,18 @@ export type FieldItems2 = PluginMarketSubmissionView[]
 export type FieldTotal2 = number
 export type FieldPage2 = number
 export type FieldPageSize2 = number
-export type FieldId21 = string
+export type FieldId22 = string
 export type FieldRepository2 = string
-export type FieldTag2 = string
-export type FieldAsset2 = string
+export type FieldTag1 = string
+export type FieldAsset1 = string
 export type FieldPluginId3 = string
-export type FieldVersion5 = string
+export type FieldVersion6 = string
 export type FieldName23 = string
 export type FieldStatus8 = 'pending' | 'approved' | 'rejected' | 'withdrawn'
 export type FieldReason13 = string | null
 export type FieldCreatedAt10 = string
 export type FieldReleaseUrl = string
-export type FieldSha2564 = string
+export type FieldSha2565 = string
 export type FieldItems3 = PluginMarketReviewView[]
 export type FieldTotal3 = number
 export type FieldPage3 = number
@@ -611,6 +621,7 @@ export interface WireContracts {
   PluginMarketListing?: PluginMarketListing
   PluginMarketCatalogView?: PluginMarketCatalogView
   PluginMarketDownload?: PluginMarketDownload
+  PluginMarketReleaseDownload?: PluginMarketReleaseDownload
   PluginMarketDetail?: PluginMarketDetail
   PluginMarketSubmissionView?: PluginMarketSubmissionView
   PluginMarketSubmissionsView?: PluginMarketSubmissionsView
@@ -838,8 +849,6 @@ export interface ScreenDeviceStop {
 }
 export interface PluginMarketSubmit {
   repository: FieldRepository
-  tag: FieldTag
-  asset: FieldAsset
 }
 export interface PluginMarketReview {
   decision: FieldDecision
@@ -1181,6 +1190,8 @@ export interface PluginMarketListing {
   plugin_id: FieldPluginId
   name: FieldName20
   version: FieldVersion1
+  release_version: FieldReleaseVersion
+  author: FieldAuthor
   description: FieldDescription
 }
 export interface PluginMarketCatalogView {
@@ -1196,26 +1207,38 @@ export interface PluginMarketDownload {
   download_path: FieldDownloadPath
   published_at: FieldPublishedAt
 }
+export interface PluginMarketReleaseDownload {
+  version: FieldVersion3
+  size: FieldSize1
+  sha256: FieldSha2564
+  download_path: FieldDownloadPath1
+  published_at: FieldPublishedAt1
+  id: FieldId20
+  package_version: FieldPackageVersion
+}
 export interface PluginMarketDetail {
   plugin_id: FieldPluginId1
   name: FieldName21
-  version: FieldVersion3
+  version: FieldVersion4
+  release_version: FieldReleaseVersion1
+  author: FieldAuthor1
   description: FieldDescription1
   permissions: FieldPermissions
   manifest_version: FieldManifestVersion
   api_version: FieldApiVersion
   versions: FieldVersions2
+  releases: FieldReleases
 }
 export interface FieldPermissions {
   [k: string]: unknown
 }
 export interface PluginMarketSubmissionView {
-  id: FieldId20
+  id: FieldId21
   repository: FieldRepository1
-  tag: FieldTag1
-  asset: FieldAsset1
+  tag: FieldTag
+  asset: FieldAsset
   plugin_id: FieldPluginId2
-  version: FieldVersion4
+  version: FieldVersion5
   name: FieldName22
   status: FieldStatus7
   reason: FieldReason12
@@ -1228,18 +1251,18 @@ export interface PluginMarketSubmissionsView {
   page_size: FieldPageSize2
 }
 export interface PluginMarketReviewView {
-  id: FieldId21
+  id: FieldId22
   repository: FieldRepository2
-  tag: FieldTag2
-  asset: FieldAsset2
+  tag: FieldTag1
+  asset: FieldAsset1
   plugin_id: FieldPluginId3
-  version: FieldVersion5
+  version: FieldVersion6
   name: FieldName23
   status: FieldStatus8
   reason: FieldReason13
   created_at: FieldCreatedAt10
   release_url: FieldReleaseUrl
-  sha256: FieldSha2564
+  sha256: FieldSha2565
   permissions: FieldPermissions1
 }
 export interface FieldPermissions1 {

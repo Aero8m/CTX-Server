@@ -15,6 +15,14 @@
           "title": "Version",
           "type": "string"
         },
+        "release_version": {
+          "title": "Release Version",
+          "type": "string"
+        },
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
         "description": {
           "title": "Description",
           "type": "string"
@@ -24,6 +32,8 @@
         "plugin_id",
         "name",
         "version",
+        "release_version",
+        "author",
         "description"
       ],
       "title": "PluginMarketListing",

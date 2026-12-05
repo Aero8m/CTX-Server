@@ -64,6 +64,7 @@ OPERATIONS = [
     ("get", market.PREFIX + "/catalog", None, "none", "搜索已上架插件"),
     ("get", market.PREFIX + "/catalog/{plugin_id}", None, "none", "插件详情和可下载版本"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/versions/{version}/download", None, "none", "下载插件包"),
+    ("get", market.PREFIX + "/catalog/{plugin_id}/releases/{object_id}/download", None, "none", "下载指定 Release 的插件包"),
     ("get", market.PREFIX + "/submissions", None, "cookie", "本人插件投稿"),
     ("post", market.PREFIX + "/submissions", market.PluginMarketSubmit, "cookie", "提交已发布的 GitHub Release"),
     ("get", market.PREFIX + "/reviews", None, "cookie", "管理员查询插件审核队列"),
@@ -96,7 +97,10 @@ def wire_schemas():
     classes.update(NativeProfile=s.NativeProfile, DisplayConfig=s.DisplayConfig)
     classes.update({model.__name__: model for model in r.RESPONSE_MODELS})
     classes.update({model.__name__: model for model in OPERATION_RESPONSES.values()})
-    classes.update({model.__name__: model for model in (market.PluginMarketListing, market.PluginMarketDownload)})
+    classes.update({
+        model.__name__: model
+        for model in (market.PluginMarketListing, market.PluginMarketDownload, market.PluginMarketReleaseDownload)
+    })
     return {name: schema.model_json_schema() for name, schema in classes.items()}
 
 
@@ -234,7 +238,7 @@ def build_openapi():
                 "required": True,
                 "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
             }
-        if endpoint == "plugin_market_download":
+        if endpoint in ("plugin_market_download", "plugin_market_release_download"):
             operation["responses"]["200"] = {
                 "description": "已审核的 .ctxpkg 原始字节",
                 "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},

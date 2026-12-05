@@ -95,7 +95,7 @@ onMounted(() => void loadReviews())
     <el-table-column label="GitHub Release" min-width="210">
       <template #default="{ row }">
         <a :href="row.release_url" target="_blank" rel="noopener noreferrer">
-          {{ row.repository }} · {{ row.tag }}
+          {{ row.repository }}
         </a>
         <div class="muted">{{ row.asset }}</div>
         <details>

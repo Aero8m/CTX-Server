@@ -33,6 +33,50 @@
       ],
       "title": "PluginMarketDownload",
       "type": "object"
+    },
+    "PluginMarketReleaseDownload": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "download_path": {
+          "title": "Download Path",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "package_version": {
+          "title": "Package Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "size",
+        "sha256",
+        "download_path",
+        "published_at",
+        "id",
+        "package_version"
+      ],
+      "title": "PluginMarketReleaseDownload",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -47,6 +91,14 @@
     },
     "version": {
       "title": "Version",
+      "type": "string"
+    },
+    "release_version": {
+      "title": "Release Version",
+      "type": "string"
+    },
+    "author": {
+      "title": "Author",
       "type": "string"
     },
     "description": {
@@ -74,17 +126,27 @@
       },
       "title": "Versions",
       "type": "array"
+    },
+    "releases": {
+      "items": {
+        "$ref": "#/$defs/PluginMarketReleaseDownload"
+      },
+      "title": "Releases",
+      "type": "array"
     }
   },
   "required": [
     "plugin_id",
     "name",
     "version",
+    "release_version",
+    "author",
     "description",
     "permissions",
     "manifest_version",
     "api_version",
-    "versions"
+    "versions",
+    "releases"
   ],
   "title": "PluginMarketDetail",
   "type": "object"
