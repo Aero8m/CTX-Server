@@ -163,34 +163,36 @@ onMounted(() => void loadCatalog())
 </script>
 
 <template>
-  <section v-if="pluginId" class="panel" v-loading="catalogBusy">
-    <router-link to="/plugins" class="market-link">返回插件市场</router-link>
-    <template v-if="detail">
-      <h2>{{ detail.name }}</h2>
-      <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
-      <p v-if="detail.description" class="market-description">{{ detail.description }}</p>
-      <details v-if="Object.keys(detail.permissions).length">
-        <summary>查看 {{ detail.release_version }} 的插件权限</summary>
-        <pre class="market-permissions">{{ JSON.stringify(detail.permissions, null, 2) }}</pre>
-      </details>
-      <el-table :data="detail.releases">
-        <el-table-column prop="version" label="版本" min-width="130" />
-        <el-table-column label="大小" min-width="100">
-          <template #default="{ row }">{{ (row.size / 1024).toFixed(1) }} KiB</template>
-        </el-table-column>
-        <el-table-column label="下载" min-width="115">
-          <template #default="{ row }">
-            <a :href="row.download_path" download class="market-link">下载插件包</a>
-          </template>
-        </el-table-column>
-      </el-table>
-      <p class="muted">下载后在 ClassTopLand Next 的插件中心打开插件包，审阅权限并确认安装。</p>
-    </template>
-    <template v-else-if="catalogError">
-      <p role="alert">插件详情加载失败。</p>
-      <el-button @click="loadCatalog()">重试</el-button>
-    </template>
-  </section>
+  <template v-if="pluginId">
+    <router-link to="/plugins" class="text-link">← 返回插件市场</router-link>
+    <section class="panel" v-loading="catalogBusy">
+      <template v-if="detail">
+        <h2>{{ detail.name }}</h2>
+        <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
+        <p v-if="detail.description" class="market-description">{{ detail.description }}</p>
+        <details v-if="Object.keys(detail.permissions).length">
+          <summary>查看 {{ detail.release_version }} 的插件权限</summary>
+          <pre class="market-permissions">{{ JSON.stringify(detail.permissions, null, 2) }}</pre>
+        </details>
+        <el-table :data="detail.releases">
+          <el-table-column prop="version" label="版本" min-width="130" />
+          <el-table-column label="大小" min-width="100">
+            <template #default="{ row }">{{ (row.size / 1024).toFixed(1) }} KiB</template>
+          </el-table-column>
+          <el-table-column label="下载" min-width="115">
+            <template #default="{ row }">
+              <a :href="row.download_path" download class="market-link">下载插件包</a>
+            </template>
+          </el-table-column>
+        </el-table>
+        <p class="muted">下载后在 ClassTopLand Next 的插件中心打开插件包，审阅权限并确认安装。</p>
+      </template>
+      <template v-else-if="catalogError">
+        <p role="alert">插件详情加载失败。</p>
+        <el-button @click="loadCatalog()">重试</el-button>
+      </template>
+    </section>
+  </template>
 
   <section v-else class="panel">
     <el-tabs v-model="tab" @tab-change="switchTab">
