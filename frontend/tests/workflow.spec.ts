@@ -740,6 +740,7 @@ test('keeps display and help in primary navigation, restores route motion and re
     '我的配置',
     '教室设备',
     '发布记录',
+    '插件市场',
     '使用帮助',
   ])
   await expect(page.getByRole('button', { name: /更多设置/ })).toHaveCount(0)
