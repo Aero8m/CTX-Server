@@ -639,3 +639,47 @@ def test_market_serves_ela_and_custom_image_icons(app, client, owner, releases):
     )
     with app.app_context():
         assert db.session.get(PluginMarketIcon, v2_entry["id"]) is None
+
+
+def test_legacy_submission_backfills_icon_on_resubmit_and_sync(app, client, owner, releases):
+    _, add = releases
+    pkg = plugin_package(
+        version="3.0.0",
+        wrapped=True,
+        icon="assets/icon.png",
+        extra_files={"assets/icon.png": png_bytes((64, 64))},
+    )
+    add(version="3.0.0", release_id=83, asset_id=93, package=pkg)
+    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
+
+    with app.app_context():
+        row = db.session.get(PluginMarketSubmission, entry["id"])
+        legacy_manifest = dict(row.manifest)
+        legacy_manifest.pop("icon", None)
+        legacy_manifest.pop("icon_image", None)
+        row.manifest = legacy_manifest
+        icon_row = db.session.get(PluginMarketIcon, entry["id"])
+        if icon_row is not None:
+            db.session.delete(icon_row)
+        db.session.commit()
+
+    assert unpack(client.get("/api/v1" + MARKET + "/catalog"))["items"][0]["icon_path"] is None
+    refreshed = unpack(owner.post(MARKET + "/submissions", submission()))
+    assert refreshed["icon_path"] == f"/api/v1{MARKET}/submissions/{entry['id']}/icon"
+    assert client.get(unpack(client.get("/api/v1" + MARKET + "/catalog"))["items"][0]["icon_path"]).status_code == 200
+
+    with app.app_context():
+        row = db.session.get(PluginMarketSubmission, entry["id"])
+        legacy_manifest = dict(row.manifest)
+        legacy_manifest.pop("icon", None)
+        legacy_manifest.pop("icon_image", None)
+        row.manifest = legacy_manifest
+        icon_row = db.session.get(PluginMarketIcon, entry["id"])
+        if icon_row is not None:
+            db.session.delete(icon_row)
+        db.session.commit()
+
+    run_sync(app)
+    catalog_item = unpack(client.get("/api/v1" + MARKET + "/catalog"))["items"][0]
+    assert catalog_item["icon"] is None
+    assert client.get(catalog_item["icon_path"]).status_code == 200

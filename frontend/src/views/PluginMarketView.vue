@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { del, get, post } from '../api'
+import { elaIconChar } from '../elaIcons'
 import { useAuth } from '../store'
 import type {
   PluginMarketCatalogView,
@@ -181,6 +182,7 @@ onMounted(() => void loadCatalog())
               alt=""
               @error="markIconBroken('detail:' + detail.plugin_id)"
             />
+            <span v-else-if="elaIconChar(detail.icon)" class="market-ela-icon">{{ elaIconChar(detail.icon) }}</span>
             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path
                 d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
@@ -241,6 +243,7 @@ onMounted(() => void loadCatalog())
                   alt=""
                   @error="markIconBroken('catalog:' + plugin.plugin_id)"
                 />
+                <span v-else-if="elaIconChar(plugin.icon)" class="market-ela-icon">{{ elaIconChar(plugin.icon) }}</span>
                 <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path
                     d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
@@ -305,6 +308,7 @@ onMounted(() => void loadCatalog())
                       alt=""
                       @error="markIconBroken('sub:' + row.id)"
                     />
+                    <span v-else-if="elaIconChar(row.icon)" class="market-ela-icon">{{ elaIconChar(row.icon) }}</span>
                     <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                       <path
                         d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
@@ -463,6 +467,25 @@ onMounted(() => void loadCatalog())
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+@font-face {
+  font-family: 'ElaAwesome';
+  src: url('../assets/ElaAwesome.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+.market-ela-icon {
+  font-family: 'ElaAwesome', sans-serif;
+  font-size: 24px;
+  line-height: 1;
+  user-select: none;
+}
+.market-icon-lg .market-ela-icon {
+  font-size: 30px;
+}
+.market-icon-sm .market-ela-icon {
+  font-size: 18px;
 }
 .market-icon svg {
   width: 24px;

@@ -446,8 +446,22 @@ def _ensure_active_version(entry, owner):
         version.verified_at = now()
 
 
+def _backfill_manifest_icon(entry, asset, *, package=None):
+    if "icon" in (entry.manifest or {}):
+        return
+    if package is None:
+        package, sha256 = package_hash(entry.repository, asset)
+        if sha256 != entry.sha256:
+            raise changed()
+    manifest, icon_png = package_metadata(package)
+    entry.manifest = manifest
+    if icon_png is not None and db.session.get(PluginMarketIcon, entry.id) is None:
+        db.session.add(PluginMarketIcon(submission_id=entry.id, data=icon_png))
+
+
 def _refresh_existing_entry(entry, asset):
     check_asset(entry, asset)
+    _backfill_manifest_icon(entry, asset)
     entry.repository = asset.repository
     entry.source_public = asset.public
     version = db.session.scalar(select(PluginMarketVersion).where(PluginMarketVersion.submission_id == entry.id))
@@ -533,13 +547,20 @@ def refresh_asset(entry):
 def publish_submission(account, submission_id):
     entry = managed_submission(account, submission_id)
     asset = refresh_asset(entry)
-    _, sha256 = package_hash(entry.repository, asset)
+    package, sha256 = package_hash(entry.repository, asset)
     if sha256 != entry.sha256:
         raise changed()
+    backfill = None
+    if "icon" not in (entry.manifest or {}):
+        backfill = package_metadata(package)
     _lock_actor_and_owner(account.id, entry.account_id)
     entry = managed_submission(account, submission_id, lock=True)
     owner = check_ownership(entry.plugin_id, entry.repository_id, entry.account_id, lock=True)
     _ensure_active_version(entry, owner)
+    if backfill is not None and "icon" not in (entry.manifest or {}):
+        entry.manifest = backfill[0]
+        if backfill[1] is not None and db.session.get(PluginMarketIcon, entry.id) is None:
+            db.session.add(PluginMarketIcon(submission_id=entry.id, data=backfill[1]))
     entry.status = "approved"
     entry.reason = None
     entry.repository = asset.repository
@@ -665,9 +686,15 @@ def sync_versions():
             continue
         key = plugin_id, version_key
         label = plugin_id, entry.tag
+        backfill = None
         try:
             asset = refresh_asset(entry)
-            if asset.digest is None and github.asset_sha256(entry.repository, asset) != entry.sha256:
+            if "icon" not in (entry.manifest or {}):
+                package, sha256 = package_hash(entry.repository, asset)
+                if sha256 != entry.sha256:
+                    raise changed()
+                backfill = package_metadata(package)
+            elif asset.digest is None and github.asset_sha256(entry.repository, asset) != entry.sha256:
                 raise changed()
         except APIError as error:
             if error.status in (404, 409, 422):
@@ -682,6 +709,10 @@ def sync_versions():
             row.verified_at = now()
             entry.repository = asset.repository
             entry.source_public = asset.public
+            if backfill is not None and "icon" not in (entry.manifest or {}):
+                entry.manifest = backfill[0]
+                if backfill[1] is not None and db.session.get(PluginMarketIcon, entry.id) is None:
+                    db.session.add(PluginMarketIcon(submission_id=entry.id, data=backfill[1]))
         db.session.commit()
         yield label, None
 
