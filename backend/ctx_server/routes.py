@@ -1,6 +1,6 @@
 import time
 
-from flask import Blueprint, Response, current_app, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request, stream_with_context
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 
@@ -73,31 +73,33 @@ def plugin_market_detail(plugin_id):
 @api.get(market.PREFIX + "/catalog/<plugin_id>/versions/<version>/download")
 def plugin_market_download(plugin_id, version):
     rate_limit("plugin_market_download", 20)
-    return plugin_package_response(market.download(plugin_id, version), plugin_id, version)
+    chunks, size = market.download(plugin_id, version)
+    return plugin_package_response(chunks, plugin_id, version, size)
 
 
 @api.get(market.PREFIX + "/catalog/<plugin_id>/releases/<object_id>/download")
 def plugin_market_release_download(plugin_id, object_id):
     rate_limit("plugin_market_download", 20)
-    package, version = market.download_release(plugin_id, object_id)
-    return plugin_package_response(package, plugin_id, version)
+    chunks, version, size = market.download_release(plugin_id, object_id)
+    return plugin_package_response(chunks, plugin_id, version, size)
 
 
-def plugin_package_response(package, plugin_id, version):
-    return Response(package, mimetype="application/octet-stream", headers={
-        "Content-Disposition": f'attachment; filename="{plugin_id}-{version}.ctxpkg"',
-    })
+def plugin_package_response(chunks, plugin_id, version, size):
+    return Response(
+        stream_with_context(chunks),
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Length": str(size),
+            "Content-Disposition": f'attachment; filename="{plugin_id}-{version}.ctxpkg"',
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @api.get(market.PREFIX + "/submissions")
 @account_required
 def plugin_market_submissions():
-    stmt = (
-        select(market.PluginMarketSubmission)
-        .where(market.PluginMarketSubmission.account_id == g.account.id)
-        .order_by(market.PluginMarketSubmission.created_at.desc(), market.PluginMarketSubmission.id.desc())
-    )
-    return paginated(stmt, market.submission_view)
+    return paginated(market.submissions_query(g.account), market.submission_view)
 
 
 @api.post(market.PREFIX + "/submissions")
@@ -114,20 +116,20 @@ def plugin_market_submit():
 def plugin_market_publish(object_id):
     rate_limit("plugin_market_submit", 10, 3600, g.account.id)
     rate_limit("plugin_market_submit_ip", 30, 3600)
-    return ok(market.submission_view(market.publish_submission(g.account.id, object_id)))
+    return ok(market.submission_view(market.publish_submission(g.account, object_id)))
 
 
 @api.post(market.PREFIX + "/submissions/<object_id>/unlist")
 @account_required
 def plugin_market_unlist(object_id):
     payload = s.parse(market.PluginMarketUnlist, request.get_json(silent=True) or {})
-    return ok(market.submission_view(market.unlist_submission(g.account.id, object_id, payload.reason)))
+    return ok(market.submission_view(market.unlist_submission(g.account, object_id, payload.reason)))
 
 
 @api.delete(market.PREFIX + "/submissions/<object_id>")
 @account_required
 def plugin_market_delete(object_id):
-    market.delete_submission(g.account.id, object_id)
+    market.delete_submission(g.account, object_id)
     return ok()
 
 

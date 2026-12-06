@@ -93,20 +93,13 @@ docker compose run --rm api flask --app ctx_server:create_app cleanup
 
 用户登录 CTX 网页，在「插件市场 → 我的插件」填写 `owner/name` 即可立即上架。服务选择 GitHub 最新正式 Release 中第一个 `.ctxpkg` 附件。上架版本展示 Release 标签，作者展示 GitHub 仓库所有者。发布者也可在同一页面直接下架、重新上架或删除自己发布的版本记录。
 
+可在环境变量中设置 `PLUGIN_MARKET_ADMIN_ID`（32 位十六进制 CTX 账号 ID，可在网页「账号设置」页面复制）。该账号在「插件市场 → 插件管理」页面可以查看全部用户投稿的插件，并直接执行下架、重新上架或删除操作。
+
 插件更新沿用同一流程。维护者发布带新标签的 Release 后，再次提交仓库即可上架新版。用户在 Qt 插件中心选择新版并确认替换。
 
-以下命令可用于运维下架与定期校验同步。
+服务端在运行期间会通过内置后台调度自动同步校验已上架版本（默认间隔 `PLUGIN_MARKET_SYNC_INTERVAL=300` 秒，设为 `0` 可关闭），无需额外配置宿主机定时命令。当源 GitHub Release 被删除、附件被替换或仓库不再可访问时，会自动同步下架；GitHub 暂时不可用或限流时保留现有目录，待后续同步恢复。
 
-```sh
-docker compose exec -T api flask --app ctx_server:create_app plugin-market unlist org.example.tools v1.0.0 --reason "下架原因"
-docker compose exec -T api flask --app ctx_server:create_app plugin-market sync
-```
-
-将最后一条命令加入宿主机调度，每 5 分钟执行一次。附件被替换或撤回时同步下架。GitHub 暂时不可用时，缓存可继续分发至上次验证后 15 分钟，再暂停至同步恢复。只发布一个版本时，也可用这条命令手动触发校验。
-
-从要求公开仓库预先配置的版本升级后，可立即运行一次 `plugin-market sync`，让现有条目补齐来源仓库的公开状态。
-
-发布或重新上架时，服务从 Release 下载并校验摘要，将原始字节保存在数据库。插件包上限为 32 MiB，生产 MySQL 建议将 `max_allowed_packet` 设为 128 MiB，给驱动转义二进制数据留出空间。使用现有数据库备份流程即可一并备份市场数据。网页发布只传 GitHub Release 信息，Nginx 和 Flask 沿用现有请求体限制。
+下载插件时，服务端实时向 GitHub Release 附件发起流式反代透传并校验字节数与 SHA-256 摘要，不在数据库保存 `.ctxpkg` 二进制包体。投稿或重新上架时仍会一次性拉取并校验包体清单与摘要（插件包上限 32 MiB），之后仅保留元数据。
 
 ## 更新与回退
 

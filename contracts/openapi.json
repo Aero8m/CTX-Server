@@ -5486,6 +5486,11 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "can_manage_plugins": {
+            "default": false,
+            "title": "Can Manage Plugins",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7457,6 +7462,18 @@
           "created_at": {
             "title": "Created At",
             "type": "string"
+          },
+          "owner_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owner Username"
           }
         },
         "required": [

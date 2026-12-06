@@ -22,6 +22,7 @@ def create_app(overrides=None):
     db.init_app(app)
     migrate.init_app(app, db, directory="migrations", compare_type=True)
     from . import models  # noqa: F401
+    from . import plugin_market as market
     from .cli import register_cli
     from .routes import api
     from .security import load_session
@@ -40,6 +41,7 @@ def create_app(overrides=None):
         # Bearer device endpoints do not read or accept browser cookies.
         if not request.path.startswith("/api/v1/device/") and not request.path.startswith("/api/v1/health/"):
             load_session()
+        market.ensure_auto_sync(app)
 
     @app.after_request
     def finish_request(response):

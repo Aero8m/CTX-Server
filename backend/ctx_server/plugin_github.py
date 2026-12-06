@@ -1,6 +1,7 @@
 """Read a nominated Release and its package from GitHub's REST API."""
 
 import base64
+import hashlib
 import io
 import json
 import time
@@ -198,24 +199,34 @@ def release_asset(repository, tag=None, asset_name=None):
     return ReleaseAsset(*ids, size, digest, not private, canonical_repository, release_tag, asset["name"])
 
 
-def asset_bytes(repository, asset):
-    url = f"{API}/repos/{repository}/releases/assets/{asset.asset_id}"
+def open_asset_stream(repository, asset_id, *, public, expected_size, expected_sha256=None, timeout_seconds=120):
+    url = f"{API}/repos/{repository}/releases/assets/{asset_id}"
     # Public packages stay accessible through GitHub's anonymous download endpoint.
     token = ""
-    if not asset.public:
+    if not public:
         repository = repository.lower()
         if repository not in private_repositories():
             raise missing()
         token = installation_token(repository)
+    headers = {"Accept": "application/octet-stream", "X-GitHub-Api-Version": "2026-03-10", "User-Agent": "CTX-Server"}
+    session = requests.Session()
+    session.trust_env = (
+        False  # Do not send local netrc credentials or follow user-configured proxies.
+    )
+    response = None
     start = time.monotonic()
-    for hop in range(2):
-        with github_request(
-            "GET", url, token=token, accept="application/octet-stream", stream=True
-        ) as response:
+    try:
+        for hop in range(2):
+            req_headers = {**headers, "Authorization": f"Bearer {token}"} if token else headers
+            response = session.request(
+                "GET", url, headers=req_headers, allow_redirects=False, timeout=(3, 10), stream=True
+            )
             if response.status_code == 404:
                 raise missing()
             if response.status_code in (301, 302, 303, 307, 308) and hop == 0:
                 url = response.headers.get("Location", "")
+                response.close()
+                response = None
                 try:
                     parsed = urlsplit(url)
                     if (
@@ -232,17 +243,92 @@ def asset_bytes(repository, asset):
                 continue
             if response.status_code != 200:
                 raise unavailable()
-            content = io.BytesIO()
-            try:
-                for chunk in response.iter_content(64 * 1024):
-                    if time.monotonic() - start > 15:
-                        raise unavailable()
-                    if content.tell() + len(chunk) > asset.size:
+            declared_length = response.headers.get("Content-Length")
+            if declared_length is not None:
+                try:
+                    if int(declared_length) != expected_size:
                         raise APIError("release_asset_changed", "插件包与 Release 声明的大小不符", 409)
-                    content.write(chunk)
-            except requests.RequestException as error:
-                raise unavailable() from error
-            if content.tell() != asset.size:
+                except ValueError as error:
+                    raise unavailable() from error
+            break
+        else:
+            raise unavailable()
+    except requests.RequestException as error:
+        if response is not None:
+            response.close()
+        session.close()
+        raise unavailable() from error
+    except BaseException:
+        if response is not None:
+            response.close()
+        session.close()
+        raise
+
+    def chunks():
+        received = 0
+        hasher = hashlib.sha256()
+        pending = None
+        try:
+            for chunk in response.iter_content(64 * 1024):
+                if not chunk:
+                    continue
+                if time.monotonic() - start > timeout_seconds:
+                    raise unavailable()
+                if received + len(chunk) > expected_size:
+                    raise APIError("release_asset_changed", "插件包与 Release 声明的大小不符", 409)
+                received += len(chunk)
+                hasher.update(chunk)
+                if pending is not None:
+                    yield pending
+                pending = chunk
+            if received != expected_size:
                 raise APIError("release_asset_changed", "插件包与 Release 声明的大小不符", 409)
-            return content.getvalue()
-    raise unavailable()
+            if expected_sha256 is not None and hasher.hexdigest() != expected_sha256:
+                raise APIError("release_asset_changed", "Release 附件已变更，请提交新的 Release 版本", 409)
+            if pending is not None:
+                yield pending
+        except requests.RequestException as error:
+            raise unavailable() from error
+        finally:
+            response.close()
+            session.close()
+
+    return chunks()
+
+
+def asset_bytes(repository, asset):
+    chunks = open_asset_stream(
+        repository,
+        asset.asset_id,
+        public=asset.public,
+        expected_size=asset.size,
+        timeout_seconds=15,
+    )
+    content = io.BytesIO()
+    try:
+        for chunk in chunks:
+            content.write(chunk)
+    finally:
+        close = getattr(chunks, "close", None)
+        if close is not None:
+            close()
+    return content.getvalue()
+
+
+def asset_sha256(repository, asset):
+    chunks = open_asset_stream(
+        repository,
+        asset.asset_id,
+        public=asset.public,
+        expected_size=asset.size,
+        timeout_seconds=15,
+    )
+    hasher = hashlib.sha256()
+    try:
+        for chunk in chunks:
+            hasher.update(chunk)
+    finally:
+        close = getattr(chunks, "close", None)
+        if close is not None:
+            close()
+    return hasher.hexdigest()

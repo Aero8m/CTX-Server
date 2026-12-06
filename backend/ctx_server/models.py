@@ -4,9 +4,8 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import event
-from sqlalchemy.dialects.mysql import LONGBLOB, LONGTEXT
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import Session as SASession
-from sqlalchemy.orm import deferred
 
 from .extensions import db
 
@@ -60,6 +59,7 @@ class PluginMarketSubmission(Base):
     sha256 = db.Column(db.String(64), nullable=False)
     status = db.Column(db.String(16), nullable=False, default="approved", index=True)
     reason = db.Column(db.String(500))
+    account = db.relationship("Account", lazy="joined")
 
 
 class PluginMarketPlugin(db.Model):
@@ -80,7 +80,6 @@ class PluginMarketVersion(db.Model):
     published_at = db.Column(db.DateTime, nullable=False, default=now)
     verified_at = db.Column(db.DateTime, nullable=False, default=now)
     active = db.Column(db.Boolean, nullable=False, default=True, index=True)
-    package = deferred(db.Column(db.LargeBinary().with_variant(LONGBLOB(), "mysql")))
 
 
 class BrowserSession(Base):

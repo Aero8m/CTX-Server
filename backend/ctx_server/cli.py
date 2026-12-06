@@ -5,39 +5,12 @@ import click
 from sqlalchemy import delete, select
 from werkzeug.security import generate_password_hash
 
-from . import plugin_market as market
-from .errors import APIError
 from .extensions import db
 from .models import Account, BrowserSession, Captcha, PairingCode, RateBucket, now
 from .schemas import Credentials
 
 
 def register_cli(app):
-    @app.cli.group("plugin-market")
-    def plugin_market():
-        """Verify and manage listed plugin market GitHub Releases."""
-
-    @plugin_market.command("unlist")
-    @click.argument("plugin_id")
-    @click.argument("version")
-    @click.option("--reason", required=True)
-    def plugin_unlist(plugin_id, version, reason):
-        try:
-            market.unlist(plugin_id, version, unlist_reason(reason))
-        except APIError as error:
-            raise click.ClickException(error.message) from None
-        click.echo("插件版本已下架")
-
-    @plugin_market.command("sync")
-    def plugin_sync():
-        failed = []
-        for (plugin_id, version), error in market.sync_versions():
-            if error:
-                click.echo(f"{plugin_id} {version}: {error.message}", err=True)
-                if error.status >= 500:
-                    failed.append((plugin_id, version))
-        if failed:
-            raise click.ClickException(f"{len(failed)} 个插件版本未能完成验证")
 
     @app.cli.group("accounts")
     def accounts():
@@ -119,10 +92,3 @@ def register_cli(app):
             json.dumps(build_openapi(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         click.echo(f"Contracts exported to {output.resolve()}")
-
-
-def unlist_reason(value):
-    reason = value.strip()
-    if not 1 <= len(reason) <= 500:
-        raise click.BadParameter("原因需为 1～500 字符", param_hint="--reason")
-    return reason

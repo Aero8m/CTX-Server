@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import delete, func, select, update
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from . import plugin_market
 from .errors import APIError
 from .extensions import db
 from .models import (
@@ -45,7 +46,12 @@ def audit(action, object_id=None, **detail):
 
 
 def account_dict(account):
-    return {"id": account.id, "username": account.username, "created_at": iso(account.created_at)}
+    return {
+        "id": account.id,
+        "username": account.username,
+        "created_at": iso(account.created_at),
+        "can_manage_plugins": plugin_market.is_admin(account),
+    }
 
 
 def create_captcha():

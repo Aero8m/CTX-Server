@@ -66,6 +66,18 @@
         "created_at": {
           "title": "Created At",
           "type": "string"
+        },
+        "owner_username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Username"
         }
       },
       "required": [

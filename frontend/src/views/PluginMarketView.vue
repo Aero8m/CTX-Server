@@ -16,6 +16,7 @@ import type {
 const market = '/plugin-market'
 const auth = useAuth()
 const route = useRoute()
+const isAdmin = computed(() => Boolean(auth.account?.can_manage_plugins))
 const pluginId = computed(() => (typeof route.params.pluginId === 'string' ? route.params.pluginId : ''))
 const tab = ref('catalog')
 const search = ref('')
@@ -231,7 +232,7 @@ onMounted(() => void loadCatalog())
           />
         </div>
       </el-tab-pane>
-      <el-tab-pane label="我的插件" name="submissions">
+      <el-tab-pane :label="isAdmin ? '插件管理' : '我的插件'" name="submissions">
         <p v-if="!auth.account">
           <router-link :to="{ path: '/login', query: { from: 'plugins' } }" class="market-link"
             >登录或注册</router-link
@@ -240,6 +241,9 @@ onMounted(() => void loadCatalog())
         </p>
         <template v-else>
           <p class="muted">市场会从 GitHub 的最新正式 Release 选取第一个 .ctxpkg 附件并立即上架。</p>
+          <p v-if="isAdmin" class="muted">
+            当前账号具有市场管理员权限，下方展示所有用户投稿的插件版本，可直接下架、重新上架或删除。
+          </p>
           <el-form class="market-submission" label-position="top" @submit.prevent="submit">
             <el-form-item label="GitHub 仓库"
               ><el-input v-model="repository" required maxlength="140" placeholder="所有者/仓库"
@@ -247,7 +251,7 @@ onMounted(() => void loadCatalog())
             <el-button type="primary" native-type="submit" :loading="submitting">发布插件</el-button>
           </el-form>
           <div class="toolbar market-submission-heading">
-            <h2 class="grow">已发布版本</h2>
+            <h2 class="grow">{{ isAdmin ? '全部已发布版本' : '已发布版本' }}</h2>
             <el-button :loading="submissionsBusy" :disabled="Boolean(actingId)" @click="loadSubmissions(submissions?.page)"
               >刷新</el-button
             >
@@ -264,6 +268,11 @@ onMounted(() => void loadCatalog())
                 >
                 <strong v-else>{{ row.name }}</strong>
                 <div class="muted">{{ row.plugin_id }} · {{ row.version }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column v-if="isAdmin" label="发布者" min-width="110">
+              <template #default="{ row }">
+                {{ row.owner_username || '—' }}
               </template>
             </el-table-column>
             <el-table-column label="GitHub Release" min-width="210">

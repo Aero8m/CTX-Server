@@ -12,15 +12,16 @@ from conftest import Browser, unpack
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from ctx_server import plugin_github
+from ctx_server import plugin_github, plugin_market
 from ctx_server.errors import APIError
 from ctx_server.extensions import db
-from ctx_server.models import PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, now
+from ctx_server.models import Account, PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, now
 from ctx_server.plugin_package import manifest_for
 
 MARKET = "/plugin-market"
 ID = "org.classtopland.background-demo"
 REPOSITORY = "test-owner/background-demo"
+REAL_OPEN_ASSET_STREAM = plugin_github.open_asset_stream
 
 
 def plugin_package(*, version="1.0.0", bad_path=None, wrapped=False):
@@ -78,8 +79,23 @@ def releases(app, monkeypatch):
             package for key, (item, package) in assets.items() if key[0] == repository and item == asset
         )
 
+    def stream_download(repository, asset_id, *, public, expected_size, expected_sha256=None, **_):
+        match = next(
+            ((item, package) for key, (item, package) in assets.items() if key[0] == repository and item.asset_id == asset_id),
+            None,
+        )
+        if not match:
+            raise plugin_github.missing()
+        item, package = match
+        if len(package) != expected_size or (
+            expected_sha256 is not None and hashlib.sha256(package).hexdigest() != expected_sha256
+        ):
+            raise APIError("release_asset_changed", "Release 附件已变更，请提交新的 Release 版本", 409)
+        return iter([package])
+
     monkeypatch.setattr(plugin_github, "release_asset", metadata)
     monkeypatch.setattr(plugin_github, "asset_bytes", download)
+    monkeypatch.setattr(plugin_github, "open_asset_stream", stream_download)
     return assets, add
 
 
@@ -87,10 +103,9 @@ def submission(repository=REPOSITORY):
     return {"repository": repository}
 
 
-def cli(app, *args, exit_code=0):
-    result = app.test_cli_runner().invoke(args=["plugin-market", *args])
-    assert result.exit_code == exit_code, (result.output, result.exception)
-    return result.output
+def run_sync(app):
+    with app.app_context():
+        return list(plugin_market.sync_versions())
 
 
 def test_release_publish_catalog_and_download(app, client, owner, releases):
@@ -99,16 +114,19 @@ def test_release_publish_catalog_and_download(app, client, owner, releases):
     path = MARKET + "/submissions"
     assert client.post("/api/v1" + path, json=submission()).status_code == 401
     assert owner.client.post("/api/v1" + path, json=submission()).status_code == 403
-    assert "can_review_plugins" not in unpack(owner.get("/auth/me"))
+    assert unpack(owner.get("/auth/me"))["can_manage_plugins"] is False
     assert owner.get(MARKET + "/reviews").status_code == 404
+    assert app.test_cli_runner().invoke(args=["plugin-market", "--help"]).exit_code != 0
 
     entry = unpack(owner.post(path, submission()), 201)
     assert entry["status"] == "approved"
+    assert entry["owner_username"] == "teacher_a"
     assert entry["release_url"] == "https://github.com/" + REPOSITORY + "/releases/tag/v1.0.0"
     assert entry["sha256"] == hashlib.sha256(package).hexdigest()
     assert entry["permissions"] == {"notifications": True}
     assert unpack(owner.post(path, submission()))["id"] == entry["id"]
     assert unpack(owner.get(path))["total"] == 1
+    assert not hasattr(PluginMarketVersion, "package")
 
     another = Browser(app, "teacher_b")
     assert unpack(another.get(path))["total"] == 0
@@ -122,6 +140,8 @@ def test_release_publish_catalog_and_download(app, client, owner, releases):
     download = client.get(version["download_path"])
     assert download.data == package
     assert download.mimetype == "application/octet-stream"
+    assert download.headers["Content-Length"] == str(len(package))
+    assert download.headers["X-Accel-Buffering"] == "no"
     assert download.headers["Content-Disposition"].endswith(f'{ID}-1.0.0.ctxpkg"')
 
     add("test-owner/other", "2.0.0", repository_id=72, release_id=82, asset_id=92)
@@ -141,7 +161,8 @@ def test_release_publish_catalog_and_download(app, client, owner, releases):
         "1.0.0",
         "2.0.0",
     }
-    cli(app, "unlist", ID, "v2.0.0", "--reason", "下架测试")
+    with app.app_context():
+        plugin_market.withdraw_version(ID, "2.0.0", "下架测试")
     assert unpack(client.get(f"{catalog}/{ID}"))["version"] == "1.0.0"
 
 
@@ -210,28 +231,108 @@ def test_sync_withdraws_changed_release(app, client, owner, releases, change):
         assets[key] = replace(asset, asset_id=92), package
     else:
         assets[key] = replace(asset, digest=None), b"x" * asset.size
-    cli(app, "sync")
+    results = run_sync(app)
+    assert len(results) == 1 and results[0][1] is not None
     assert client.get(path).status_code == 404
     assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
 
 
-def test_unavailable_source_expires(app, client, owner, releases, monkeypatch):
+def test_plugins_stay_visible_without_ttl_and_when_github_temporarily_unavailable(
+    app, client, owner, releases, monkeypatch
+):
     _, add = releases
-    add()
+    package = add()
     unpack(owner.post(MARKET + "/submissions", submission()), 201)
+
+    with app.app_context():
+        version = db.session.get(PluginMarketVersion, (ID, "1.0.0"))
+        version.verified_at = now() - timedelta(hours=24)
+        db.session.commit()
 
     def unavailable(*args):
         raise plugin_github.unavailable()
 
     monkeypatch.setattr(plugin_github, "release_asset", unavailable)
-    cli(app, "sync", exit_code=1)
+    results = run_sync(app)
+    assert len(results) == 1 and results[0][1].status == 503
+    assert unpack(client.get("/api/v1" + MARKET + "/catalog"))["total"] == 1
     path = f"/api/v1{MARKET}/catalog/{ID}/versions/1.0.0/download"
-    assert client.get(path).status_code == 200
+    assert client.get(path).data == package
+
+
+def test_auto_sync_lease_deduplicates_workers_and_proxy_detects_missing_or_tampered_upstream(
+    app, client, owner, releases, monkeypatch
+):
+    assets, add = releases
+    add()
+    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
     with app.app_context():
-        version = db.session.get(PluginMarketVersion, (ID, "1.0.0"))
-        version.verified_at = now() - timedelta(minutes=16)
+        assert plugin_market.claim_sync_lease(300) is True
+        assert plugin_market.claim_sync_lease(300) is False
+
+    key = (REPOSITORY, "v1.0.0", "demo.ctxpkg")
+    asset, _ = assets[key]
+    download_path = f"/api/v1{MARKET}/catalog/{ID}/releases/{entry['id']}/download"
+
+    # Tampered byte payload from upstream aborts the stream before delivering the final chunk.
+    def fake_tampered_request(self, method, url, **options):
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["Content-Length"] = str(asset.size)
+        response.raw = io.BytesIO(b"x" * asset.size)
+        return response
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(plugin_github, "open_asset_stream", REAL_OPEN_ASSET_STREAM)
+        scoped.setattr(requests.Session, "request", fake_tampered_request)
+        with pytest.raises(APIError) as error:
+            client.get(download_path)
+        assert error.value.status == 409
+
+    # Missing upstream 404 withdraws the version and returns 404.
+    def missing_stream(*args, **kwargs):
+        raise plugin_github.missing()
+
+    monkeypatch.setattr(plugin_github, "open_asset_stream", missing_stream)
+    assert client.get(download_path).status_code == 404
+    assert unpack(owner.get(MARKET + "/submissions"))["items"][0]["status"] == "withdrawn"
+
+
+def test_market_admin_can_manage_all_plugins_preserving_owner(app, client, owner, releases):
+    _, add = releases
+    add()
+    path = MARKET + "/submissions"
+    entry = unpack(owner.post(path, submission()), 201)
+    admin = Browser(app, "market_admin")
+    app.config["PLUGIN_MARKET_ADMIN_ID"] = admin.account_id
+    assert unpack(admin.get("/auth/me"))["can_manage_plugins"] is True
+    assert unpack(owner.get("/auth/me"))["can_manage_plugins"] is False
+
+    admin_list = unpack(admin.get(path))
+    assert admin_list["total"] == 1
+    assert admin_list["items"][0]["owner_username"] == "teacher_a"
+
+    # Admin can unlist and republish another user's plugin without stealing ownership.
+    unlisted = unpack(admin.post(f"{path}/{entry['id']}/unlist", {"reason": "管理员下架"}))
+    assert unlisted["status"] == "withdrawn"
+    assert unlisted["reason"] == "管理员下架"
+    assert unpack(client.get("/api/v1" + MARKET + "/catalog"))["total"] == 0
+
+    republished = unpack(admin.post(f"{path}/{entry['id']}/publish"))
+    assert republished["status"] == "approved"
+    assert republished["reason"] is None
+    assert unpack(client.get("/api/v1" + MARKET + "/catalog"))["total"] == 1
+
+    # Original owner can still submit new versions; admin can delete even if owner was disabled.
+    add(version="2.0.0", release_id=84, asset_id=94)
+    second = unpack(owner.post(path, submission()), 201)
+    with app.app_context():
+        db.session.get(Account, owner.account_id).active = False
         db.session.commit()
-    assert client.get(path).status_code == 404
+    assert (
+        admin.client.delete(f"/api/v1{path}/{second['id']}", headers={"X-CSRF-Token": admin.csrf}).status_code
+        == 200
+    )
 
 
 def test_manifest_rejects_traversal_and_links():
@@ -329,6 +430,9 @@ def test_private_release_reads_with_scoped_token_and_drops_auth_on_download_redi
         f"{repo_url}/releases/assets/91",
         cdn_url,
     ]
+    # Also verify streaming download route proxies private repo bytes without storing package in DB.
+    package_copy = plugin_github.asset_sha256(REPOSITORY, asset)
+    assert package_copy == hashlib.sha256(package).hexdigest()
 
 
 def test_unconfigured_private_repository_has_no_release_access(app, monkeypatch):
@@ -355,5 +459,5 @@ def test_sync_classifies_legacy_public_entries(app, client, owner, releases):
         db.session.commit()
     catalog = "/api/v1" + MARKET + "/catalog"
     assert unpack(client.get(catalog))["total"] == 0
-    cli(app, "sync")
+    run_sync(app)
     assert unpack(client.get(catalog))["total"] == 1

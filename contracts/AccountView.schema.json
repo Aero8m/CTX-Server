@@ -12,6 +12,11 @@
     "created_at": {
       "title": "Created At",
       "type": "string"
+    },
+    "can_manage_plugins": {
+      "default": false,
+      "title": "Can Manage Plugins",
+      "type": "boolean"
     }
   },
   "required": [

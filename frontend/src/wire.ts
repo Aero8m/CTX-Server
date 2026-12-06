@@ -241,6 +241,7 @@ export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
 export type FieldUsername1 = string
 export type FieldCreatedAt = string
+export type FieldCanManagePlugins = boolean
 export type FieldId6 = string
 export type FieldName12 = string
 export type FieldCreatedAt1 = string
@@ -510,6 +511,7 @@ export type FieldReason12 = string | null
 export type FieldReleaseUrl = string
 export type FieldSha2565 = string
 export type FieldCreatedAt9 = string
+export type FieldOwnerUsername = string | null
 export type FieldItems2 = PluginMarketSubmissionView[]
 export type FieldTotal2 = number
 export type FieldPage2 = number
@@ -899,6 +901,7 @@ export interface AccountView {
   id: FieldId5
   username: FieldUsername1
   created_at: FieldCreatedAt
+  can_manage_plugins?: FieldCanManagePlugins
 }
 export interface GroupView {
   id: FieldId6
@@ -1226,6 +1229,7 @@ export interface PluginMarketSubmissionView {
   sha256: FieldSha2565
   permissions: FieldPermissions1
   created_at: FieldCreatedAt9
+  owner_username?: FieldOwnerUsername
 }
 export interface FieldPermissions1 {
   [k: string]: unknown
