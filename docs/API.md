@@ -90,6 +90,8 @@ X-Preview-Token: 预览返回值
 列表使用 `page` 和 `page_size`，默认 1／20，每页最多 100。返回 `items`、`total`、`page` 和 `page_size`。
 
 - 设备：`q`、`group_id`、`revoked=false`。
+
+`POST /api/v1/devices/{id}/revoke` 撤销连接并永久删除设备、关联配对码、发布分配与回执、遥测、运维、截屏及设备审计记录。成功返回 `{"data":{}}`，后续查询旧设备返回 404，使用旧凭证认证返回 401。发布内容仍可用于回滚，发布详情仅列出仍有分配记录的设备。管理端可通过教室列表的「显示旧版撤销记录」找到旧版遗留设备，再从设备详情删除。
 - 资源：`q`、`kind`、`archived=true|false`。
 - 发布：`device_id`。
 

@@ -195,20 +195,15 @@ async function receipt(
   }
 }
 
-test('re-pairs a revoked device from its details page', async ({ page }) => {
+test('removes a device after revoking its connection', async ({ page }) => {
   await login(page)
   const device = await pair(page, '原教室设备')
-  await api(page, 'POST', `/devices/${device.id}/revoke`)
   await page.goto(`/devices/${device.id}`)
-  await page.getByRole('button', { name: '重新配对', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '重新配对教室设备' })
-  await dialog.getByRole('button', { name: '生成配对码', exact: true }).click()
-  const code = dialog.getByTestId('pairing-code')
-  await expect(code).toHaveText(/^[A-Z2-9]{12}$/)
-  expect((await claim(page, await code.innerText())).id).toBe(device.id)
-  await expect(dialog.getByText('教室重新配对成功', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: '完成', exact: true }).click()
-  await expect(page.getByText('在线', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '撤销设备连接', exact: true }).click()
+  await page.getByRole('button', { name: '确认撤销', exact: true }).click()
+  await expect(page).toHaveURL(/\/devices$/)
+  await expect(page.getByRole('link', { name: '原教室设备', exact: true })).toHaveCount(0)
+  expect((await page.request.get(`/api/v1/devices/${device.id}`)).status()).toBe(404)
 })
 
 test('shows one 1080p screenshot through the main API', async ({ page }) => {

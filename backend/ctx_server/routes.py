@@ -301,14 +301,8 @@ def edit_device(object_id):
 @api.post("/devices/<object_id>/revoke")
 @account_required
 def revoke_device(object_id):
-    lock_account(g.account.id)
-    device = owned(Device, object_id, lock=True)
-    device.revoked_at = device.revoked_at or now()
-    service.revoke_repair_codes(device)
-    screens.close_revoked_device(device)
-    ops.stop_updates(device.id, "设备连接已撤销，更新任务已终止")
-    service.audit("device.revoke", device.id)
-    return ok(service.device_dict(device))
+    service.revoke_device(object_id)
+    return ok()
 
 
 @api.post("/devices/<object_id>/pairing-code")

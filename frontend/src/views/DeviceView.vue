@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { CircleClose, Connection, EditPen, FolderOpened, Promotion } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { all, get, patch, post } from '../api'
@@ -22,6 +22,7 @@ import DeviceOperations from '../components/DeviceOperations.vue'
 import PairingWizard from '../components/PairingWizard.vue'
 
 const route = useRoute(),
+  router = useRouter(),
   device = ref<Device>(),
   operations = ref<DeviceOperationsView>(),
   groups = ref<Group[]>([]),
@@ -30,6 +31,7 @@ const route = useRoute(),
   groupId = ref(''),
   serverGroup = ref(''),
   saving = ref(false),
+  revoking = ref(false),
   repairing = ref(false),
   actionError = ref('')
 const dirty = computed(() => !!device.value && groupId.value !== serverGroup.value)
@@ -97,21 +99,27 @@ async function saveGroup() {
   }
 }
 async function revoke() {
+  if (revoking.value) return
   actionError.value = ''
   try {
     await ElMessageBox.confirm(
-      '撤销后此设备无法再同步，已应用内容会留在本机。重新连接需要配对。',
+      '撤销后会永久删除此设备的配对记录、发布回执和运维记录。已应用的内容会留在本机，重新连接需要生成新配对码。',
       '撤销教室设备连接',
       { type: 'warning', confirmButtonText: '确认撤销' },
     )
   } catch {
     return
   }
+  revoking.value = true
   try {
     await post(`/devices/${route.params.id}/revoke`)
-    await refresh()
+    groupId.value = serverGroup.value
+    await router.replace('/devices')
+    ElMessage.success('设备连接已撤销，记录已删除')
   } catch (reason) {
     actionError.value = reason instanceof Error ? reason.message : '撤销失败'
+  } finally {
+    revoking.value = false
   }
 }
 </script>
@@ -138,10 +146,10 @@ async function revoke() {
             plain
             :icon="CircleClose"
             aria-haspopup="dialog"
-            :disabled="!!device.revoked_at"
+            :loading="revoking"
             @click="revoke"
           >
-            {{ device.revoked_at ? '连接已撤销' : '撤销设备连接' }}
+            {{ device.revoked_at ? '删除旧设备记录' : '撤销设备连接' }}
           </el-button>
           <router-link
             v-if="!device.revoked_at"

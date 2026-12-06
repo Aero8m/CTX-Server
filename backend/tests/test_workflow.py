@@ -1,11 +1,28 @@
 import hashlib
+import io
 import secrets
 
 from conftest import Browser, device_post, unpack
+from PIL import Image
+from sqlalchemy import func, select
+from test_device_operations import submit
+
 from ctx_server import create_app
 from ctx_server.extensions import db
-from ctx_server.models import DeviceChannel, PublishedVersion, Release
-from sqlalchemy import func, select
+from ctx_server.models import (
+    Assignment,
+    Audit,
+    Device,
+    DeviceChannel,
+    DeviceOperation,
+    DeviceTelemetry,
+    PairingCode,
+    PublishedVersion,
+    Receipt,
+    Release,
+    ScreenSession,
+)
+from ctx_server.screens import _frame_path
 
 
 def make_receipt(target, result="applied", attempt=1, reason=""):
@@ -92,27 +109,58 @@ def test_device_repair_rotates_credential_and_preserves_assignment(owner, client
     assert unpack(owner.get("/devices"))["total"] == 1
 
 
-def test_only_owner_can_repair_revoked_device_with_latest_code(app, owner, client):
-    device_id, secret, _ = owner.pair()
+def test_revoke_deletes_device_history_and_preserves_shared_release(app, owner, client):
+    device_id, secret, original_claim = owner.pair()
+    surviving_id, surviving_secret, _ = owner.pair()
     device_path = f"/devices/{device_id}"
     other = Browser(app, "repair_other")
-    assert other.post(device_path + "/pairing-code").status_code == 404
+    assert other.post(device_path + "/revoke").status_code == 404
+    release, _, _ = owner.release([owner.resource()], [device_id, surviving_id])
+    target = unpack(device_post(client, secret, "sync", {}))["channels"]["profile"]
+    unpack(device_post(client, secret, "receipts", make_receipt(target)))
+    unpack(device_post(client, secret, "operations/poll", {
+        "screen_snapshots": True, "monitors": [{"name": "显示器", "primary": True}],
+    }))
+    task, _ = submit(owner, device_id, {"action": "notify", "message": "测试"})
+    screen = unpack(owner.post(device_path + "/screen", {"monitor": "显示器"}), 201)
+    jpeg = io.BytesIO()
+    Image.new("RGB", (2, 2)).save(jpeg, "JPEG")
+    response = client.post(f"/api/v1/device/screen/{screen['id']}/frame", data=jpeg.getvalue(),
+                           headers={"Authorization": "Bearer " + secret, "Content-Type": "image/jpeg"})
+    assert response.status_code < 300
+    with app.app_context():
+        frame = _frame_path(screen["id"])
+    assert frame.is_file()
     code_path = device_path + "/pairing-code"
     first = unpack(owner.post(code_path), 201)
-    revoked = unpack(owner.post(code_path), 201)
-    unpack(owner.post(device_path + "/revoke"))
+    latest = unpack(owner.post(code_path), 201)
+    linked_codes = {
+        code["id"] for code in unpack(owner.get("/pairing-codes"))["items"]
+        if device_id in (code["device_id"], code["target_device_id"])
+    }
+    assert {first["id"], latest["id"]} < linked_codes
+    assert unpack(owner.post(device_path + "/revoke")) == {}
     assert device_post(client, secret, "sync", {}).status_code == 401
-
-    def claim(code):
-        return client.post("/api/v1/device/pair", json={
-            "code": code["code"], "claim_id": secrets.token_hex(16), "device_secret": secrets.token_urlsafe(32),
-        })
-
-    assert claim(first).status_code == 422
-    assert claim(revoked).status_code == 422
-    restored = unpack(owner.post(code_path), 201)
-    assert unpack(claim(restored), 201)["device_id"] == device_id
-    assert unpack(owner.get(device_path))["revoked_at"] is None
+    assert owner.get(device_path).status_code == 404
+    assert owner.post(code_path).status_code == 404
+    assert owner.get(f"/screen/{screen['id']}/frame").status_code == 404
+    assert not frame.exists()
+    for code in (original_claim["code"], first["code"], latest["code"]):
+        assert client.post("/api/v1/device/pair", json=original_claim | {"code": code}).status_code == 422
+    with app.app_context():
+        assert db.session.get(Device, device_id) is None
+        for model in (Assignment, Receipt, DeviceChannel, DeviceOperation, DeviceTelemetry, ScreenSession):
+            assert db.session.scalar(select(func.count()).select_from(model).where(model.device_id == device_id)) == 0
+        assert db.session.scalar(select(func.count()).select_from(PairingCode).where(PairingCode.id.in_(linked_codes))) == 0
+        assert db.session.scalar(select(func.count()).select_from(Audit).where(
+            Audit.object_id.in_(linked_codes | {device_id, task["id"], screen["id"]})
+            | (Audit.detail["device_id"].as_string() == device_id)
+        )) == 0
+    remaining = unpack(owner.get(f"/releases/{release['id']}"))
+    assert remaining["target_count"] == 1
+    assert [row["device_id"] for row in remaining["targets"]] == [surviving_id]
+    assert unpack(device_post(client, surviving_secret, "sync", {}))["channels"]["profile"]["version_id"] == target["version_id"]
+    assert owner.pair()[0] != device_id
 
 
 def test_isolation_on_all_object_types_and_downloads(app, owner, client):

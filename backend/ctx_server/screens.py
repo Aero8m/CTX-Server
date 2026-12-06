@@ -109,8 +109,14 @@ def _active(device):
     return result if result and _check(result, device) else None
 
 
-def close_revoked_device(device):
-    _active(device)
+def purge_device_frames(device_id):
+    session_ids = db.session.scalars(select(ScreenSession.id).where(ScreenSession.device_id == device_id)).all()
+    with frame_files:
+        try:
+            for session_id in session_ids:
+                _frame_path(session_id).unlink(missing_ok=True)
+        except OSError:
+            raise APIError("frame_storage_unavailable", "暂时无法清理设备截图，请重试撤销", 503) from None
 
 
 def close_replaced_device(device):
@@ -259,4 +265,5 @@ def cleanup_expired():
     for session_id, account_id in sessions:
         lock_account(account_id)
         session = _session(session_id)
-        _check(session, db.session.get(Device, session.device_id))
+        if session:
+            _check(session, db.session.get(Device, session.device_id))

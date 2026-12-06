@@ -177,7 +177,7 @@ def test_remote_update_deadlines_and_pairing_changes(app, owner, client):
     unpack(device_post(client, new_token, polling, before))
     unpack(device_post(client, new_token, f"operations/{pending['id']}/result", start))
     unpack(owner.post(f"/devices/{device}/revoke"))
-    assert unpack(owner.get(f"{path}/{pending['id']}"))["status"] == "failed"
+    assert owner.get(f"{path}/{pending['id']}").status_code == 404
     assert device_post(client, new_token, polling, before).status_code == 401
 
 

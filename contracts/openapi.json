@@ -933,7 +933,7 @@
     },
     "/devices/{object_id}/revoke": {
       "post": {
-        "summary": "撤销设备",
+        "summary": "撤销连接并删除设备记录",
         "operationId": "post_devices_object_id_revoke",
         "responses": {
           "200": {
@@ -948,7 +948,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/DeviceView"
+                      "type": "object"
                     }
                   }
                 }

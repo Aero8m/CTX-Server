@@ -24,12 +24,14 @@ from .models import (
     Device,
     DeviceChannel,
     DeviceGroup,
+    DeviceOperation,
     DeviceTelemetry,
     PairingCode,
     PublishedVersion,
     Receipt,
     Release,
     Resource,
+    ScreenSession,
     iso,
     now,
 )
@@ -228,6 +230,27 @@ def group_dict(group):
     return {"id": group.id, "name": group.name, "created_at": iso(group.created_at)}
 
 
+def revoke_device(device_id):
+    from .screens import purge_device_frames
+
+    lock_account(g.account.id)
+    device = owned(Device, device_id, lock=True)
+    pairing_filter = (PairingCode.device_id == device_id) | (PairingCode.target_device_id == device_id)
+    purge_device_frames(device_id)
+    db.session.execute(delete(Audit).where(
+        Audit.account_id == device.account_id,
+        (Audit.object_id == device_id)
+        | (Audit.detail["device_id"].as_string() == device_id)
+        | Audit.object_id.in_(select(PairingCode.id).where(pairing_filter)),
+    ))
+    db.session.execute(delete(PairingCode).where(pairing_filter))
+    # Remove references in FK order while holding the same account lock as
+    # pairing, publishing and device writes. Published content belongs to the account.
+    for model in (Receipt, DeviceChannel, Assignment, DeviceOperation, DeviceTelemetry, ScreenSession):
+        db.session.execute(delete(model).where(model.device_id == device_id))
+    db.session.delete(device)
+
+
 def create_pairing(payload):
     lock_account(g.account.id)
     if payload.group_id:
@@ -302,7 +325,7 @@ def claim_pairing(payload):
         .execution_options(populate_existing=True)
         .with_for_update()
     )
-    if not account.active or record.revoked_at or record.expires_at <= now():
+    if not account.active or not record or record.revoked_at or record.expires_at <= now():
         raise APIError("pairing_invalid", "配对码无效或已过期", 422)
     credential_hash = digest(payload.device_secret)
     if record.device_id:

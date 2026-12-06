@@ -25,7 +25,7 @@ OPERATIONS = [
     ("get", "/devices", None, "cookie", "设备列表"),
     ("get", "/devices/{object_id}", None, "cookie", "设备详情及最近 50 条回执"),
     ("patch", "/devices/{object_id}", s.DeviceEdit, "cookie", "设备改名或分组"),
-    ("post", "/devices/{object_id}/revoke", None, "cookie", "撤销设备"),
+    ("post", "/devices/{object_id}/revoke", None, "cookie", "撤销连接并删除设备记录"),
     ("get", "/pairing-codes", None, "cookie", "配对码记录"),
     ("post", "/pairing-codes", s.PairCodeCreate, "cookie", "生成配对码（仅此次返回明文）"),
     ("post", "/devices/{object_id}/pairing-code", None, "cookie", "为原设备生成重新配对码"),

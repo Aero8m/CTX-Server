@@ -254,7 +254,6 @@ RESPONSE_MAP = {
     "edit_group": GroupView,
     "device_detail": DeviceView,
     "edit_device": DeviceView,
-    "revoke_device": DeviceView,
     "create_pairing": PairingView,
     "create_repair_pairing": PairingView,
     "revoke_pairing": PairingView,

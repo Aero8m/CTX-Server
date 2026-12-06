@@ -134,7 +134,7 @@ async function deleteGroup(group: Group) {
           :key="group.id"
           :label="group.name"
           :value="group.id" /></el-select
-      ><el-switch v-model="showRevoked" active-text="包含已撤销" @change="filterChanged" /><el-button
+      ><el-switch v-model="showRevoked" active-text="显示旧版撤销记录" @change="filterChanged" /><el-button
         :loading="loading"
         @click="refresh"
         >刷新</el-button
