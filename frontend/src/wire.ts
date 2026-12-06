@@ -473,6 +473,8 @@ export type FieldVersion1 = string
 export type FieldReleaseVersion = string
 export type FieldAuthor = string
 export type FieldDescription = string
+export type FieldIcon = string | null
+export type FieldIconPath = string | null
 export type FieldItems1 = PluginMarketListing[]
 export type FieldTotal1 = number
 export type FieldPage1 = number
@@ -495,6 +497,8 @@ export type FieldVersion4 = string
 export type FieldReleaseVersion1 = string
 export type FieldAuthor1 = string
 export type FieldDescription1 = string
+export type FieldIcon1 = string | null
+export type FieldIconPath1 = string | null
 export type FieldManifestVersion = 3
 export type FieldApiVersion = 2
 export type FieldVersions2 = PluginMarketDownload[]
@@ -506,6 +510,8 @@ export type FieldAsset = string
 export type FieldPluginId2 = string
 export type FieldVersion5 = string
 export type FieldName22 = string
+export type FieldIcon2 = string | null
+export type FieldIconPath2 = string | null
 export type FieldStatus7 = 'approved' | 'withdrawn'
 export type FieldReason12 = string | null
 export type FieldReleaseUrl = string
@@ -1176,6 +1182,8 @@ export interface PluginMarketListing {
   release_version: FieldReleaseVersion
   author: FieldAuthor
   description: FieldDescription
+  icon?: FieldIcon
+  icon_path?: FieldIconPath
 }
 export interface PluginMarketCatalogView {
   items: FieldItems1
@@ -1206,6 +1214,8 @@ export interface PluginMarketDetail {
   release_version: FieldReleaseVersion1
   author: FieldAuthor1
   description: FieldDescription1
+  icon?: FieldIcon1
+  icon_path?: FieldIconPath1
   permissions: FieldPermissions
   manifest_version: FieldManifestVersion
   api_version: FieldApiVersion
@@ -1223,6 +1233,8 @@ export interface PluginMarketSubmissionView {
   plugin_id: FieldPluginId2
   version: FieldVersion5
   name: FieldName22
+  icon?: FieldIcon2
+  icon_path?: FieldIconPath2
   status: FieldStatus7
   reason: FieldReason12
   release_url: FieldReleaseUrl

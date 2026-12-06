@@ -3385,6 +3385,56 @@
         "security": []
       }
     },
+    "/plugin-market/catalog/{plugin_id}/releases/{object_id}/icon": {
+      "get": {
+        "summary": "获取已上架插件的自定义图标",
+        "operationId": "get_plugin-market_catalog_plugin_id_releases_object_id_icon",
+        "responses": {
+          "200": {
+            "description": "归一化后的 PNG 插件图标",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "security": []
+      }
+    },
     "/plugin-market/submissions": {
       "get": {
         "summary": "本人已发布插件列表",
@@ -3521,6 +3571,51 @@
             }
           }
         },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/plugin-market/submissions/{object_id}/icon": {
+      "get": {
+        "summary": "获取已投稿插件的自定义图标",
+        "operationId": "get_plugin-market_submissions_object_id_icon",
+        "responses": {
+          "200": {
+            "description": "归一化后的 PNG 插件图标",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
         "security": [
           {
             "cookieAuth": []
@@ -7200,6 +7295,30 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Path"
           }
         },
         "required": [
@@ -7350,6 +7469,30 @@
             "title": "Description",
             "type": "string"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Path"
+          },
           "permissions": {
             "additionalProperties": true,
             "title": "Permissions",
@@ -7426,6 +7569,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Path"
           },
           "status": {
             "enum": [

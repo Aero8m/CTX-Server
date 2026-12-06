@@ -11,12 +11,20 @@ import requests
 from conftest import Browser, unpack
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from PIL import Image
 
 from ctx_server import plugin_github, plugin_market
 from ctx_server.errors import APIError
 from ctx_server.extensions import db
-from ctx_server.models import Account, PluginMarketPlugin, PluginMarketSubmission, PluginMarketVersion, now
-from ctx_server.plugin_package import manifest_for
+from ctx_server.models import (
+    Account,
+    PluginMarketIcon,
+    PluginMarketPlugin,
+    PluginMarketSubmission,
+    PluginMarketVersion,
+    now,
+)
+from ctx_server.plugin_package import manifest_for, package_metadata
 
 MARKET = "/plugin-market"
 ID = "org.classtopland.background-demo"
@@ -24,7 +32,21 @@ REPOSITORY = "test-owner/background-demo"
 REAL_OPEN_ASSET_STREAM = plugin_github.open_asset_stream
 
 
-def plugin_package(*, version="1.0.0", bad_path=None, wrapped=False):
+def png_bytes(size=(64, 48), color=(22, 124, 133, 255)):
+    buf = io.BytesIO()
+    Image.new("RGBA", size, color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def plugin_package(
+    *,
+    version="1.0.0",
+    bad_path=None,
+    wrapped=False,
+    icon=None,
+    sidebar_icon=None,
+    extra_files=None,
+):
     manifest = {
         "manifestVersion": 3,
         "apiVersion": 2,
@@ -34,11 +56,17 @@ def plugin_package(*, version="1.0.0", bad_path=None, wrapped=False):
         "entry": "main.mjs",
         "permissions": {"notifications": True},
     }
+    if icon is not None:
+        manifest["icon"] = icon
+    if sidebar_icon is not None:
+        manifest["sidebarIcon"] = sidebar_icon
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         prefix = ID + "/" if wrapped else ""
         archive.writestr(prefix + "manifest.json", json.dumps(manifest, ensure_ascii=False))
         archive.writestr(prefix + "main.mjs", "export function activate(ctx) {}")
+        for rel_path, content in (extra_files or {}).items():
+            archive.writestr(prefix + rel_path, content)
         if bad_path:
             archive.writestr(bad_path, "input")
     return buffer.getvalue()
@@ -48,8 +76,15 @@ def plugin_package(*, version="1.0.0", bad_path=None, wrapped=False):
 def releases(app, monkeypatch):
     assets = {}
 
-    def add(repository=REPOSITORY, version="1.0.0", repository_id=71, release_id=81, asset_id=91):
-        package = plugin_package(version=version, wrapped=True)
+    def add(
+        repository=REPOSITORY,
+        version="1.0.0",
+        repository_id=71,
+        release_id=81,
+        asset_id=91,
+        package=None,
+    ):
+        package = package if package is not None else plugin_package(version=version, wrapped=True)
         asset = plugin_github.ReleaseAsset(
             repository_id,
             release_id,
@@ -461,3 +496,146 @@ def test_sync_classifies_legacy_public_entries(app, client, owner, releases):
     assert unpack(client.get(catalog))["total"] == 0
     run_sync(app)
     assert unpack(client.get(catalog))["total"] == 1
+
+
+def test_sync_discovers_and_publishes_new_releases(app, client, owner, releases):
+    assets, add = releases
+    add(version="1.0.0", release_id=81, asset_id=91)
+    unpack(owner.post(MARKET + "/submissions", submission()), 201)
+
+    package_v2 = add(version="1.1.0", release_id=82, asset_id=92)
+    results = run_sync(app)
+    assert ((ID, "v1.1.0"), None) in results
+    detail = unpack(client.get(f"/api/v1{MARKET}/catalog/{ID}"))
+    assert detail["release_version"] == "v1.1.0"
+    assert {item["version"] for item in detail["versions"]} == {"1.0.0", "1.1.0"}
+    assert client.get(f"/api/v1{MARKET}/catalog/{ID}/versions/1.1.0/download").data == package_v2
+
+    # Re-running sync is idempotent and does not duplicate or resurrect manually unlisted releases.
+    assert run_sync(app) == [((ID, "v1.0.0"), None), ((ID, "v1.1.0"), None)]
+    submissions = unpack(owner.get(MARKET + "/submissions"))["items"]
+    v2_submission = next(item for item in submissions if item["tag"] == "v1.1.0")
+    unpack(owner.post(f"{MARKET}/submissions/{v2_submission['id']}/unlist", {"reason": "撤回新版"}))
+    run_sync(app)
+    detail = unpack(client.get(f"/api/v1{MARKET}/catalog/{ID}"))
+    assert detail["release_version"] == "v1.0.0"
+
+    # A broken new latest release does not affect already approved versions.
+    assets[(REPOSITORY, "v1.2.0", "demo.ctxpkg")] = (
+        replace(assets[(REPOSITORY, "v1.1.0", "demo.ctxpkg")][0], release_id=83, asset_id=93, tag="v1.2.0"),
+        b"not-a-zip",
+    )
+    results = run_sync(app)
+    assert any(label == (ID, "latest") and error is not None for label, error in results)
+    assert unpack(client.get(f"/api/v1{MARKET}/catalog/{ID}"))["release_version"] == "v1.0.0"
+
+    # Disabled owners do not get new releases auto-published.
+    with app.app_context():
+        db.session.get(Account, owner.account_id).active = False
+        db.session.commit()
+    add(version="1.3.0", release_id=84, asset_id=94)
+    results = run_sync(app)
+    assert results == [((ID, "v1.0.0"), None)]
+
+
+def test_package_icon_validation_and_normalization():
+    default_manifest, default_icon = package_metadata(plugin_package())
+    assert default_manifest["icon"] == "PuzzlePiece"
+    assert default_manifest["icon_image"] is False
+    assert default_icon is None
+
+    none_manifest, none_icon = package_metadata(plugin_package(icon="None"))
+    assert none_manifest["icon"] == "PuzzlePiece"
+    assert none_manifest["icon_image"] is False
+    assert none_icon is None
+
+    ela_manifest, ela_icon = package_metadata(plugin_package(icon="Toolbox", sidebar_icon="ScrewdriverWrench"))
+    assert ela_manifest["icon"] == "Toolbox"
+    assert ela_manifest["icon_image"] is False
+    assert ela_icon is None
+
+    large_png = png_bytes((512, 256))
+    img_manifest, img_bytes = package_metadata(
+        plugin_package(wrapped=True, icon="assets/icon.png", extra_files={"assets/icon.png": large_png})
+    )
+    assert img_manifest["icon"] is None
+    assert img_manifest["icon_image"] is True
+    assert img_bytes is not None
+    with Image.open(io.BytesIO(img_bytes)) as normalized:
+        assert normalized.format == "PNG"
+        assert normalized.size == (256, 128)
+
+    with pytest.raises(APIError, match="侧栏图标"):
+        package_metadata(plugin_package(sidebar_icon="assets/icon.png"))
+    with pytest.raises(APIError, match="不存在"):
+        package_metadata(plugin_package(icon="assets/missing.png"))
+    with pytest.raises(APIError, match="格式无效|无法解码|图片"):
+        package_metadata(plugin_package(icon="assets/icon.png", extra_files={"assets/icon.png": b"not-an-image"}))
+    with pytest.raises(APIError, match="2048"):
+        package_metadata(
+            plugin_package(icon="assets/icon.png", extra_files={"assets/icon.png": png_bytes((2049, 10))})
+        )
+
+
+def test_market_serves_ela_and_custom_image_icons(app, client, owner, releases):
+    _, add = releases
+    # 1) ElaIconType plugin
+    add(package=plugin_package(version="1.0.0", wrapped=True, icon="Toolbox", sidebar_icon="Globe"))
+    ela_entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
+    assert ela_entry["icon"] == "Toolbox"
+    assert ela_entry["icon_path"] is None
+
+    catalog_item = unpack(client.get("/api/v1" + MARKET + "/catalog"))["items"][0]
+    assert catalog_item["icon"] == "Toolbox"
+    assert catalog_item["icon_path"] is None
+    detail_item = unpack(client.get(f"/api/v1{MARKET}/catalog/{ID}"))
+    assert detail_item["icon"] == "Toolbox"
+    assert detail_item["icon_path"] is None
+
+    # 2) Custom image icon plugin synced as newer release
+    img_pkg = plugin_package(
+        version="2.0.0",
+        wrapped=True,
+        icon="assets/icon.png",
+        sidebar_icon="Globe",
+        extra_files={"assets/icon.png": png_bytes((96, 96))},
+    )
+    add(version="2.0.0", release_id=82, asset_id=92, package=img_pkg)
+    results = run_sync(app)
+    assert ((ID, "v2.0.0"), None) in results
+
+    catalog_item = unpack(client.get("/api/v1" + MARKET + "/catalog"))["items"][0]
+    assert catalog_item["icon"] is None
+    public_icon_path = catalog_item["icon_path"]
+    assert public_icon_path and public_icon_path.endswith("/icon")
+
+    icon_response = client.get(public_icon_path)
+    assert icon_response.status_code == 200
+    assert icon_response.mimetype == "image/png"
+    with Image.open(io.BytesIO(icon_response.data)) as decoded:
+        assert decoded.format == "PNG"
+        assert decoded.size == (96, 96)
+
+    submissions = unpack(owner.get(MARKET + "/submissions"))["items"]
+    v2_entry = next(item for item in submissions if item["version"] == "v2.0.0")
+    assert v2_entry["icon"] is None
+    assert v2_entry["icon_path"] == f"/api/v1{MARKET}/submissions/{v2_entry['id']}/icon"
+    assert client.get(v2_entry["icon_path"]).status_code == 401
+    another = Browser(app, "teacher_b")
+    assert another.client.get(v2_entry["icon_path"]).status_code == 404
+    assert owner.client.get(v2_entry["icon_path"]).status_code == 200
+
+    # Unlisting hides the public icon while keeping owner's submission icon accessible.
+    unpack(owner.post(f"{MARKET}/submissions/{v2_entry['id']}/unlist", {}))
+    assert client.get(public_icon_path).status_code == 404
+    assert owner.client.get(v2_entry["icon_path"]).status_code == 200
+
+    # Deleting submission removes the stored icon row.
+    assert (
+        owner.client.delete(
+            f"/api/v1{MARKET}/submissions/{v2_entry['id']}", headers={"X-CSRF-Token": owner.csrf}
+        ).status_code
+        == 200
+    )
+    with app.app_context():
+        assert db.session.get(PluginMarketIcon, v2_entry["id"]) is None

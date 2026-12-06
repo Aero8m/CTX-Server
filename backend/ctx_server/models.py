@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import event
-from sqlalchemy.dialects.mysql import LONGTEXT
+from sqlalchemy.dialects.mysql import LONGBLOB, LONGTEXT
 from sqlalchemy.orm import Session as SASession
 
 from .extensions import db
@@ -80,6 +80,17 @@ class PluginMarketVersion(db.Model):
     published_at = db.Column(db.DateTime, nullable=False, default=now)
     verified_at = db.Column(db.DateTime, nullable=False, default=now)
     active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+
+
+class PluginMarketIcon(db.Model):
+    __tablename__ = "plugin_market_icons"
+    __table_args__ = TABLE_OPTIONS
+    submission_id = db.Column(
+        db.String(32),
+        db.ForeignKey("plugin_market_submissions.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    data = db.Column(db.LargeBinary().with_variant(LONGBLOB(), "mysql"), nullable=False)
 
 
 class BrowserSession(Base):

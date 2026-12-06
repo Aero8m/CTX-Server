@@ -18,6 +18,7 @@ from .errors import APIError
 from .extensions import db
 from .models import (
     Account,
+    PluginMarketIcon,
     PluginMarketPlugin,
     PluginMarketSubmission,
     PluginMarketVersion,
@@ -25,7 +26,7 @@ from .models import (
     iso,
     now,
 )
-from .plugin_package import manifest_for
+from .plugin_package import package_metadata
 from .schemas import Wire
 from .security import lock_account
 
@@ -63,6 +64,8 @@ class PluginMarketSubmissionView(Wire):
     plugin_id: str
     version: str
     name: str
+    icon: str | None = None
+    icon_path: str | None = None
     status: SubmissionStatus
     reason: str | None
     release_url: str
@@ -79,6 +82,8 @@ class PluginMarketListing(Wire):
     release_version: str
     author: str
     description: str
+    icon: str | None = None
+    icon_path: str | None = None
 
 
 class PluginMarketDownload(Wire):
@@ -116,6 +121,18 @@ class PluginMarketSubmissionsView(Wire):
     page_size: int
 
 
+def _icon_fields(entry, *, public):
+    manifest = entry.manifest or {}
+    if manifest.get("icon_image"):
+        path = (
+            f"/api/v1{PREFIX}/catalog/{entry.plugin_id}/releases/{entry.id}/icon"
+            if public
+            else f"/api/v1{PREFIX}/submissions/{entry.id}/icon"
+        )
+        return {"icon": None, "icon_path": path}
+    return {"icon": manifest.get("icon") or "PuzzlePiece", "icon_path": None}
+
+
 def submission_view(entry):
     return {
         "id": entry.id,
@@ -125,6 +142,7 @@ def submission_view(entry):
         "plugin_id": entry.plugin_id,
         "version": entry.tag,
         "name": entry.manifest["name"],
+        **_icon_fields(entry, public=False),
         "status": entry.status,
         "reason": entry.reason,
         "release_url": f"https://github.com/{entry.repository}/releases/tag/{quote(entry.tag, safe='')}",
@@ -180,6 +198,7 @@ def listing(entry):
         "author": entry.repository.split("/", 1)[0],
         "name": entry.manifest["name"],
         "description": entry.manifest["description"][:500],
+        **_icon_fields(entry, public=True),
     }
 
 
@@ -327,6 +346,32 @@ def download_release(plugin_id, submission_id):
     return _open_download_stream(plugin_id, target)
 
 
+def release_icon(plugin_id, submission_id):
+    data = db.session.scalar(
+        select(PluginMarketIcon.data)
+        .join(PluginMarketSubmission, PluginMarketSubmission.id == PluginMarketIcon.submission_id)
+        .join(PluginMarketVersion, PluginMarketVersion.submission_id == PluginMarketSubmission.id)
+        .where(
+            PluginMarketVersion.plugin_id == plugin_id,
+            PluginMarketVersion.submission_id == submission_id,
+            *visible(),
+        )
+    )
+    if data is None:
+        raise not_visible()
+    return data
+
+
+def submission_icon(account, submission_id):
+    entry = managed_submission(account, submission_id)
+    data = db.session.scalar(
+        select(PluginMarketIcon.data).where(PluginMarketIcon.submission_id == entry.id)
+    )
+    if data is None:
+        raise APIError("not_found", "对象不存在", 404)
+    return data
+
+
 def package_hash(repository, asset):
     package = github.asset_bytes(repository, asset)
     sha256 = hashlib.sha256(package).hexdigest()
@@ -411,29 +456,9 @@ def _refresh_existing_entry(entry, asset):
     return entry, False
 
 
-def submit_release(account_id, payload):
-    repository = payload.repository.lower()
-    asset = github.release_asset(repository)
-    existing = select(PluginMarketSubmission).where(
-        PluginMarketSubmission.account_id == account_id,
-        PluginMarketSubmission.repository_id == asset.repository_id,
-        PluginMarketSubmission.asset_id == asset.asset_id,
-    )
-    entry = db.session.scalar(existing)
-    if entry:
-        return _refresh_existing_entry(entry, asset)
-    package, sha256 = package_hash(repository, asset)
-    manifest = manifest_for(package)
-    plugin_id, version = manifest["plugin_id"], manifest["version"]
-    check_ownership(plugin_id, asset.repository_id, account_id)
-    check_release_version(plugin_id, asset.tag)
-
-    lock_account(account_id)
-    entry = db.session.scalar(existing)
-    if entry:
-        return _refresh_existing_entry(entry, asset)
-    owner = check_ownership(plugin_id, asset.repository_id, account_id, lock=True)
-    check_release_version(plugin_id, asset.tag)
+def _create_approved_submission(
+    account_id, asset, plugin_id, version, manifest, sha256, owner, icon_png=None
+):
     entry = PluginMarketSubmission(
         account_id=account_id,
         repository=asset.repository,
@@ -452,7 +477,38 @@ def submit_release(account_id, payload):
     )
     db.session.add(entry)
     db.session.flush()
+    if icon_png is not None:
+        db.session.add(PluginMarketIcon(submission_id=entry.id, data=icon_png))
     _ensure_active_version(entry, owner)
+    return entry
+
+
+def submit_release(account_id, payload):
+    repository = payload.repository.lower()
+    asset = github.release_asset(repository)
+    existing = select(PluginMarketSubmission).where(
+        PluginMarketSubmission.account_id == account_id,
+        PluginMarketSubmission.repository_id == asset.repository_id,
+        PluginMarketSubmission.asset_id == asset.asset_id,
+    )
+    entry = db.session.scalar(existing)
+    if entry:
+        return _refresh_existing_entry(entry, asset)
+    package, sha256 = package_hash(repository, asset)
+    manifest, icon_png = package_metadata(package)
+    plugin_id, version = manifest["plugin_id"], manifest["version"]
+    check_ownership(plugin_id, asset.repository_id, account_id)
+    check_release_version(plugin_id, asset.tag)
+
+    lock_account(account_id)
+    entry = db.session.scalar(existing)
+    if entry:
+        return _refresh_existing_entry(entry, asset)
+    owner = check_ownership(plugin_id, asset.repository_id, account_id, lock=True)
+    check_release_version(plugin_id, asset.tag)
+    entry = _create_approved_submission(
+        account_id, asset, plugin_id, version, manifest, sha256, owner, icon_png=icon_png
+    )
     return entry, True
 
 
@@ -521,6 +577,10 @@ def delete_submission(account, submission_id):
     if version is not None:
         db.session.delete(version)
         db.session.flush()
+    icon = db.session.get(PluginMarketIcon, entry.id)
+    if icon is not None:
+        db.session.delete(icon)
+        db.session.flush()
     db.session.delete(entry)
     db.session.flush()
     has_versions = db.session.scalar(
@@ -544,6 +604,52 @@ def withdraw_version(plugin_id, version_key, reason):
     db.session.commit()
 
 
+def _sync_latest_release(plugin_id, repository, repository_id, account_id):
+    asset = github.release_asset(repository)
+    if asset.repository_id != repository_id:
+        raise APIError("plugin_id_taken", "插件 ID 已绑定其他仓库", 409)
+    already_submitted = db.session.scalar(
+        select(PluginMarketSubmission.id)
+        .where(
+            PluginMarketSubmission.repository_id == asset.repository_id,
+            PluginMarketSubmission.asset_id == asset.asset_id,
+        )
+        .limit(1)
+    )
+    if already_submitted is not None:
+        return None
+    existing_tag = db.session.scalar(
+        select(PluginMarketVersion.version)
+        .join(PluginMarketSubmission)
+        .where(PluginMarketVersion.plugin_id == plugin_id, PluginMarketSubmission.tag == asset.tag)
+        .limit(1)
+    )
+    if existing_tag is not None:
+        return None
+    package, sha256 = package_hash(repository, asset)
+    manifest, icon_png = package_metadata(package)
+    if manifest["plugin_id"] != plugin_id:
+        raise APIError("plugin_id_taken", "新 Release 中的插件 ID 与已上架插件不一致", 409)
+
+    lock_account(account_id)
+    already_submitted = db.session.scalar(
+        select(PluginMarketSubmission.id)
+        .where(
+            PluginMarketSubmission.repository_id == asset.repository_id,
+            PluginMarketSubmission.asset_id == asset.asset_id,
+        )
+        .limit(1)
+    )
+    if already_submitted is not None:
+        return None
+    owner = check_ownership(plugin_id, asset.repository_id, account_id, lock=True)
+    check_release_version(plugin_id, asset.tag)
+    _create_approved_submission(
+        account_id, asset, plugin_id, manifest["version"], manifest, sha256, owner, icon_png=icon_png
+    )
+    return asset.tag
+
+
 def sync_versions():
     entries = db.session.execute(
         select(PluginMarketVersion.plugin_id, PluginMarketVersion.version, PluginMarketVersion.submission_id)
@@ -551,6 +657,7 @@ def sync_versions():
         .order_by(PluginMarketVersion.verified_at)
     ).all()
     db.session.rollback()
+    unavailable_plugins = set()
     for plugin_id, version_key, submission_id in entries:
         entry = db.session.get(PluginMarketSubmission, submission_id)
         if not entry or entry.status != "approved":
@@ -566,6 +673,7 @@ def sync_versions():
             if error.status in (404, 409, 422):
                 withdraw_version(*key, error.message)
             else:
+                unavailable_plugins.add(plugin_id)
                 db.session.rollback()
             yield label, error
             continue
@@ -576,6 +684,40 @@ def sync_versions():
             entry.source_public = asset.public
         db.session.commit()
         yield label, None
+
+    active_plugins = db.session.execute(
+        select(
+            PluginMarketSubmission.plugin_id,
+            PluginMarketSubmission.repository,
+            PluginMarketSubmission.repository_id,
+            PluginMarketSubmission.account_id,
+        )
+        .join(PluginMarketVersion, PluginMarketVersion.submission_id == PluginMarketSubmission.id)
+        .join(Account, Account.id == PluginMarketSubmission.account_id)
+        .where(
+            PluginMarketVersion.active.is_(True),
+            PluginMarketSubmission.status == "approved",
+            Account.active.is_(True),
+        )
+        .order_by(PluginMarketVersion.published_at.desc(), PluginMarketSubmission.created_at.desc())
+    ).all()
+    db.session.rollback()
+    seen_plugins = set(unavailable_plugins)
+    for plugin_id, repository, repository_id, account_id in active_plugins:
+        if plugin_id in seen_plugins:
+            continue
+        seen_plugins.add(plugin_id)
+        try:
+            new_tag = _sync_latest_release(plugin_id, repository, repository_id, account_id)
+        except APIError as error:
+            db.session.rollback()
+            yield (plugin_id, "latest"), error
+            continue
+        if new_tag is not None:
+            db.session.commit()
+            yield (plugin_id, new_tag), None
+        else:
+            db.session.rollback()
 
 
 def claim_sync_lease(interval):

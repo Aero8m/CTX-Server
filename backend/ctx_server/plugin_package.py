@@ -11,11 +11,18 @@ import zipfile
 import zlib
 from urllib.parse import urlsplit
 
+from PIL import Image, ImageOps
+
 from .errors import APIError
 
 MAX_PACKAGE = 32 * 1024 * 1024
 MAX_CONTENT = 16 * 1024 * 1024
 MAX_ENTRIES = 512
+MAX_ICON_BYTES = 1024 * 1024
+MAX_ICON_DIMENSION = 2048
+ICON_OUTPUT_MAX = 256
+ICON_FORMATS = {"PNG", "JPEG", "ICO", "BMP", "WEBP"}
+ICON_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]{0,127}")
 PLUGIN_ID = r"[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?"
 RESERVED = re.compile(r"CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³]", re.I)
@@ -163,6 +170,7 @@ def archive_files(archive, package):
             files[name] = (
                 entry.file_size,
                 bytes(content) if name.split("/")[-1] == "manifest.json" else None,
+                entry,
             )
     previous_end = 0
     for start, finish in sorted(intervals):
@@ -290,7 +298,55 @@ def validate_contributions(contributions, files, permissions):
         raise invalid("插件主页面声明无效")
 
 
-def manifest_for(package):
+def _resolve_icon(manifest, files, archive):
+    if "sidebarIcon" in manifest:
+        sidebar_icon = manifest.get("sidebarIcon")
+        if not isinstance(sidebar_icon, str) or not ICON_NAME.fullmatch(sidebar_icon):
+            raise invalid("插件侧栏图标名称无效")
+    if "icon" not in manifest:
+        return "PuzzlePiece", None
+    icon = manifest.get("icon")
+    if not isinstance(icon, str) or not icon.strip() or len(icon) > 256:
+        raise invalid("插件图标无效")
+    if ICON_NAME.fullmatch(icon):
+        return ("PuzzlePiece" if icon == "None" else icon), None
+    if (
+        icon.startswith(("/", "\\"))
+        or icon.endswith("/")
+        or ":" in icon
+        or "\\" in icon
+        or re.search(r'[<>:"\\|?*\x00-\x1f]', icon)
+    ):
+        raise invalid("插件图标必须使用有效图标名称或包内相对图片路径")
+    normalized = posixpath.normpath(icon)
+    if normalized in ("", ".", "..") or normalized.startswith(("../", "/")) or ".." in normalized.split("/"):
+        raise invalid("插件图标图片路径无效或越界")
+    info = files.get(normalized)
+    if info is None or not 0 < info[0] <= MAX_ICON_BYTES:
+        raise invalid("插件图标文件不存在、为空或超过 1 MiB")
+    raw_bytes = archive.read(info[2])
+    if len(raw_bytes) != info[0]:
+        raise invalid("插件图标读取失败")
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as image:
+            if image.format not in ICON_FORMATS:
+                raise invalid("插件图标仅支持 PNG、JPG、ICO、BMP 或 WebP 图片")
+            width, height = image.size
+            if not (0 < width <= MAX_ICON_DIMENSION and 0 < height <= MAX_ICON_DIMENSION):
+                raise invalid("插件图标图片尺寸无效或超过 2048×2048")
+            image.load()
+            converted = ImageOps.exif_transpose(image).convert("RGBA")
+            converted.thumbnail((ICON_OUTPUT_MAX, ICON_OUTPUT_MAX), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            converted.save(output, format="PNG", optimize=True)
+            return None, output.getvalue()
+    except APIError:
+        raise
+    except Exception as error:
+        raise invalid("插件图标图片无法解码或格式无效") from error
+
+
+def package_metadata(package):
     if not 0 < len(package) <= MAX_PACKAGE:
         raise invalid("插件包为空或超过 32 MiB")
     try:
@@ -299,35 +355,33 @@ def manifest_for(package):
             if "manifest.json" not in files or files["manifest.json"][0] > 64 * 1024:
                 raise invalid("插件清单不存在或超过 64 KiB")
             manifest = json.loads(files["manifest.json"][1].decode("utf-8"))
+            if (
+                not isinstance(manifest, dict)
+                or manifest.get("manifestVersion") != 3
+                or manifest.get("apiVersion") != 2
+            ):
+                raise invalid("市场支持清单 v3 和插件 API v2")
+            plugin_id, name, version = (manifest.get(key) for key in ("id", "name", "version"))
+            if (
+                not isinstance(plugin_id, str)
+                or len(plugin_id) > 128
+                or not re.fullmatch(PLUGIN_ID, plugin_id)
+                or any(RESERVED.fullmatch(part) for part in plugin_id.split("."))
+                or not isinstance(name, str)
+                or not name.strip()
+                or len(name.encode("utf-16-le", "surrogatepass")) > 256
+                or not isinstance(version, str)
+                or len(version) > 128
+                or not re.fullmatch(VERSION, version)
+            ):
+                raise invalid("插件 ID、名称或版本无效")
+            if not resource(files, manifest.get("entry"), 2 * 1024 * 1024):
+                raise invalid("插件入口不存在、越界或超过 2 MiB")
+            icon_name, icon_png = _resolve_icon(manifest, files, archive)
+    except APIError:
+        raise
     except (ValueError, RuntimeError, zipfile.BadZipFile, OSError, OverflowError, zlib.error) as error:
         raise invalid("插件包 ZIP 或 manifest.json 无效") from error
-    if (
-        not isinstance(manifest, dict)
-        or manifest.get("manifestVersion") != 3
-        or manifest.get("apiVersion") != 2
-    ):
-        raise invalid("市场支持清单 v3 和插件 API v2")
-    plugin_id, name, version = (manifest.get(key) for key in ("id", "name", "version"))
-    if (
-        not isinstance(plugin_id, str)
-        or len(plugin_id) > 128
-        or not re.fullmatch(PLUGIN_ID, plugin_id)
-        or any(RESERVED.fullmatch(part) for part in plugin_id.split("."))
-        or not isinstance(name, str)
-        or not name.strip()
-        or len(name.encode("utf-16-le", "surrogatepass")) > 256
-        or not isinstance(version, str)
-        or len(version) > 128
-        or not re.fullmatch(VERSION, version)
-    ):
-        raise invalid("插件 ID、名称或版本无效")
-    if not resource(files, manifest.get("entry"), 2 * 1024 * 1024):
-        raise invalid("插件入口不存在、越界或超过 2 MiB")
-    icon = manifest.get("icon")
-    if "icon" in manifest and (
-        not isinstance(icon, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,127}", icon)
-    ):
-        raise invalid("插件图标名称无效")
     permissions = manifest.get("permissions", {})
     validate_permissions(permissions)
     validate_contributions(manifest.get("contributions", {}), files, permissions)
@@ -337,6 +391,8 @@ def manifest_for(package):
         "name": name,
         "version": version,
         "description": description if isinstance(description, str) else "",
+        "icon": icon_name,
+        "icon_image": icon_png is not None,
         "permissions": permissions,
         "manifest_version": 3,
         "api_version": 2,
@@ -345,4 +401,8 @@ def manifest_for(package):
         json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except (ValueError, UnicodeError) as error:
         raise invalid("插件清单包含无效字符或数值") from error
-    return result
+    return result, icon_png
+
+
+def manifest_for(package):
+    return package_metadata(package)[0]

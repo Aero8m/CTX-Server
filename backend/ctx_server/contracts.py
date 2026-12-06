@@ -65,7 +65,9 @@ OPERATIONS = [
     ("get", market.PREFIX + "/catalog/{plugin_id}", None, "none", "插件详情和可下载版本"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/versions/{version}/download", None, "none", "下载插件包"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/releases/{object_id}/download", None, "none", "下载指定 Release 的插件包"),
+    ("get", market.PREFIX + "/catalog/{plugin_id}/releases/{object_id}/icon", None, "none", "获取已上架插件的自定义图标"),
     ("get", market.PREFIX + "/submissions", None, "cookie", "本人已发布插件列表"),
+    ("get", market.PREFIX + "/submissions/{object_id}/icon", None, "cookie", "获取已投稿插件的自定义图标"),
     ("post", market.PREFIX + "/submissions", market.PluginMarketSubmit, "cookie", "发布 GitHub Release 插件"),
     ("post", market.PREFIX + "/submissions/{object_id}/publish", None, "cookie", "重新上架插件版本"),
     ("post", market.PREFIX + "/submissions/{object_id}/unlist", market.PluginMarketUnlist, "cookie", "下架自己的插件版本"),
@@ -243,6 +245,11 @@ def build_openapi():
             operation["responses"]["200"] = {
                 "description": "已上架的 .ctxpkg 原始字节",
                 "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        if endpoint in ("plugin_market_release_icon", "plugin_market_submission_icon"):
+            operation["responses"]["200"] = {
+                "description": "归一化后的 PNG 插件图标",
+                "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}},
             }
         if endpoint == "plugin_market_submit":
             operation["responses"]["201"] = operation["responses"]["200"]

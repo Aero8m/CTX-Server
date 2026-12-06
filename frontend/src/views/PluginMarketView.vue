@@ -31,9 +31,14 @@ const submitting = ref(false)
 const actingId = ref('')
 const catalogError = ref(false)
 const submissionsError = ref(false)
+const brokenIcons = ref<Record<string, boolean>>({})
 const statusLabels: Record<string, string> = {
   approved: '已上架',
   withdrawn: '已下架',
+}
+
+function markIconBroken(key: string) {
+  brokenIcons.value[key] = true
 }
 
 async function loadCatalog(page = 1) {
@@ -168,8 +173,25 @@ onMounted(() => void loadCatalog())
     <router-link to="/plugins" class="text-link">← 返回插件市场</router-link>
     <section class="panel" v-loading="catalogBusy">
       <template v-if="detail">
-        <h2>{{ detail.name }}</h2>
-        <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
+        <div class="market-detail-header">
+          <div class="market-icon market-icon-lg" aria-hidden="true">
+            <img
+              v-if="detail.icon_path && !brokenIcons['detail:' + detail.plugin_id]"
+              :src="detail.icon_path"
+              alt=""
+              @error="markIconBroken('detail:' + detail.plugin_id)"
+            />
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path
+                d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
+              />
+            </svg>
+          </div>
+          <div>
+            <h2>{{ detail.name }}</h2>
+            <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
+          </div>
+        </div>
         <p v-if="detail.description" class="market-description">{{ detail.description }}</p>
         <details v-if="Object.keys(detail.permissions).length">
           <summary>查看 {{ detail.release_version }} 的插件权限</summary>
@@ -211,12 +233,27 @@ onMounted(() => void loadCatalog())
         </form>
         <div v-loading="catalogBusy">
           <ul v-if="catalog?.items.length" class="market-list">
-            <li v-for="plugin in catalog.items" :key="plugin.plugin_id">
-              <router-link :to="'/plugins/' + encodeURIComponent(plugin.plugin_id)" class="market-link">
-                {{ plugin.name }}
-              </router-link>
-              <span class="muted">{{ plugin.author }} · {{ plugin.release_version }}</span>
-              <p v-if="plugin.description" class="market-description">{{ plugin.description }}</p>
+            <li v-for="plugin in catalog.items" :key="plugin.plugin_id" class="market-item">
+              <div class="market-icon" aria-hidden="true">
+                <img
+                  v-if="plugin.icon_path && !brokenIcons['catalog:' + plugin.plugin_id]"
+                  :src="plugin.icon_path"
+                  alt=""
+                  @error="markIconBroken('catalog:' + plugin.plugin_id)"
+                />
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path
+                    d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
+                  />
+                </svg>
+              </div>
+              <div class="market-item-body">
+                <router-link :to="'/plugins/' + encodeURIComponent(plugin.plugin_id)" class="market-link">
+                  {{ plugin.name }}
+                </router-link>
+                <span class="muted">{{ plugin.author }} · {{ plugin.release_version }}</span>
+                <p v-if="plugin.description" class="market-description">{{ plugin.description }}</p>
+              </div>
             </li>
           </ul>
           <el-empty v-else-if="!catalogBusy && !catalogError" description="没有找到已上架的插件" />
@@ -258,16 +295,33 @@ onMounted(() => void loadCatalog())
           </div>
           <p v-if="submissionsError" role="alert">插件记录加载失败。请刷新重试。</p>
           <el-table :data="submissions?.items ?? []" v-loading="submissionsBusy" empty-text="暂未发布插件">
-            <el-table-column label="插件" min-width="170">
+            <el-table-column label="插件" min-width="210">
               <template #default="{ row }">
-                <router-link
-                  v-if="row.status === 'approved'"
-                  :to="'/plugins/' + encodeURIComponent(row.plugin_id)"
-                  class="market-link"
-                  >{{ row.name }}</router-link
-                >
-                <strong v-else>{{ row.name }}</strong>
-                <div class="muted">{{ row.plugin_id }} · {{ row.version }}</div>
+                <div class="market-table-plugin">
+                  <div class="market-icon market-icon-sm" aria-hidden="true">
+                    <img
+                      v-if="row.icon_path && !brokenIcons['sub:' + row.id]"
+                      :src="row.icon_path"
+                      alt=""
+                      @error="markIconBroken('sub:' + row.id)"
+                    />
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <path
+                        d="M14 4.5a2 2 0 1 1 3 1.73V9h2.27a2 2 0 1 1 0 3.46V15a2 2 0 0 1-2 2h-2.54v2.27a2 2 0 1 1-3.46 0V17H6a2 2 0 0 1-2-2v-3h2.27a2 2 0 1 0 0-3.46V6a2 2 0 0 1 2-2h5.73Z"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <router-link
+                      v-if="row.status === 'approved'"
+                      :to="'/plugins/' + encodeURIComponent(row.plugin_id)"
+                      class="market-link"
+                      >{{ row.name }}</router-link
+                    >
+                    <strong v-else>{{ row.name }}</strong>
+                    <div class="muted">{{ row.plugin_id }} · {{ row.version }}</div>
+                  </div>
+                </div>
               </template>
             </el-table-column>
             <el-table-column v-if="isAdmin" label="发布者" min-width="110">
@@ -351,6 +405,76 @@ onMounted(() => void loadCatalog())
 .market-list li {
   padding: 1rem 0;
   border-bottom: 1px solid var(--el-border-color-light);
+}
+.market-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+.market-item-body {
+  min-width: 0;
+  flex: 1;
+}
+.market-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.market-detail-header h2,
+.market-detail-header p {
+  margin: 0;
+}
+.market-detail-header p {
+  margin-top: 0.25rem;
+}
+.market-table-plugin {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.market-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid #d7e2e7;
+  background: #f5f9fa;
+  color: var(--el-color-primary);
+}
+.market-icon-lg {
+  width: 56px;
+  height: 56px;
+  padding: 6px;
+  border-radius: 12px;
+}
+.market-icon-sm {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border-radius: 8px;
+}
+.market-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.market-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.market-icon-lg svg {
+  width: 30px;
+  height: 30px;
+}
+.market-icon-sm svg {
+  width: 18px;
+  height: 18px;
 }
 .market-list li .muted {
   display: block;

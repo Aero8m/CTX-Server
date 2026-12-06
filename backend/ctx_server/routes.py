@@ -84,6 +84,11 @@ def plugin_market_release_download(plugin_id, object_id):
     return plugin_package_response(chunks, plugin_id, version, size)
 
 
+@api.get(market.PREFIX + "/catalog/<plugin_id>/releases/<object_id>/icon")
+def plugin_market_release_icon(plugin_id, object_id):
+    return Response(market.release_icon(plugin_id, object_id), mimetype="image/png")
+
+
 def plugin_package_response(chunks, plugin_id, version, size):
     return Response(
         stream_with_context(chunks),
@@ -100,6 +105,12 @@ def plugin_package_response(chunks, plugin_id, version, size):
 @account_required
 def plugin_market_submissions():
     return paginated(market.submissions_query(g.account), market.submission_view)
+
+
+@api.get(market.PREFIX + "/submissions/<object_id>/icon")
+@account_required
+def plugin_market_submission_icon(object_id):
+    return Response(market.submission_icon(g.account, object_id), mimetype="image/png")
 
 
 @api.post(market.PREFIX + "/submissions")

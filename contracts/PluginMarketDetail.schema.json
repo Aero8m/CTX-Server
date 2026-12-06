@@ -105,6 +105,30 @@
       "title": "Description",
       "type": "string"
     },
+    "icon": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Icon"
+    },
+    "icon_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Icon Path"
+    },
     "permissions": {
       "additionalProperties": true,
       "title": "Permissions",
