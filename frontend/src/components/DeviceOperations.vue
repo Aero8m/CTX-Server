@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Calendar, Camera, Download, Operation, SwitchButton } from '@element-plus/icons-vue'
+import { Calendar, Camera, Download, Grid, Operation, SwitchButton } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
 import { operationActionLabels, type MarketSelection } from '../types'
@@ -225,7 +225,9 @@ async function submit() {
     <el-button :icon="Download" aria-haspopup="dialog" @click="openPanel('update')">
       {{ panelTitles.update }}
     </el-button>
-    <el-button aria-haspopup="dialog" @click="openPanel('plugin')">{{ panelTitles.plugin }}</el-button>
+    <el-button :icon="Grid" aria-haspopup="dialog" @click="openPanel('plugin')">
+      {{ panelTitles.plugin }}
+    </el-button>
     <el-button :icon="SwitchButton" aria-haspopup="dialog" @click="openPanel('power')">
       {{ panelTitles.power }}
     </el-button>
