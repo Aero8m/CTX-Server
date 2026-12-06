@@ -2,7 +2,9 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import type { DisplayConfig, Component } from '../wire'
-import { componentLabels, defaultDisplay, makeComponent, moveComponent } from '../display'
+import type { MarketSelection } from '../types'
+import { componentLabels, defaultDisplay, isPluginComponent, makeComponent, moveComponent, validPluginComponent } from '../display'
+import MarketReleasePicker from './MarketReleasePicker.vue'
 const config = defineModel<DisplayConfig>({ required: true })
 defineProps<{ section: string }>()
 const addType = ref<Component['typeId']>('builtin/textTip'),
@@ -12,6 +14,20 @@ const addType = ref<Component['typeId']>('builtin/textTip'),
 const components = computed(() => config.value.courseBarConfig.components)
 const selected = computed(() => components.value.find((item) => item.instanceId === selectedId.value))
 const componentList = ref<HTMLElement>()
+const pluginPickerOpen = ref(false)
+const pluginSource = ref<'market' | 'local'>('market')
+const pluginSelection = ref<MarketSelection>()
+const contribution = ref('')
+const localType = ref('')
+const settingsText = ref('')
+const settingsError = ref('')
+const componentMetadata = ref<Record<string, { name: string; preview_text: string }>>({})
+const pluginType = computed(() => pluginSource.value === 'local'
+  ? localType.value.trim()
+  : pluginSelection.value && contribution.value ? `${pluginSelection.value.pluginId}/${contribution.value}` : '')
+watch(pluginSelection, (value) => {
+  contribution.value = value?.release.course_bar_components?.[0]?.id || ''
+})
 watch(
   components,
   () => {
@@ -33,15 +49,47 @@ const time = computed({
       config.value.desktopCountdownConfig.targetDateTime = date.value ? `${date.value}T${value}` : ''
   },
 })
-function add() {
+function add(type = addType.value) {
   if (components.value.length >= 32) return
-  const item = makeComponent(addType.value)
+  const item = makeComponent(type)
   components.value.push(item)
   selectedId.value = item.instanceId
 }
+function openPluginPicker() {
+  pluginSource.value = 'market'
+  pluginSelection.value = undefined
+  localType.value = ''
+  pluginPickerOpen.value = true
+}
+function addPlugin() {
+  if (!validPluginComponent(pluginType.value)) return
+  if (pluginSource.value === 'market') {
+    const metadata = pluginSelection.value?.release.course_bar_components?.find((item) => item.id === contribution.value)
+    if (metadata) componentMetadata.value[pluginType.value] = metadata
+  }
+  add(pluginType.value)
+  pluginPickerOpen.value = false
+}
 function openSettings(id: string) {
   selectedId.value = id
+  settingsText.value = JSON.stringify(selected.value?.settings ?? {}, null, 2)
+  settingsError.value = ''
   settingsOpen.value = true
+}
+function applyPluginSettings() {
+  if (!selected.value) return
+  try {
+    const value: unknown = JSON.parse(settingsText.value)
+    if (value === null || Array.isArray(value) || typeof value !== 'object')
+      throw new Error()
+    selected.value.settings = value as Record<string, unknown>
+    settingsOpen.value = false
+  } catch {
+    settingsError.value = '请输入有效的 JSON 对象，例如 {"label":"值日"}。'
+  }
+}
+function label(item: Component) {
+  return componentLabels[item.typeId] ?? componentMetadata.value[item.typeId]?.name ?? item.typeId
 }
 function startDrag(event: DragEvent, id: string) {
   dragging.value = id
@@ -73,6 +121,7 @@ async function reset() {
   config.value.courseBarConfig = defaultDisplay().courseBarConfig
 }
 function sample(item: Component) {
+  if (isPluginComponent(item.typeId)) return componentMetadata.value[item.typeId]?.preview_text || '插件组件'
   if (item.typeId === 'builtin/date') return '周一 11/02'
   if (item.typeId === 'builtin/courseView') return '语文　数学　英语'
   if (item.typeId === 'builtin/countdown') return '00:35:00'
@@ -130,7 +179,7 @@ function sample(item: Component) {
             class="preview-component"
             :class="{ selected: item.instanceId === selectedId }"
             draggable="true"
-            :aria-label="`预览${componentLabels[item.typeId]}`"
+            :aria-label="`预览${label(item)}`"
             :aria-pressed="item.instanceId === selectedId"
             @click="locate(item.instanceId)"
             @dragstart="startDrag($event, item.instanceId)"
@@ -138,7 +187,7 @@ function sample(item: Component) {
             @drop.prevent="drop(item.instanceId)"
             @dragend="dragging = ''"
           >
-            {{ componentLabels[item.typeId] }}<br /><small>{{ sample(item) }}</small>
+            {{ label(item) }}<br /><small>{{ sample(item) }}</small>
           </button>
         </TransitionGroup>
       </div>
@@ -154,7 +203,8 @@ function sample(item: Component) {
             :key="type"
             :label="label"
             :value="type" /></el-select
-        ><el-button type="primary" :disabled="components.length >= 32" @click="add">添加</el-button>
+        ><el-button type="primary" :disabled="components.length >= 32" @click="add()">添加</el-button>
+        <el-button :disabled="components.length >= 32" @click="openPluginPicker">添加插件组件</el-button>
       </div>
       <div ref="componentList" aria-label="课程条组件列表">
         <TransitionGroup name="component-list" tag="div" class="component-list">
@@ -173,10 +223,10 @@ function sample(item: Component) {
               <span class="component-grip" aria-hidden="true">⠿</span
               ><el-switch
                 v-model="item.enabled"
-                :aria-label="`启用第${index + 1}个${componentLabels[item.typeId]}组件`"
+                :aria-label="`启用第${index + 1}个${label(item)}组件`"
               />
-              <span class="component-name">{{ componentLabels[item.typeId] }}</span>
-              <el-button v-if="item.typeId === 'builtin/courseView'" @click="openSettings(item.instanceId)"
+              <span class="component-name">{{ label(item) }}</span>
+              <el-button v-if="item.typeId === 'builtin/courseView' || isPluginComponent(item.typeId)" @click="openSettings(item.instanceId)"
                 >设置</el-button
               >
               <el-button
@@ -346,7 +396,32 @@ function sample(item: Component) {
       </p>
     </section>
   </div>
-  <el-dialog class="client-editor-dialog" v-model="settingsOpen" title="课程显示组件设置" width="440px">
+  <el-dialog v-model="pluginPickerOpen" title="添加插件组件" width="min(580px, 94vw)" destroy-on-close>
+    <el-radio-group v-model="pluginSource">
+      <el-radio-button value="market">从市场选择</el-radio-button>
+      <el-radio-button value="local">填写组件 ID</el-radio-button>
+    </el-radio-group>
+    <div v-show="pluginSource === 'market'">
+      <MarketReleasePicker v-model="pluginSelection" />
+      <el-select v-model="contribution" placeholder="选择课程条组件" aria-label="市场课程条组件"
+        :disabled="!pluginSelection?.release.course_bar_components?.length">
+        <el-option v-for="item in pluginSelection?.release.course_bar_components"
+          :key="item.id" :label="item.name" :value="item.id" />
+      </el-select>
+      <p v-if="pluginSelection && !pluginSelection.release.course_bar_components?.length" class="form-hint">
+        {{ pluginSelection.release.course_bar_components ? '此发布没有声明课程条组件。' : '此发布的组件声明尚未同步，可填写组件 ID。' }}
+      </p>
+    </div>
+    <div v-show="pluginSource === 'local'">
+      <el-input v-model="localType" aria-label="插件组件 ID" placeholder="org.example.clock/clock" maxlength="193" />
+      <p v-if="localType && !validPluginComponent(localType.trim())" class="form-hint">请填写插件ID/组件ID。</p>
+    </div>
+    <template #footer>
+      <el-button @click="pluginPickerOpen = false">取消</el-button>
+      <el-button type="primary" :disabled="!validPluginComponent(pluginType)" @click="addPlugin">添加</el-button>
+    </template>
+  </el-dialog>
+  <el-dialog class="client-editor-dialog" v-model="settingsOpen" title="课程条组件设置" width="min(520px, 94vw)">
     <template v-if="selected?.typeId === 'builtin/courseView'">
       <div class="client-setting-row">
         <label>课程间距（px）</label
@@ -367,6 +442,17 @@ function sample(item: Component) {
         px
       </p>
     </template>
-    <template #footer><el-button type="primary" @click="settingsOpen = false">关闭</el-button></template>
+    <template v-else-if="selected && isPluginComponent(selected.typeId)">
+      <p class="form-hint">参数随此组件实例发布。字段和值由对应插件定义。</p>
+      <el-input v-model="settingsText" type="textarea" :rows="8" aria-label="组件实例 JSON 参数" />
+      <p v-if="settingsError" class="form-hint" role="alert">{{ settingsError }}</p>
+    </template>
+    <template #footer>
+      <template v-if="selected && isPluginComponent(selected.typeId)">
+        <el-button @click="settingsOpen = false">取消</el-button>
+        <el-button type="primary" @click="applyPluginSettings">应用参数</el-button>
+      </template>
+      <el-button v-else type="primary" @click="settingsOpen = false">关闭</el-button>
+    </template>
   </el-dialog>
 </template>

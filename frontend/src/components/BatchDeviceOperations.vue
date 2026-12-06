@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { all, request } from '../api'
-import type { Device, Group } from '../types'
+import type { Device, Group, MarketSelection } from '../types'
 import { operationStatusLabel } from '../types'
 import type { OperationPreview, OperationRequest, OperationView } from '../wire'
+import MarketReleasePicker from './MarketReleasePicker.vue'
 
 const open = defineModel<boolean>({ required: true })
 defineProps<{ groups: Group[] }>()
@@ -13,19 +14,24 @@ const actionLabels = {
   shutdown_system: '关闭 Windows',
   restart_system: '重启 Windows',
   update_app: '远程更新',
+  install_plugin: '远程安装插件',
 }
 const action = ref<keyof typeof actionLabels>('notify')
 const group = ref('')
 const message = ref('')
+const pluginSelection = ref<MarketSelection>()
 const busy = ref(false)
 const error = ref('')
 const prepared = ref<OperationRequest>()
 type Target = { device: Device; reply?: OperationPreview; id: string; issue?: string; task?: OperationView }
 const targets = ref<Target[]>([])
 const canSubmit = computed(() => targets.value.some((target) => target.reply && !target.task))
-const activeUpdates = computed(() =>
+const activeTasks = computed(() =>
   targets.value.filter(
-    ({ task }) => task?.action === 'update_app' && (task.status === 'pending' || task.status === 'updating'),
+    ({ task }) => task && (
+      (task.action === 'update_app' && (task.status === 'pending' || task.status === 'updating')) ||
+      (task.action === 'install_plugin' && (task.status === 'pending' || task.status === 'blocked'))
+    ),
   ),
 )
 
@@ -35,6 +41,7 @@ watch(open, (value) => {
     prepared.value = undefined
     error.value = ''
     message.value = ''
+    pluginSelection.value = undefined
   }
 })
 
@@ -50,6 +57,9 @@ async function preview() {
     const body: OperationRequest = {
       action: action.value,
       ...(action.value === 'notify' ? { message: message.value.trim() } : {}),
+      ...(action.value === 'install_plugin' && pluginSelection.value ? {
+        plugin: { plugin_id: pluginSelection.value.pluginId, release_id: pluginSelection.value.release.id },
+      } : {}),
     }
     const devices = await all<Device>(`/devices?revoked=false&group_id=${encodeURIComponent(group.value)}`)
     if (!devices.length) throw new Error('该分组没有已连接的设备')
@@ -105,7 +115,7 @@ async function submit() {
 async function refreshResults() {
   busy.value = true
   try {
-    await withTargets(activeUpdates.value, async (target) => {
+    await withTargets(activeTasks.value, async (target) => {
       if (!target.task) return
       try {
         target.task = await request<OperationView>(
@@ -147,6 +157,9 @@ async function refreshResults() {
       <el-form-item v-if="action === 'notify'" label="通知内容">
         <el-input v-model="message" type="textarea" maxlength="1000" />
       </el-form-item>
+      <el-form-item v-if="action === 'install_plugin'" label="市场发布">
+        <MarketReleasePicker v-model="pluginSelection" />
+      </el-form-item>
     </el-form>
     <template v-else>
       <h3>{{ actionLabels[action] }}</h3>
@@ -154,11 +167,12 @@ async function refreshResults() {
       <p v-if="action === 'update_app'">
         设备发现新版本后会尝试安装并重启应用。Windows 可能要求在设备上授权。
       </p>
+      <p v-if="action === 'install_plugin'">{{ prepared.plugin?.plugin_id }} · {{ pluginSelection?.release.version }}</p>
       <el-table :data="targets" max-height="360">
         <el-table-column label="设备">
           <template #default="{ row }">
             <router-link
-              v-if="row.task?.action === 'update_app'"
+              v-if="row.task?.action === 'update_app' || row.task?.action === 'install_plugin'"
               :to="`/devices/${row.device.id}`"
               class="text-link"
             >{{ row.device.name }}</router-link>
@@ -167,7 +181,7 @@ async function refreshResults() {
         </el-table-column>
         <el-table-column label="结果">
           <template #default="{ row }">
-            <template v-if="row.task?.action === 'update_app'">
+            <template v-if="row.task?.action === 'update_app' || row.task?.action === 'install_plugin'">
               {{ operationStatusLabel(row.task) }}
               <span v-if="row.task.target_build"> · Build {{ row.task.installed_build ?? row.task.target_build }}</span>
               <div v-if="row.task.reason">{{ row.task.reason }}</div>
@@ -182,12 +196,12 @@ async function refreshResults() {
     </template>
     <template #footer>
       <el-button :disabled="busy" @click="open = false">关闭</el-button>
-      <el-button v-if="activeUpdates.length" :disabled="busy" @click="refreshResults">刷新更新结果</el-button>
+      <el-button v-if="activeTasks.length" :disabled="busy" @click="refreshResults">刷新任务结果</el-button>
       <el-button
         v-if="!prepared"
         type="primary"
         :loading="busy"
-        :disabled="!group || (action === 'notify' && !message.trim())"
+        :disabled="!group || (action === 'notify' && !message.trim()) || (action === 'install_plugin' && !pluginSelection)"
         @click="preview"
         >核对目标</el-button
       >

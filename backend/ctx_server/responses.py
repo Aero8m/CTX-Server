@@ -112,6 +112,7 @@ class SyncView(Wire):
     qt_power: bool = False
     qt_screen_snapshots: bool = False
     qt_update: bool = False
+    qt_plugin_install: bool = False
 
 
 class PreviewDevice(Wire):

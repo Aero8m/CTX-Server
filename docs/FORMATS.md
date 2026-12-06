@@ -6,7 +6,7 @@
 |---|---|---|
 | 原生档案根节点 | `version: 1` | Qt `ProfileExchange` 原生 JSON |
 | 本地主配置 | `version: 2` | Qt `MainConfig.json`，服务端不整体下发 |
-| 云端展示配置 | `schema_version: 1 / 2 / 4` | CTX 白名单配置载荷 |
+| 云端展示配置 | `schema_version: 1 / 2 / 4 / 5` | CTX 白名单配置载荷 |
 
 不要用主配置的 v2 标识原生档案或云端配置。HTTP API 的 `/v1/` 则是接口版本，独立于上述内容版本。
 
@@ -56,8 +56,8 @@
 | 课程条高度 | 整数 1～1000 |
 | 组件间距、课程间距 | 整数 0～100 |
 | 组件列表 | 最多 32 项，`instanceId` 非空且唯一 |
-| `typeId` | `builtin/date`、`builtin/courseView`、`builtin/countdown`、`builtin/textTip` |
-| `settings` | 首版必须为空对象 |
+| `typeId` | 内置组件为 `builtin/date`、`builtin/courseView`、`builtin/countdown`、`builtin/textTip`。v5 还支持 `插件ID/组件ID` |
+| `settings` | 内置组件使用空对象。v5 的插件组件使用实例级 JSON 对象，字段由插件定义 |
 | `text` | 仅文本提示组件，最多 1000 字符 |
 | `courseSpacing` | 仅课程查看组件 |
 | 主题色 | `#rrggbb` |
@@ -68,7 +68,7 @@
 | 边距 | 整数 0～10000，原版布局保留但不使用 |
 | 缩放 | 整数 50～200 |
 
-云端不接受 `profileName`、`uiAccessEnabled`、插件授权与专属参数、全局提醒、`screenName` 或任意扩展设置。保留本机字段必须在客户端合并时保证，服务端不能替客户端执行本地文件事务。
+设备当前档案、增强置顶、倒计时目标屏幕、插件授权与插件私有设置由 Qt 本机管理。
 
 ### v2：窗口拦截与插件启用偏好
 
@@ -95,6 +95,13 @@
 - v4 支持 v2 的配置分区，并允许在顶层提供布尔字段 `automaticUpdates`。`true` 开启，`false` 关闭。省略表示保留本机当前值，显式 `null` 无效。
 - 「我的配置 → 自动更新」中，先勾选「由此配置管理自动更新」，再设置开关。每次应用带该字段的新发布或回滚时，设备保存并应用该值。本地后续修改持续生效，直到下一次应用包含该字段的发布。
 - v4 发布和回滚预览只纳入已声明支持该格式的设备。兼容设备离线时，可在下次同步应用。旧展示配置 v3 仍仅供查看和下载历史内容。
+
+### v5 全局提醒和插件组件
+
+- `reminderConfig` 可省略，省略时保留设备当前值。包含分区的发布与回滚会应用全套设置。分区内省略的字段取 Qt 默认值，显式 `null` 无效。
+- `enable`、`classStarted`、`classEnded`、`startingSoon` 默认为 `true`。`advanceMinutes` 默认为 2，接受 1～1439 的整数。三种提醒文案 `startedText`、`endedText`、`soonText` 必须含非空白文本，支持 `{科目}`、`{节次}`。全局总开关同时控制档案自定义提醒的触发。用户可在设备应用后继续编辑，设备在下一次包含该分区的发布或回滚时再次覆盖。
+- 插件组件示例为 `{"typeId":"org.example.clock/display","instanceId":"clock-main","enabled":true,"settings":{"label":"值日"}}`。组件按 `instanceId` 保存参数和位置，插件或组件暂不可用时保留该项，运行时跳过渲染。
+- v5 可包含 v2 的分区和 `automaticUpdates`。v5 携带 `automaticUpdates` 时，目标需要同时声明 v4 和 v5。
 
 ## 常规课表 v2
 

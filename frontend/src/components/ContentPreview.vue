@@ -16,7 +16,7 @@ const subjectCount = computed(
 const display = computed(() => props.content as DisplayConfig)
 const unsupportedDisplay = computed(() => {
   const version = display.value.schema_version
-  return version !== undefined && version !== 1 && version !== 2 && version !== 4
+  return version !== undefined && version !== 1 && version !== 2 && version !== 4 && version !== 5
 })
 const themeLabels: Record<string, string> = { light: '浅色', dark: '深色', system: '跟随系统' }
 const themeLabel = computed(
@@ -110,10 +110,12 @@ const displayComponents = computed(
     <p>
       自动更新：{{ display.automaticUpdates == null ? '保留设备当前设置' : display.automaticUpdates ? '开启' : '关闭' }}
     </p>
-    <p v-if="display.schema_version === 2 || display.schema_version === 4" class="form-hint">
+    <p>全局提醒：{{ !display.reminderConfig ? '保留设备当前设置' : display.reminderConfig.enable === false ? '关闭' : '开启' }}</p>
+    <p v-if="display.schema_version === 2 || display.schema_version === 4 || display.schema_version === 5" class="form-hint">
       此配置需要客户端支持配置格式 v{{ display.schema_version }}。<template v-if="display.pluginConfig">
         插件仍需设备安装并完成本地授权。
       </template>
+      <template v-if="display.schema_version === 5 && display.automaticUpdates != null">设备还需支持自动更新设置。</template>
     </p>
   </div>
 </template>

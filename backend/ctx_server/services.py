@@ -38,7 +38,17 @@ from .security import digest, issue_session, lock_account, lock_device, owned, r
 
 KINDS = ("profile", "display_config")
 DISPLAY_UPDATE_FORMAT = 4
-DISPLAY_FORMATS = (1, 2, DISPLAY_UPDATE_FORMAT)
+DISPLAY_PLUGIN_FORMAT = 5
+DISPLAY_FORMATS = (1, 2, DISPLAY_UPDATE_FORMAT, DISPLAY_PLUGIN_FORMAT)
+
+
+def display_required_formats(version, payload):
+    if version != DISPLAY_PLUGIN_FORMAT:
+        return {version}
+    required = {version}
+    if "automaticUpdates" in json.loads(payload):
+        required.add(DISPLAY_UPDATE_FORMAT)
+    return required
 
 
 def audit(action, object_id=None, **detail):
@@ -466,14 +476,16 @@ def release_inputs(payload, rollback_id=None):
                 body = canonical(content)
                 version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(), format_version=2)
     targets, excluded = [], []
-    required = {
-        v["kind"]: v["format_version"] for v in versions
-        if (v["kind"] == "profile" and v["format_version"] >= 2)
-        or (v["kind"] == "display_config" and v["format_version"] == DISPLAY_UPDATE_FORMAT)
-    }
+    required = {}
+    for version in versions:
+        kind, fmt = version["kind"], version["format_version"]
+        if kind == "profile" and fmt >= 2:
+            required[kind] = {fmt}
+        elif kind == "display_config" and fmt >= DISPLAY_UPDATE_FORMAT:
+            required[kind] = display_required_formats(fmt, version["payload"])
     for device in resolve_targets(payload):
         formats = device.supported_formats
-        if required and (not formats or any(v not in formats.get(k, []) for k, v in required.items())):
+        if required and (not formats or any(not v.issubset(formats.get(k, [])) for k, v in required.items())):
             excluded.append({"id": device.id, "name": device.name,
                              "reason": "unsupported_format" if formats else "unknown_capabilities"})
         else:
@@ -631,8 +643,10 @@ def sync_device(payload):
         assignment = db.session.get(Assignment, channel.assignment_id)
         version = db.session.get(PublishedVersion, assignment.version_id)
         compatible = version.format_version in getattr(payload.supported_formats, channel.kind)
-        if channel.kind == "display_config" and version.format_version not in DISPLAY_FORMATS:
-            compatible = False
+        if channel.kind == "display_config":
+            compatible = version.format_version in DISPLAY_FORMATS and display_required_formats(
+                version.format_version, version.payload
+            ).issubset(payload.supported_formats.display_config)
         if not compatible:
             channel.status, channel.reason = "blocked", "unsupported_format"
         elif channel.reason == "unsupported_format":
@@ -653,6 +667,7 @@ def sync_device(payload):
         "qt_power": True,
         "qt_screen_snapshots": True,
         "qt_update": True,
+        "qt_plugin_install": True,
     }
 
 

@@ -8,10 +8,11 @@ from datetime import timedelta
 
 import pytest
 import requests
-from conftest import Browser, unpack
+from conftest import Browser, device_post, unpack
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from PIL import Image
+from test_device_operations import submit
 
 from ctx_server import plugin_github, plugin_market
 from ctx_server.errors import APIError
@@ -199,6 +200,50 @@ def test_release_publish_catalog_and_download(app, client, owner, releases):
     with app.app_context():
         plugin_market.withdraw_version(ID, "2.0.0", "下架测试")
     assert unpack(client.get(f"{catalog}/{ID}"))["version"] == "1.0.0"
+
+
+def test_market_install_requires_current_device_grant_and_visible_release(app, client, owner, releases):
+    _, add = releases
+    package = add()
+    entry = unpack(owner.post(MARKET + "/submissions", submission()), 201)
+    device, secret, _ = owner.pair()
+    _, other_secret, _ = owner.pair()
+    outsider = Browser(app, "plugin_outsider")
+    action = {"action": "install_plugin", "plugin": {"plugin_id": ID, "release_id": entry["id"]}}
+    path = f"/devices/{device}/operations"
+    grant = "1" * 32
+    poll = "operations/poll"
+    assert unpack(device_post(client, secret, "sync", {}))["qt_plugin_install"]
+    assert owner.post(path + "/preview", action).status_code == 409
+    assert outsider.post(path + "/preview", action).status_code == 404
+    unpack(device_post(client, secret, poll, {"plugin_install_grant": grant}))
+    task, body = submit(owner, device, action)
+    assert unpack(owner.post(path, body), 201)["id"] == task["id"]
+    check = f"operations/{task['id']}/authorize-plugin-install"
+    result = f"operations/{task['id']}/result"
+    assert device_post(client, other_secret, check, {"grant": grant}).status_code == 404
+    assert device_post(client, secret, check, {"grant": grant}).status_code == 409
+    assert unpack(device_post(client, secret, poll, {}))["task"] is None
+    assert unpack(device_post(client, secret, poll, {"plugin_install_grant": "2" * 32}))["task"] is None
+    delivered = unpack(device_post(client, secret, poll, {"plugin_install_grant": grant}))["task"]
+    assert delivered["plugin_package"]["sha256"] == hashlib.sha256(package).hexdigest()
+    assert delivered["plugin_package"]["id"] == entry["id"]
+    assert "plugin_install_grant" not in delivered
+    assert device_post(client, secret, result, {"status": "applied"}).status_code == 422
+    unpack(owner.post(f"{MARKET}/submissions/{entry['id']}/unlist", {"reason": "测试撤回"}))
+    assert device_post(client, secret, check, {"grant": grant}).status_code == 404
+    unpack(owner.post(f"{MARKET}/submissions/{entry['id']}/publish"))
+    # Republishing may change release metadata. Queue a fresh authorized task.
+    unpack(device_post(client, secret, result, {"status": "failed", "reason": "市场版本已下架"}))
+    task, _ = submit(owner, device, action)
+    check = f"operations/{task['id']}/authorize-plugin-install"
+    result = f"operations/{task['id']}/result"
+    unpack(device_post(client, secret, poll, {"plugin_install_grant": grant}))
+    unpack(device_post(client, secret, check, {"grant": grant}))
+    receipt = {"status": "applied"}
+    applied = unpack(device_post(client, secret, result, receipt))
+    assert applied["status"] == "applied"
+    assert unpack(device_post(client, secret, result, receipt)) == applied
 
 
 def test_owner_can_unlist_republish_and_delete_own_plugins(app, client, owner, releases):

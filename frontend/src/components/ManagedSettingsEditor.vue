@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { displayFormat } from '../display'
+import { defaultReminder, displayFormat } from '../display'
 import type { DisplayConfig } from '../wire'
 
 const config = defineModel<DisplayConfig>({ required: true })
@@ -14,6 +14,17 @@ const filteredIds = computed(() =>
   Object.keys(plugins.value).filter((id) => id.toLowerCase().includes(query.value.trim().toLowerCase())),
 )
 const detail = computed(() => plugins.value[detailId.value])
+const reminderSwitches = [
+  ['enable', '启用提醒'],
+  ['classStarted', '上课提醒'],
+  ['classEnded', '下课提醒'],
+  ['startingSoon', '课前提醒'],
+] as const
+const reminderMessages = [
+  ['startedText', '上课文案'],
+  ['endedText', '下课文案'],
+  ['soonText', '课前文案'],
+] as const
 watch(config, () => {
   detailId.value = ''
   pluginError.value = ''
@@ -30,6 +41,11 @@ function manage(section: 'windowInterceptionConfig' | 'pluginConfig', enabled: b
 function manageAutomaticUpdates(managed: boolean) {
   if (managed) config.value.automaticUpdates = false
   else delete config.value.automaticUpdates
+  config.value.schema_version = displayFormat(config.value)
+}
+function manageReminder(managed: boolean) {
+  if (managed) config.value.reminderConfig = defaultReminder()
+  else delete config.value.reminderConfig
   config.value.schema_version = displayFormat(config.value)
 }
 function addRule() {
@@ -62,7 +78,31 @@ function addPlugin() {
 </script>
 
 <template>
-  <section v-if="section === 'updates'" class="panel client-card">
+  <section v-if="section === 'reminders'" class="panel client-card">
+    <div class="client-setting-row">
+      <label for="manage-reminder">随此配置下发全局提醒
+        <small>每次发布或回滚时应用。设备收到后可继续在本地编辑。</small>
+      </label>
+      <el-switch id="manage-reminder" :model-value="!!config.reminderConfig" @change="manageReminder(!!$event)" />
+    </div>
+    <template v-if="config.reminderConfig">
+      <div v-for="[key, label] in reminderSwitches" :key="key" class="client-setting-row">
+        <label :for="`reminder-${key}`">{{ label }}</label>
+        <el-switch :id="`reminder-${key}`" v-model="config.reminderConfig[key]" />
+      </div>
+      <div class="client-setting-row">
+        <label for="advance-minutes">课前提前分钟数</label>
+        <el-input-number id="advance-minutes" v-model="config.reminderConfig.advanceMinutes"
+          :min="1" :max="1439" :precision="0" />
+      </div>
+      <p class="form-hint" v-pre>文案可以使用 {科目} 和 {节次}。总开关也控制档案自定义提醒。</p>
+      <div v-for="[key, label] in reminderMessages" :key="key" class="client-setting-row">
+        <label :for="`reminder-${key}`">{{ label }}</label>
+        <el-input :id="`reminder-${key}`" v-model="config.reminderConfig[key]" />
+      </div>
+    </template>
+  </section>
+  <section v-else-if="section === 'updates'" class="panel client-card">
     <div class="client-setting-row">
       <label for="manage-automatic-updates">
         由此配置管理自动更新

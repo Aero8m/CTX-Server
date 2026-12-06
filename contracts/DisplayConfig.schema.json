@@ -40,14 +40,23 @@
       "additionalProperties": false,
       "properties": {
         "typeId": {
-          "enum": [
-            "builtin/date",
-            "builtin/courseView",
-            "builtin/countdown",
-            "builtin/textTip"
+          "anyOf": [
+            {
+              "enum": [
+                "builtin/date",
+                "builtin/courseView",
+                "builtin/countdown",
+                "builtin/textTip"
+              ],
+              "type": "string"
+            },
+            {
+              "maxLength": 193,
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+/[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+              "type": "string"
+            }
           ],
-          "title": "Typeid",
-          "type": "string"
+          "title": "Typeid"
         },
         "instanceId": {
           "maxLength": 128,
@@ -230,6 +239,55 @@
       "title": "PluginPreferences",
       "type": "object"
     },
+    "ReminderConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enable": {
+          "default": true,
+          "title": "Enable",
+          "type": "boolean"
+        },
+        "classStarted": {
+          "default": true,
+          "title": "Classstarted",
+          "type": "boolean"
+        },
+        "classEnded": {
+          "default": true,
+          "title": "Classended",
+          "type": "boolean"
+        },
+        "startingSoon": {
+          "default": true,
+          "title": "Startingsoon",
+          "type": "boolean"
+        },
+        "advanceMinutes": {
+          "default": 2,
+          "maximum": 1439,
+          "minimum": 1,
+          "title": "Advanceminutes",
+          "type": "integer"
+        },
+        "startedText": {
+          "default": "{科目} 已经上课，请回到座位",
+          "title": "Startedtext",
+          "type": "string"
+        },
+        "endedText": {
+          "default": "{科目} 已经下课，请做好下节课上课准备",
+          "title": "Endedtext",
+          "type": "string"
+        },
+        "soonText": {
+          "default": "{科目} 即将上课，请做好上课准备",
+          "title": "Soontext",
+          "type": "string"
+        }
+      },
+      "title": "ReminderConfig",
+      "type": "object"
+    },
     "WindowInterception": {
       "additionalProperties": false,
       "properties": {
@@ -290,7 +348,8 @@
       "enum": [
         1,
         2,
-        4
+        4,
+        5
       ],
       "title": "Schema Version",
       "type": "integer"
@@ -329,6 +388,10 @@
     "automaticUpdates": {
       "title": "Automaticupdates",
       "type": "boolean"
+    },
+    "reminderConfig": {
+      "$ref": "#/$defs/ReminderConfig",
+      "title": "Reminderconfig"
     }
   },
   "required": [

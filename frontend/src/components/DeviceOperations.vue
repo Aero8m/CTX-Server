@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Calendar, Camera, Download, Operation, SwitchButton } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
-import { operationActionLabels } from '../types'
+import { operationActionLabels, type MarketSelection } from '../types'
 import { weekdayName } from '../profile'
 import type {
   DatePoint,
@@ -13,6 +13,7 @@ import type {
   DeviceOperationsView,
 } from '../wire'
 import DeviceScreen from './DeviceScreen.vue'
+import MarketReleasePicker from './MarketReleasePicker.vue'
 
 const props = defineProps<{
   deviceId: string
@@ -26,6 +27,7 @@ const panelTitles = {
   remote: '远程操作',
   screen: '设备截屏',
   update: '应用更新',
+  plugin: '远程安装插件',
   power: 'Windows 电源',
 }
 const telemetry = computed(() => props.data.telemetry)
@@ -52,6 +54,7 @@ const sourceWeek = ref('')
 const weekday = ref<number>()
 const subject = ref('')
 const message = ref('')
+const pluginSelection = ref<MarketSelection>()
 const firstDay = ref<DatePreviewView>()
 const secondDay = ref<DatePreviewView>()
 const preview = ref<OperationPreview>()
@@ -76,6 +79,7 @@ function resetPreview() {
 
 function openPanel(section: keyof typeof panelTitles) {
   resetPreview()
+  pluginSelection.value = undefined
   panel.value = section
   panelOpen.value = true
 }
@@ -221,6 +225,7 @@ async function submit() {
     <el-button :icon="Download" aria-haspopup="dialog" @click="openPanel('update')">
       {{ panelTitles.update }}
     </el-button>
+    <el-button aria-haspopup="dialog" @click="openPanel('plugin')">{{ panelTitles.plugin }}</el-button>
     <el-button :icon="SwitchButton" aria-haspopup="dialog" @click="openPanel('power')">
       {{ panelTitles.power }}
     </el-button>
@@ -241,6 +246,9 @@ async function submit() {
         设备会从 Autobuild 检查更新。有新版本时会下载、校验并尝试安装，安装后重启应用。Windows
         可能要求在设备上授权。
       </p>
+      <p v-if="request.action === 'install_plugin'">
+        设备将静默安装 {{ request.plugin?.plugin_id }} · {{ pluginSelection?.release.version }}。
+      </p>
       <div v-for="change in preview.changes" :key="change.date" class="preview-week">
         <h3>{{ change.date }}</h3>
         <p v-for="(version, index) in [change.before, change.after]" :key="index">
@@ -251,6 +259,18 @@ async function submit() {
           }}
         </p>
       </div>
+    </template>
+    <template v-else-if="panel === 'plugin' && !revoked">
+      <p v-if="!data.plugin_install_available" class="form-hint">
+        {{ online ? '请在设备的集控设置中开启市场静默安装，并等待设备同步。' : '设备上线后可核对静默安装授权。' }}
+      </p>
+      <template v-else>
+        <MarketReleasePicker v-model="pluginSelection" />
+        <el-button :disabled="busy || !pluginSelection" @click="pluginSelection && prepare({
+          action: 'install_plugin',
+          plugin: { plugin_id: pluginSelection.pluginId, release_id: pluginSelection.release.id },
+        })">核对安装任务</el-button>
+      </template>
     </template>
     <template v-else-if="panel === 'update' && !revoked">
       <p v-if="telemetry?.software_update">

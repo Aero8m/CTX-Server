@@ -94,9 +94,16 @@ class PluginMarketDownload(Wire):
     published_at: str
 
 
+class MarketComponent(Wire):
+    id: str
+    name: str
+    preview_text: str
+
+
 class PluginMarketReleaseDownload(PluginMarketDownload):
     id: str
     package_version: str
+    course_bar_components: list[MarketComponent] | None = None
 
 
 class PluginMarketDetail(PluginMarketListing):
@@ -283,6 +290,7 @@ def detail(plugin_id):
                 "version": submission.tag,
                 "package_version": submission.version,
                 "download_path": f"{base_path}/releases/{submission.id}/download",
+                "course_bar_components": submission.manifest.get("course_bar_components"),
             }
         )
     return {
@@ -293,6 +301,24 @@ def detail(plugin_id):
         "api_version": 2,
         "versions": versions,
         "releases": releases,
+    }
+
+
+def install_release(plugin_id, release_id):
+    row = db.session.execute(
+        select(PluginMarketSubmission, PluginMarketVersion)
+        .join(PluginMarketVersion)
+        .where(PluginMarketVersion.plugin_id == plugin_id,
+               PluginMarketVersion.submission_id == release_id, *visible())
+        .limit(1)
+    ).first()
+    if not row:
+        raise not_visible()
+    entry, version = row
+    return {
+        "id": entry.id, "version": entry.tag, "package_version": entry.version,
+        "size": entry.size, "sha256": entry.sha256, "published_at": iso(version.published_at),
+        "download_path": f"/api/v1{PREFIX}/catalog/{plugin_id}/releases/{entry.id}/download",
     }
 
 
@@ -689,7 +715,7 @@ def sync_versions():
         backfill = None
         try:
             asset = refresh_asset(entry)
-            if "icon" not in (entry.manifest or {}):
+            if {"icon", "course_bar_components"} - (entry.manifest or {}).keys():
                 package, sha256 = package_hash(entry.repository, asset)
                 if sha256 != entry.sha256:
                     raise changed()
@@ -709,7 +735,7 @@ def sync_versions():
             row.verified_at = now()
             entry.repository = asset.repository
             entry.source_public = asset.public
-            if backfill is not None and "icon" not in (entry.manifest or {}):
+            if backfill is not None and {"icon", "course_bar_components"} - (entry.manifest or {}).keys():
                 entry.manifest = backfill[0]
                 if backfill[1] is not None and db.session.get(PluginMarketIcon, entry.id) is None:
                     db.session.add(PluginMarketIcon(submission_id=entry.id, data=backfill[1]))

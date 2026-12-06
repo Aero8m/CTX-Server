@@ -1,4 +1,73 @@
 {
+  "$defs": {
+    "PluginInstall": {
+      "additionalProperties": false,
+      "properties": {
+        "plugin_id": {
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$",
+          "title": "Plugin Id",
+          "type": "string"
+        },
+        "release_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Release Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plugin_id",
+        "release_id"
+      ],
+      "title": "PluginInstall",
+      "type": "object"
+    },
+    "PluginInstallPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "download_path": {
+          "title": "Download Path",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "package_version": {
+          "title": "Package Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "size",
+        "sha256",
+        "download_path",
+        "published_at",
+        "id",
+        "package_version"
+      ],
+      "title": "PluginInstallPackage",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -17,7 +86,8 @@
         "activate_cloud",
         "shutdown_system",
         "restart_system",
-        "update_app"
+        "update_app",
+        "install_plugin"
       ],
       "title": "Action",
       "type": "string"
@@ -84,6 +154,28 @@
       ],
       "default": null,
       "title": "Installed Build"
+    },
+    "plugin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PluginInstall"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "plugin_package": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PluginInstallPackage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

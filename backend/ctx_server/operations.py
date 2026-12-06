@@ -9,6 +9,7 @@ from flask import g
 from pydantic import Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select, update
 
+from . import plugin_market
 from .errors import APIError
 from .extensions import db
 from .models import Device, DeviceOperation, DeviceTelemetry, iso, now
@@ -16,12 +17,14 @@ from .schemas import (
     ID,
     Course,
     NativeProfile,
+    PluginId,
     Positive,
     Wire,
     canonical,
     nonblank,
     resolve_profile,
     valid_date,
+    valid_plugin_id,
 )
 from .security import digest, lock_account, lock_device, owned
 from .services import audit
@@ -38,6 +41,7 @@ Action = Literal[
     "shutdown_system",
     "restart_system",
     "update_app",
+    "install_plugin",
 ]
 Status = Literal[
     "pending", "blocked", "applied", "conflict", "expired", "failed", "accepted", "restarting",
@@ -88,6 +92,7 @@ class Telemetry(Wire):
     power_control: bool = False
     boot_id: ID | None = None
     software_update: SoftwareUpdateTelemetry | None = None
+    plugin_install_grant: ID | None = None
 
     @field_validator("calendar", mode="before")
     @classmethod
@@ -109,6 +114,18 @@ class DatePoint(Wire):
     _date = field_validator("date")(valid_date)
 
 
+class PluginInstall(Wire):
+    plugin_id: PluginId
+    release_id: ID
+
+    _plugin_id = field_validator("plugin_id")(valid_plugin_id)
+
+
+class PluginInstallPackage(plugin_market.PluginMarketDownload):
+    id: ID
+    package_version: str
+
+
 class OperationRequest(Wire):
     action: Action
     first: DatePoint | None = None
@@ -117,9 +134,12 @@ class OperationRequest(Wire):
     source_weekday: Annotated[int, Field(ge=1, le=7)] | None = None
     subject: Annotated[str, Field(max_length=100)] = ""
     message: Annotated[str, Field(max_length=1000)] = ""
+    plugin: PluginInstall | None = None
 
     @model_validator(mode="after")
     def check_args(self):
+        if (self.action == "install_plugin") != (self.plugin is not None):
+            raise ValueError("安装插件操作需要选择插件市场发布版本")
         if self.action in SCHEDULE_ACTIONS and self.first is None:
             raise ValueError("请选择目标日期")
         if self.action == "swap" and (
@@ -133,6 +153,9 @@ class OperationRequest(Wire):
         if self.action == "notify":
             nonblank(self.message)
         return self
+
+    def wire_payload(self):
+        return self.model_dump(exclude={"plugin"} if self.plugin is None else None)
 
 
 class SaveOperation(Wire):
@@ -180,6 +203,8 @@ class OperationView(Wire):
     updated_at: str
     target_build: Positive | None = None
     installed_build: Positive | None = None
+    plugin: PluginInstall | None = None
+    plugin_package: PluginInstallPackage | None = None
 
 
 class DeviceOperationsView(Wire):
@@ -189,6 +214,7 @@ class DeviceOperationsView(Wire):
     power_available: bool
     screen_available: bool
     update_available: bool
+    plugin_install_available: bool = False
 
 
 class DeviceTask(OperationView):
@@ -368,12 +394,17 @@ def _ensure_update_idle(device_id):
 def _prepare(device, operation):
     telemetry = db.session.get(DeviceTelemetry, device.id)
     action = operation.action
+    grant = None
     if action in POWER_ACTIONS:
         if not _power_available(device, telemetry):
             raise APIError("power_unavailable", "等待支持电源操作的 Windows 客户端上线", 409)
     elif action == "update_app":
         if reason := _update_unavailable(device, telemetry):
             raise APIError("update_unavailable", reason, 409)
+    elif action == "install_plugin":
+        grant = _plugin_install_grant(device, telemetry)
+        if not grant:
+            raise APIError("plugin_install_unavailable", "等待设备上线并在本机授权静默安装", 409)
     elif telemetry is None:
         raise APIError("unsupported_operation", "等待新版客户端连接并上报设备状态", 409)
     changes, profile_id = [], ""
@@ -392,13 +423,25 @@ def _prepare(device, operation):
             _invalid("目标日期超出可用范围")
         expires_at = datetime.combine(earliest + timedelta(days=1), time.min, zone)
         expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
-    request = operation.model_dump()
+    request = operation.wire_payload()
     body = {"operation": request, "profile_id": profile_id, "changes": changes}
+    if grant:
+        body["plugin_package"] = plugin_market.install_release(operation.plugin.plugin_id, operation.plugin.release_id)
+        body["plugin_install_grant"] = grant
+        expires_at = now() + timedelta(minutes=10)
     preview = {"device": device.id, **body}
-    if action == "update_app":
+    if action in ("update_app", "install_plugin"):
         preview["credential_hash"] = device.credential_hash
     token = digest("operation:" + canonical(preview))
     return body, token, expires_at
+
+
+def _plugin_install_grant(device, telemetry):
+    cutoff = now() - timedelta(seconds=90)
+    if (not device.revoked_at and device.last_seen_at and device.last_seen_at > cutoff
+            and telemetry and telemetry.reported_at > cutoff):
+        return telemetry.snapshot.get("plugin_install_grant")
+    return None
 
 
 def preview(device_id, operation):
@@ -462,6 +505,9 @@ def _view(task):
         for key in ("target_build", "installed_build"):
             if key in task.payload:
                 view[key] = task.payload[key]
+    if view["action"] == "install_plugin":
+        view["plugin"] = task.payload["operation"]["plugin"]
+        view["plugin_package"] = task.payload["plugin_package"]
     return view
 
 
@@ -475,7 +521,7 @@ def enqueue(device_id, request):
         )
     )
     if previous:
-        if previous.payload["operation"] != request.operation.model_dump():
+        if previous.payload["operation"] != request.operation.wire_payload():
             raise APIError("idempotency_conflict", "该请求 ID 已用于另一项操作", 409)
         if request.operation.action == "update_app":
             _expire(device.id)
@@ -483,7 +529,8 @@ def enqueue(device_id, request):
     body, token, expires_at = _prepare(device, request.operation)
     if not secrets.compare_digest(token, request.preview_token):
         message = (
-            "设备连接已变化，请重新预览" if request.operation.action == "update_app" else "设备课表已变化，请重新预览"
+            "设备连接或市场发布已变化，请重新预览"
+            if request.operation.action in ("update_app", "install_plugin") else "设备课表已变化，请重新预览"
         )
         raise APIError("preview_changed", message, 409)
     _expire(device.id)
@@ -539,11 +586,12 @@ def detail(device_id):
         .limit(30)
     )
     return {
-        "telemetry": telemetry.snapshot if telemetry else None,
+        "telemetry": {k: v for k, v in telemetry.snapshot.items() if k != "plugin_install_grant"} if telemetry else None,
         "reported_at": iso(telemetry.reported_at) if telemetry else None,
         "power_available": _power_available(device, telemetry),
         "screen_available": bool(telemetry and telemetry.snapshot.get("screen_snapshots")),
         "update_available": not _update_unavailable(device, telemetry),
+        "plugin_install_available": bool(_plugin_install_grant(device, telemetry)),
         "operations": [_view(task) for task in tasks],
     }
 
@@ -604,13 +652,47 @@ def poll(telemetry):
         queue = queue.where(DeviceOperation.payload["operation"]["action"].as_string().not_in(POWER_ACTIONS))
     if telemetry.software_update is None:
         queue = queue.where(DeviceOperation.payload["operation"]["action"].as_string() != "update_app")
+    action = DeviceOperation.payload["operation"]["action"].as_string()
+    grant = DeviceOperation.payload["plugin_install_grant"].as_string()
+    if telemetry.plugin_install_grant:
+        queue = queue.where((action != "install_plugin") | (grant == telemetry.plugin_install_grant))
+    else:
+        queue = queue.where(action != "install_plugin")
     task = db.session.scalar(queue.order_by(DeviceOperation.updated_at, DeviceOperation.id).limit(1))
     if task and task.dispatched_at is None:
         task.dispatched_at = now()
     return {
-        "task": {**_view(task), **task.payload, "expires_at": iso(task.expires_at)} if task else None,
+        "task": {
+            **_view(task),
+            **{key: task.payload[key] for key in ("operation", "profile_id", "changes")},
+            "expires_at": iso(task.expires_at),
+        } if task else None,
         "screen_enabled": telemetry.screen_snapshots,
     }
+
+
+def authorize_plugin_install(task_id, grant):
+    device = lock_device()
+    task = db.session.scalar(select(DeviceOperation).where(
+        DeviceOperation.id == task_id, DeviceOperation.device_id == device.id,
+    ).with_for_update())
+    if not task or task.payload["operation"]["action"] != "install_plugin":
+        raise APIError("not_found", "插件安装任务不存在", 404)
+    if not task.dispatched_at or task.status not in PENDING or task.expires_at <= now():
+        raise APIError("plugin_install_expired", "安装任务已失效", 409)
+    telemetry = db.session.get(DeviceTelemetry, device.id)
+    if (task.payload["plugin_install_grant"] != grant or not telemetry
+            or telemetry.snapshot.get("plugin_install_grant") != grant):
+        raise APIError("plugin_install_unavailable", "设备静默安装授权已变化", 409)
+    plugin = task.payload["operation"]["plugin"]
+    if plugin_market.install_release(plugin["plugin_id"], plugin["release_id"]) != task.payload["plugin_package"]:
+        raise APIError("preview_changed", "市场发布已变化", 409)
+    task.payload = {**task.payload, "plugin_install_authorized": True}
+    return _view(task)
+
+
+class PluginInstallAuthorization(Wire):
+    grant: ID
 
 
 def _update_result(task, receipt):
@@ -673,6 +755,11 @@ def result(task_id, receipt):
     action = task.payload["operation"]["action"]
     if action == "update_app":
         return _update_result(task, receipt)
+    if action == "install_plugin" and (
+        not task.dispatched_at or receipt.boot_id
+        or (receipt.status == "applied" and not task.payload.get("plugin_install_authorized"))
+    ):
+        raise APIError("invalid_receipt", "安装任务未领取或尚未获准执行", 422)
     if receipt.status in ("updating", "up_to_date") or receipt.target_build is not None:
         raise APIError("invalid_receipt", "该回执仅适用于远程更新任务", 422)
     if receipt.status == "accepted":

@@ -29,6 +29,7 @@ const error = ref(''),
 const items = [
   { id: 'appearance', label: '外观', icon: 'brush' },
   { id: 'coursebar', label: '课程条', icon: 'switch' },
+  { id: 'reminders', label: '全局提醒', icon: 'timer' },
   { id: 'countdown', label: '桌面倒计时', icon: 'timer' },
   { id: 'windows', label: '窗口拦截', icon: 'shield' },
   { id: 'plugins', label: '插件', icon: 'plugin' },
@@ -41,7 +42,7 @@ function apply(resource?: Resource) {
   if (resource && (resource.kind !== 'display_config' || !resource.content))
     throw new Error('该资源不是可编辑的客户端配置')
   const version = resource?.content?.schema_version
-  if (version !== undefined && version !== 1 && version !== 2 && version !== 4)
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 4 && version !== 5)
     throw new Error('此配置的格式已停用。可在「我的配置」下载原始 JSON，或新建配置。')
   selected.value = resource
   name.value = resource?.name || '新的配置'
@@ -61,6 +62,12 @@ async function save(publish = false) {
   if (busy.value) return
   if (!name.value.trim()) {
     error.value = '请填写配置名称'
+    return
+  }
+  const reminder = config.value.reminderConfig
+  if (reminder && [reminder.startedText, reminder.endedText, reminder.soonText].some((value) => !value?.trim())) {
+    section.value = 'reminders'
+    error.value = '三种提醒文案均需填写。'
     return
   }
   const invalidRule =

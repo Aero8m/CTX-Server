@@ -1,0 +1,15 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "grant": {
+      "pattern": "^[a-f0-9]{32}$",
+      "title": "Grant",
+      "type": "string"
+    }
+  },
+  "required": [
+    "grant"
+  ],
+  "title": "PluginInstallAuthorization",
+  "type": "object"
+}

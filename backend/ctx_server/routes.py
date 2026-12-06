@@ -491,7 +491,8 @@ def version_content(object_id):
         if version.kind == "display_config":
             formats = (device.supported_formats or {}).get("display_config", [])
             if version.format_version not in service.DISPLAY_FORMATS or (
-                version.format_version == service.DISPLAY_UPDATE_FORMAT and version.format_version not in formats
+                version.format_version >= service.DISPLAY_UPDATE_FORMAT
+                and not service.display_required_formats(version.format_version, version.payload).issubset(formats)
             ):
                 raise APIError("unsupported_format", "设备不支持此展示配置版本", 422)
     else:
@@ -561,6 +562,12 @@ def poll_operation():
 @device_required
 def operation_result(object_id):
     return ok(ops.result(object_id, body(ops.OperationResult)))
+
+
+@api.post("/device/operations/<object_id>/authorize-plugin-install")
+@device_required
+def authorize_plugin_install(object_id):
+    return ok(ops.authorize_plugin_install(object_id, body(ops.PluginInstallAuthorization).grant))
 
 
 @api.post("/devices/<object_id>/screen")

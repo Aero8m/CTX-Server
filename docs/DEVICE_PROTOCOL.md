@@ -150,6 +150,13 @@ Qt 会先保存待用凭证，收到成功响应后再切换。如果返回原�
 - 支持远程更新的 Qt 客户端在校验安装包后重发同一条 `updating` 回执，确认任务仍可执行后才启动安装。安装后，新进程先轮询并上报更换后的 `instance_id` 与当前 Build，再回报 `applied`。当前 Build 须达到目标。遇到未保存内容、授权取消或安装失败时回报 `failed` 和原因。开始后 30 分钟内未确认结果则记为超时未确认。客户端可重发相同回执。已过期任务的回执返回过期状态。
 - 支持自动更新配置的设备通过 `supported_formats.display_config` 声明 v4。自动更新开关随展示配置的发布与回滚生效，设备回报 `automatic_updates` 表示实际值。手动远程更新独立于该开关。Qt 端支持范围为具备 Autobuild 更新能力的 Windows x64 安装版。也可用 Python 模拟设备验证集控协议。
 
+### 全局提醒、课程条插件组件与静默安装
+
+- 支持全局提醒和插件组件的客户端声明 `supported_formats.display_config` 含 5。v5 含 `automaticUpdates` 时设备还须声明 v4。存在未保存的全局提醒文案时，设备对含提醒分区的分配回报 `blocked/local_edit`，编辑结束后重试。
+- 同步响应包含 `qt_plugin_install: true` 时，设备可以在任务轮询中上报 `plugin_install_grant`。这是本机开启静默安装时生成的 32 位小写十六进制授权标识。撤回或重新配对后旧标识停止使用，服务端只向仍上报任务原授权标识的设备派发安装。
+- 管理员通过现有任务接口预览、提交 `{"action":"install_plugin","plugin":{"plugin_id":"org.example.clock","release_id":"…"}}`。设备同步及授权上报须在最近 90 秒内。任务有效期为 10 分钟，预览固定设备、授权标识及市场包元数据。设备按 `plugin_package` 的发布路径、版本、大小及 SHA-256 下载并校验。
+- 设备在安装事务前用设备凭证调用 `POST /api/v1/device/operations/{id}/authorize-plugin-install`，正文为 `{"grant":"…"}`。服务端再次检查任务、授权和市场发布。设备持久化安装进度并发送原有任务回执。相同包可重复确认，已有其他包时回报 `conflict`，本地插件操作暂忙时回报 `blocked`。
+
 ## 设备截屏
 
 管理员在设备详情点击「查看当前截屏」。有多台显示器时，可先选择要查看的显示器。支持截屏的 Windows 客户端通过 `qt_screen_snapshots` 协商功能，并在运行状态中上报 `screen_snapshots`。设备领取请求后使用 Windows Graphics Capture 采集一张图片，并在上传前关闭采集，保留 Windows 原生采集标识。JPEG 保持屏幕原始宽高比，最高 1920×1080、2 MiB。

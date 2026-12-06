@@ -394,6 +394,15 @@ def package_metadata(package):
         "icon": icon_name,
         "icon_image": icon_png is not None,
         "permissions": permissions,
+        "course_bar_components": [
+            {
+                "id": component["id"],
+                "name": component["name"][:128],
+                "preview_text": component.get("previewText", "")[:160]
+                if isinstance(component.get("previewText"), str) else "",
+            }
+            for component in manifest.get("contributions", {}).get("courseBarComponents", [])
+        ],
         "manifest_version": 3,
         "api_version": 2,
     }

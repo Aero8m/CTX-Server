@@ -26,6 +26,22 @@ describe('display configuration', () => {
     delete config.automaticUpdates
     expect(prepareDisplay(config)).not.toHaveProperty('automaticUpdates')
   })
+  it('keeps v5 instance parameters and reminder defaults with automatic updates', () => {
+    const config = defaultDisplay()
+    const component = makeComponent('org.example.clock/display')
+    component.settings = { label: '值日', visible: false }
+    config.courseBarConfig.components.push(component)
+    config.reminderConfig = { enable: false, advanceMinutes: 12 }
+    config.automaticUpdates = false
+    const draft = prepareDisplay(config)
+    expect(draft.schema_version).toBe(5)
+    expect(draft.reminderConfig).toMatchObject({ enable: false, advanceMinutes: 12, classStarted: true })
+    expect(draft.courseBarConfig.components.at(-1)).toEqual(component)
+    delete draft.reminderConfig
+    expect(prepareDisplay(draft).schema_version).toBe(5)
+    draft.courseBarConfig.components.pop()
+    expect(prepareDisplay(draft).schema_version).toBe(4)
+  })
   it('keeps component identities while reordering and does not move outside bounds', () => {
     const config = defaultDisplay(),
       before = config.courseBarConfig.components.map((c) => c.instanceId)

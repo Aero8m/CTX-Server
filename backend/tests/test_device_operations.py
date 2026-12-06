@@ -4,12 +4,13 @@ from copy import deepcopy
 from datetime import timedelta
 
 from conftest import DISPLAY, PROFILE, Browser, device_post, unpack
+from PIL import Image
+
 from ctx_server import services
 from ctx_server.extensions import db
 from ctx_server.models import Device, DeviceOperation, ScreenSession, now
 from ctx_server.schemas import canonical
 from ctx_server.screens import _frame_path
-from PIL import Image
 
 
 def submit(owner, device, operation):
@@ -25,6 +26,51 @@ def submit(owner, device, operation):
 
 def update_telemetry(build, instance):
     return {"software_update": {"build_number": build, "instance_id": instance, "automatic_updates": False}}
+
+
+def test_display_v5_filters_formats_and_preserves_package_layout_on_rollback(owner, client):
+    supported, secret, _ = owner.pair()
+    no_updater, no_updater_secret, _ = owner.pair()
+    legacy, legacy_secret, _ = owner.pair()
+    for token, formats in ((secret, [1, 2, 4, 5]), (no_updater_secret, [1, 2, 5]), (legacy_secret, [1, 2, 4])):
+        unpack(device_post(client, token, "sync", {"supported_formats": {"display_config": formats}}))
+    component = {
+        "typeId": "org.example.clock/display", "instanceId": "clock",
+        "settings": {"label": "值日", "visible": True},
+    }
+    layout = {"components": [component]}
+    content = DISPLAY | {"schema_version": 5, "courseBarConfig": layout, "reminderConfig": {"advanceMinutes": 1439}}
+    for patch in (
+        {"schema_version": 4}, {"reminderConfig": None}, {"reminderConfig": {"advanceMinutes": 0}},
+        {"courseBarConfig": {"components": [component | {"settings": []}]}},
+        {"courseBarConfig": {"components": [component | {"typeId": "org.con/display"}]}},
+    ):
+        assert owner.post("/resources/validate", {"kind": "display_config", "content": content | patch}).status_code == 422
+    without_reminder = owner.resource("display_config", DISPLAY | {"schema_version": 5, "courseBarConfig": layout})
+    assert "reminderConfig" not in without_reminder["content"]
+    only_v5 = owner.resource("display_config", content)
+    v5_with_updater = owner.resource("display_config", content | {"automaticUpdates": False})
+    chooser = {"device_ids": [supported, no_updater, legacy]}
+    for draft, expected in ((only_v5, {supported, no_updater}), (v5_with_updater, {supported})):
+        preview = unpack(owner.post("/releases/preview", chooser | {
+            "resources": [{"id": draft["id"], "revision": draft["revision"]}],
+        }))
+        assert {device["id"] for device in preview["devices"]} == expected
+    release, _, _ = owner.release([v5_with_updater], [supported])
+    version = release["versions"][0]
+    assert unpack(device_post(client, secret, "sync", {
+        "supported_formats": {"display_config": [5]},
+    }))["channels"]["display_config"]["compatible"] is False
+    content_path = f"/api/v1/versions/{version['id']}/content"
+    assert client.get(content_path, headers={"Authorization": "Bearer " + secret}).status_code == 422
+    unpack(device_post(client, secret, "sync", {"supported_formats": {"display_config": [4, 5]}}))
+    rollback = f"/releases/{release['id']}/rollback"
+    preview = unpack(owner.post(rollback + "/preview", chooser))
+    assert {device["id"] for device in preview["devices"]} == {supported}
+    restored = unpack(owner.post(rollback, chooser, **{
+        "X-Preview-Token": preview["preview_token"], "Idempotency-Key": secrets.token_hex(16),
+    }), 201)
+    assert restored["versions"][0]["sha256"] == version["sha256"]
 
 
 def test_remote_update_targets_idempotency_and_restarted_build(app, owner, client):

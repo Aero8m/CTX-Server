@@ -17,6 +17,9 @@ ID = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 Kind = Literal["profile", "display_config"]
 Positive = Annotated[int, Field(ge=1, le=2147483647)]
 Text = Annotated[str, Field(max_length=1000)]
+PLUGIN_ID_PATTERN = r"[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+"
+CONTRIBUTION_ID_PATTERN = r"[a-zA-Z][a-zA-Z0-9_-]{0,63}"
+PluginId = Annotated[str, Field(max_length=128, pattern=f"^{PLUGIN_ID_PATTERN}$")]
 
 
 class Wire(BaseModel):
@@ -26,6 +29,14 @@ class Wire(BaseModel):
 def nonblank(value):
     if not value.strip():
         raise ValueError("不能为空白文本")
+    return value
+
+
+def valid_plugin_id(value):
+    if len(value) > 128 or not re.fullmatch(PLUGIN_ID_PATTERN, value):
+        raise ValueError("插件 ID 必须与客户端清单一致，例如 org.example.clock")
+    if any(re.fullmatch(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", part) for part in value.split(".")):
+        raise ValueError("插件 ID 包含保留名称")
     return value
 
 
@@ -196,8 +207,12 @@ class NativeProfile(Wire):
         return value
 
 
+BuiltinComponent = Literal["builtin/date", "builtin/courseView", "builtin/countdown", "builtin/textTip"]
+PluginComponent = Annotated[str, Field(max_length=193, pattern=f"^{PLUGIN_ID_PATTERN}/{CONTRIBUTION_ID_PATTERN}$")]
+
+
 class Component(Wire):
-    typeId: Literal["builtin/date", "builtin/courseView", "builtin/countdown", "builtin/textTip"]
+    typeId: BuiltinComponent | PluginComponent
     instanceId: Annotated[str, Field(min_length=1, max_length=128)]
     enabled: bool = True
     settings: dict = Field(default_factory=dict)
@@ -206,8 +221,11 @@ class Component(Wire):
 
     @model_validator(mode="after")
     def settings_allowed(self):
-        if self.settings:
-            raise ValueError("首版内置组件 settings 必须为空对象")
+        if self.typeId.startswith("builtin/"):
+            if self.settings:
+                raise ValueError("内置组件 settings 必须为空对象")
+        else:
+            valid_plugin_id(self.typeId.split("/", 1)[0])
         if self.text is not None and self.typeId != "builtin/textTip":
             raise ValueError("仅文本提示组件支持 text")
         if self.courseSpacing is not None and self.typeId != "builtin/courseView":
@@ -281,21 +299,32 @@ class PluginPreferences(Wire):
     @classmethod
     def plugin_ids(cls, value):
         for plugin_id in value:
-            if len(plugin_id) > 128 or not re.fullmatch(r"[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+", plugin_id):
-                raise ValueError("插件 ID 必须与客户端清单一致，例如 org.example.clock")
-            if any(re.fullmatch(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])", part) for part in plugin_id.split(".")):
-                raise ValueError("插件 ID 包含保留名称")
+            valid_plugin_id(plugin_id)
         return value
 
 
+class ReminderConfig(Wire):
+    enable: bool = True
+    classStarted: bool = True
+    classEnded: bool = True
+    startingSoon: bool = True
+    advanceMinutes: Annotated[int, Field(ge=1, le=1439)] = 2
+    startedText: str = "{科目} 已经上课，请回到座位"
+    endedText: str = "{科目} 已经下课，请做好下节课上课准备"
+    soonText: str = "{科目} 即将上课，请做好上课准备"
+
+    _nonblank = field_validator("startedText", "endedText", "soonText")(nonblank)
+
+
 class DisplayConfig(Wire):
-    schema_version: Literal[1, 2, 4] = 1
+    schema_version: Literal[1, 2, 4, 5] = 1
     courseBarConfig: CourseBar
     appearanceConfig: Appearance = Field(default_factory=Appearance)
     desktopCountdownConfig: Countdown = Field(default_factory=Countdown)
     windowInterceptionConfig: WindowInterception | None = None
     pluginConfig: PluginPreferences | None = None
     automaticUpdates: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    reminderConfig: ReminderConfig | SkipJsonSchema[None] = Field(default_factory=lambda: None)
 
     _strict_version = field_validator("schema_version", mode="before")(NativeProfile.strict_version.__func__)
 
@@ -303,11 +332,16 @@ class DisplayConfig(Wire):
     def version_sections(self):
         sections = {"windowInterceptionConfig", "pluginConfig"}
         if self.schema_version == 1 and sections & self.model_fields_set:
-            raise ValueError("窗口拦截与插件偏好需要 schema_version 2 或 4")
+            raise ValueError("窗口拦截与插件偏好需要 schema_version 2、4 或 5")
+        if self.schema_version != 5 and (
+            "reminderConfig" in self.model_fields_set
+            or any(not item.typeId.startswith("builtin/") for item in self.courseBarConfig.components)
+        ):
+            raise ValueError("全局提醒和插件组件需要 schema_version 5")
         if "automaticUpdates" in self.model_fields_set:
-            if self.schema_version != 4:
-                raise ValueError("自动更新设置需要 schema_version 4")
-            sections.add("automaticUpdates")
+            if self.schema_version not in (4, 5):
+                raise ValueError("自动更新设置需要 schema_version 4 或 5")
+        sections.update(("automaticUpdates", "reminderConfig"))
         if any(getattr(self, name) is None for name in sections & self.model_fields_set):
             raise ValueError("不管理的配置分区应省略，不能为 null")
         return self

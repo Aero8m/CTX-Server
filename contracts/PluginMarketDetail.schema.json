@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "MarketComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "preview_text": {
+          "title": "Preview Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "preview_text"
+      ],
+      "title": "MarketComponent",
+      "type": "object"
+    },
     "PluginMarketDownload": {
       "additionalProperties": false,
       "properties": {
@@ -64,6 +88,21 @@
         "package_version": {
           "title": "Package Version",
           "type": "string"
+        },
+        "course_bar_components": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/MarketComponent"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Course Bar Components"
         }
       },
       "required": [

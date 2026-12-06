@@ -2836,6 +2836,69 @@
         ]
       }
     },
+    "/device/operations/{object_id}/authorize-plugin-install": {
+      "post": {
+        "summary": "再次核对设备授权和市场版本",
+        "operationId": "post_device_operations_object_id_authorize-plugin-install",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OperationView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginInstallAuthorization"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ]
+      }
+    },
     "/devices/{object_id}/screen": {
       "post": {
         "summary": "请求设备截屏",
@@ -4400,6 +4463,28 @@
         "title": "DatePoint",
         "type": "object"
       },
+      "PluginInstall": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin_id": {
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$",
+            "title": "Plugin Id",
+            "type": "string"
+          },
+          "release_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Release Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin_id",
+          "release_id"
+        ],
+        "title": "PluginInstall",
+        "type": "object"
+      },
       "OperationRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4415,7 +4500,8 @@
               "activate_cloud",
               "shutdown_system",
               "restart_system",
-              "update_app"
+              "update_app",
+              "install_plugin"
             ],
             "title": "Action",
             "type": "string"
@@ -4473,6 +4559,17 @@
             "maxLength": 1000,
             "title": "Message",
             "type": "string"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginInstall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -5105,6 +5202,19 @@
               }
             ],
             "default": null
+          },
+          "plugin_install_grant": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plugin Install Grant"
           }
         },
         "title": "Telemetry",
@@ -5165,6 +5275,21 @@
           "status"
         ],
         "title": "OperationResult",
+        "type": "object"
+      },
+      "PluginInstallAuthorization": {
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Grant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "title": "PluginInstallAuthorization",
         "type": "object"
       },
       "ScreenOpen": {
@@ -5270,14 +5395,23 @@
         "additionalProperties": false,
         "properties": {
           "typeId": {
-            "enum": [
-              "builtin/date",
-              "builtin/courseView",
-              "builtin/countdown",
-              "builtin/textTip"
+            "anyOf": [
+              {
+                "enum": [
+                  "builtin/date",
+                  "builtin/courseView",
+                  "builtin/countdown",
+                  "builtin/textTip"
+                ],
+                "type": "string"
+              },
+              {
+                "maxLength": 193,
+                "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+/[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                "type": "string"
+              }
             ],
-            "title": "Typeid",
-            "type": "string"
+            "title": "Typeid"
           },
           "instanceId": {
             "maxLength": 128,
@@ -5460,6 +5594,55 @@
         "title": "PluginPreferences",
         "type": "object"
       },
+      "ReminderConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enable": {
+            "default": true,
+            "title": "Enable",
+            "type": "boolean"
+          },
+          "classStarted": {
+            "default": true,
+            "title": "Classstarted",
+            "type": "boolean"
+          },
+          "classEnded": {
+            "default": true,
+            "title": "Classended",
+            "type": "boolean"
+          },
+          "startingSoon": {
+            "default": true,
+            "title": "Startingsoon",
+            "type": "boolean"
+          },
+          "advanceMinutes": {
+            "default": 2,
+            "maximum": 1439,
+            "minimum": 1,
+            "title": "Advanceminutes",
+            "type": "integer"
+          },
+          "startedText": {
+            "default": "{科目} 已经上课，请回到座位",
+            "title": "Startedtext",
+            "type": "string"
+          },
+          "endedText": {
+            "default": "{科目} 已经下课，请做好下节课上课准备",
+            "title": "Endedtext",
+            "type": "string"
+          },
+          "soonText": {
+            "default": "{科目} 即将上课，请做好上课准备",
+            "title": "Soontext",
+            "type": "string"
+          }
+        },
+        "title": "ReminderConfig",
+        "type": "object"
+      },
       "WindowInterception": {
         "additionalProperties": false,
         "properties": {
@@ -5520,7 +5703,8 @@
             "enum": [
               1,
               2,
-              4
+              4,
+              5
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -5559,6 +5743,10 @@
           "automaticUpdates": {
             "title": "Automaticupdates",
             "type": "boolean"
+          },
+          "reminderConfig": {
+            "$ref": "#/components/schemas/ReminderConfig",
+            "title": "Reminderconfig"
           }
         },
         "required": [
@@ -6254,6 +6442,11 @@
             "default": false,
             "title": "Qt Update",
             "type": "boolean"
+          },
+          "qt_plugin_install": {
+            "default": false,
+            "title": "Qt Plugin Install",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6819,7 +7012,8 @@
               "activate_cloud",
               "shutdown_system",
               "restart_system",
-              "update_app"
+              "update_app",
+              "install_plugin"
             ],
             "title": "Action",
             "type": "string"
@@ -6886,6 +7080,28 @@
             ],
             "default": null,
             "title": "Installed Build"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginInstall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "plugin_package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginInstallPackage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -6898,6 +7114,51 @@
           "updated_at"
         ],
         "title": "OperationView",
+        "type": "object"
+      },
+      "PluginInstallPackage": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "download_path": {
+            "title": "Download Path",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "package_version": {
+            "title": "Package Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "size",
+          "sha256",
+          "download_path",
+          "published_at",
+          "id",
+          "package_version"
+        ],
+        "title": "PluginInstallPackage",
         "type": "object"
       },
       "DeviceOperationsView": {
@@ -6941,6 +7202,11 @@
           },
           "update_available": {
             "title": "Update Available",
+            "type": "boolean"
+          },
+          "plugin_install_available": {
+            "default": false,
+            "title": "Plugin Install Available",
             "type": "boolean"
           }
         },
@@ -7073,7 +7339,8 @@
               "activate_cloud",
               "shutdown_system",
               "restart_system",
-              "update_app"
+              "update_app",
+              "install_plugin"
             ],
             "title": "Action",
             "type": "string"
@@ -7140,6 +7407,28 @@
             ],
             "default": null,
             "title": "Installed Build"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginInstall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "plugin_package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginInstallPackage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "operation": {
             "$ref": "#/components/schemas/OperationRequest"
@@ -7364,6 +7653,30 @@
         "title": "PluginMarketCatalogView",
         "type": "object"
       },
+      "MarketComponent": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preview_text": {
+            "title": "Preview Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "preview_text"
+        ],
+        "title": "MarketComponent",
+        "type": "object"
+      },
       "PluginMarketDownload": {
         "additionalProperties": false,
         "properties": {
@@ -7428,6 +7741,21 @@
           "package_version": {
             "title": "Package Version",
             "type": "string"
+          },
+          "course_bar_components": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MarketComponent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Bar Components"
           }
         },
         "required": [

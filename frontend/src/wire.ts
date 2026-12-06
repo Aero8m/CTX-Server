@@ -72,6 +72,8 @@ export type FieldReason = string
 export type FieldDate = string
 export type FieldWeekId = string
 export type FieldPeriod = number | null
+export type FieldPluginId = string
+export type FieldReleaseId = string
 export type FieldAction =
   | 'reschedule'
   | 'clear'
@@ -84,6 +86,7 @@ export type FieldAction =
   | 'shutdown_system'
   | 'restart_system'
   | 'update_app'
+  | 'install_plugin'
 export type FieldSourceWeek = string
 export type FieldSourceWeekday = number | null
 export type FieldSubject = string
@@ -194,11 +197,13 @@ export type FieldScreenFrames = boolean
 export type FieldScreenSnapshots = boolean
 export type FieldPowerControl = boolean
 export type FieldBootId = string | null
+export type FieldPluginInstallGrant = string | null
 export type FieldStatus =
   'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'updating' | 'up_to_date'
 export type FieldReason1 = string
 export type FieldBootId1 = string | null
 export type FieldTargetBuild = number | null
+export type FieldGrant = string
 export type FieldMonitor = string
 export type FieldReason2 = 'desktop_unavailable' | 'monitor_unavailable' | 'capture_failed' | 'upload_failed'
 export type FieldRepository = string
@@ -206,7 +211,7 @@ export type FieldReason3 = string
 export type FieldThemecolor = string
 export type FieldThememode = 'system' | 'light' | 'dark'
 export type FieldWindoweffect = 'normal' | 'elaMica' | 'mica' | 'micaAlt' | 'acrylic' | 'dwmBlur'
-export type FieldTypeid = 'builtin/date' | 'builtin/courseView' | 'builtin/countdown' | 'builtin/textTip'
+export type FieldTypeid = ('builtin/date' | 'builtin/courseView' | 'builtin/countdown' | 'builtin/textTip') | string
 export type FieldInstanceid = string
 export type FieldEnabled1 = boolean
 export type FieldText1 = string | null
@@ -228,6 +233,14 @@ export type FieldComponentspacing = number
  */
 export type FieldComponents = Component[]
 export type FieldEnabled2 = boolean
+export type FieldEnable2 = boolean
+export type FieldClassstarted = boolean
+export type FieldClassended = boolean
+export type FieldStartingsoon = boolean
+export type FieldAdvanceminutes = number
+export type FieldStartedtext = string
+export type FieldEndedtext = string
+export type FieldSoontext = string
 export type FieldExepath = string
 export type FieldClassname = string
 export type FieldTitlecontains = string
@@ -236,7 +249,7 @@ export type FieldEnabled3 = boolean
  * @maxItems 256
  */
 export type FieldRules = WindowInterceptionRule[]
-export type FieldSchemaVersion = 1 | 2 | 4
+export type FieldSchemaVersion = 1 | 2 | 4 | 5
 export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
 export type FieldUsername1 = string
@@ -324,6 +337,7 @@ export type FieldSyncAfterSeconds = number
 export type FieldQtPower = boolean
 export type FieldQtScreenSnapshots = boolean
 export type FieldQtUpdate = boolean
+export type FieldQtPluginInstall = boolean
 export type FieldId12 = string
 export type FieldName15 = string
 export type FieldReason8 = 'unknown_capabilities' | 'unsupported_format'
@@ -394,6 +408,7 @@ export type FieldAction1 =
   | 'shutdown_system'
   | 'restart_system'
   | 'update_app'
+  | 'install_plugin'
 export type FieldStatus5 =
   | 'pending'
   | 'blocked'
@@ -411,11 +426,19 @@ export type FieldCreatedAt7 = string
 export type FieldUpdatedAt1 = string
 export type FieldTargetBuild1 = number | null
 export type FieldInstalledBuild = number | null
+export type FieldVersion1 = string
+export type FieldSize = number
+export type FieldSha2563 = string
+export type FieldDownloadPath = string
+export type FieldPublishedAt = string
+export type FieldId17 = string
+export type FieldPackageVersion = string
 export type FieldReportedAt = string | null
 export type FieldOperations = OperationView[]
 export type FieldPowerAvailable = boolean
 export type FieldScreenAvailable = boolean
 export type FieldUpdateAvailable = boolean
+export type FieldPluginInstallAvailable = boolean
 export type FieldSpecial1 = boolean
 export type FieldSourceId = string
 export type FieldSourceWeekday1 = number
@@ -427,7 +450,7 @@ export type FieldWeekId1 = string
 export type FieldPreviewToken2 = string
 export type FieldProfileId1 = string
 export type FieldChanges = DateChange[]
-export type FieldId17 = string
+export type FieldId18 = string
 export type FieldAction2 =
   | 'reschedule'
   | 'clear'
@@ -440,6 +463,7 @@ export type FieldAction2 =
   | 'shutdown_system'
   | 'restart_system'
   | 'update_app'
+  | 'install_plugin'
 export type FieldStatus6 =
   | 'pending'
   | 'blocked'
@@ -461,15 +485,15 @@ export type FieldProfileId2 = string
 export type FieldChanges1 = DateChange[]
 export type FieldExpiresAt2 = string
 export type FieldScreenEnabled = boolean
-export type FieldId18 = string
+export type FieldId19 = string
 export type FieldMonitor1 = string
 export type FieldClosed = boolean
 export type FieldReason11 = string
-export type FieldId19 = string
+export type FieldId20 = string
 export type FieldMonitor2 = string
-export type FieldPluginId = string
+export type FieldPluginId1 = string
 export type FieldName20 = string
-export type FieldVersion1 = string
+export type FieldVersion2 = string
 export type FieldReleaseVersion = string
 export type FieldAuthor = string
 export type FieldDescription = string
@@ -479,21 +503,25 @@ export type FieldItems1 = PluginMarketListing[]
 export type FieldTotal1 = number
 export type FieldPage1 = number
 export type FieldPageSize1 = number
-export type FieldVersion2 = string
-export type FieldSize = number
-export type FieldSha2563 = string
-export type FieldDownloadPath = string
-export type FieldPublishedAt = string
+export type FieldId21 = string
+export type FieldName21 = string
+export type FieldPreviewText = string
 export type FieldVersion3 = string
 export type FieldSize1 = number
 export type FieldSha2564 = string
 export type FieldDownloadPath1 = string
 export type FieldPublishedAt1 = string
-export type FieldId20 = string
-export type FieldPackageVersion = string
-export type FieldPluginId1 = string
-export type FieldName21 = string
 export type FieldVersion4 = string
+export type FieldSize2 = number
+export type FieldSha2565 = string
+export type FieldDownloadPath2 = string
+export type FieldPublishedAt2 = string
+export type FieldId22 = string
+export type FieldPackageVersion1 = string
+export type FieldCourseBarComponents = MarketComponent[] | null
+export type FieldPluginId2 = string
+export type FieldName22 = string
+export type FieldVersion5 = string
 export type FieldReleaseVersion1 = string
 export type FieldAuthor1 = string
 export type FieldDescription1 = string
@@ -503,19 +531,19 @@ export type FieldManifestVersion = 3
 export type FieldApiVersion = 2
 export type FieldVersions2 = PluginMarketDownload[]
 export type FieldReleases = PluginMarketReleaseDownload[]
-export type FieldId21 = string
+export type FieldId23 = string
 export type FieldRepository1 = string
 export type FieldTag = string
 export type FieldAsset = string
-export type FieldPluginId2 = string
-export type FieldVersion5 = string
-export type FieldName22 = string
+export type FieldPluginId3 = string
+export type FieldVersion6 = string
+export type FieldName23 = string
 export type FieldIcon2 = string | null
 export type FieldIconPath2 = string | null
 export type FieldStatus7 = 'approved' | 'withdrawn'
 export type FieldReason12 = string | null
 export type FieldReleaseUrl = string
-export type FieldSha2565 = string
+export type FieldSha2566 = string
 export type FieldCreatedAt9 = string
 export type FieldOwnerUsername = string | null
 export type FieldItems2 = PluginMarketSubmissionView[]
@@ -541,6 +569,7 @@ export interface WireContracts {
   SyncRequest?: SyncRequest
   ReceiptRequest?: ReceiptRequest
   DatePoint?: DatePoint
+  PluginInstall?: PluginInstall
   OperationRequest?: OperationRequest
   SaveOperation?: SaveOperation
   BuildInfo?: BuildInfo
@@ -559,6 +588,7 @@ export interface WireContracts {
   WeekSchedule?: WeekSchedule
   Telemetry?: Telemetry
   OperationResult?: OperationResult
+  PluginInstallAuthorization?: PluginInstallAuthorization
   ScreenOpen?: ScreenOpen
   ScreenDeviceStop?: ScreenDeviceStop
   PluginMarketSubmit?: PluginMarketSubmit
@@ -569,6 +599,7 @@ export interface WireContracts {
   CourseBar?: CourseBar
   PluginPreference?: PluginPreference
   PluginPreferences?: PluginPreferences
+  ReminderConfig?: ReminderConfig
   WindowInterception?: WindowInterception
   WindowInterceptionRule?: WindowInterceptionRule
   DisplayConfig?: DisplayConfig
@@ -601,6 +632,7 @@ export interface WireContracts {
   ErrorView?: ErrorView
   Paged?: Paged
   OperationView?: OperationView
+  PluginInstallPackage?: PluginInstallPackage
   DeviceOperationsView?: DeviceOperationsView
   CalendarDay?: CalendarDay
   DateChange?: DateChange
@@ -612,6 +644,7 @@ export interface WireContracts {
   ScreenPollView?: ScreenPollView
   PluginMarketListing?: PluginMarketListing
   PluginMarketCatalogView?: PluginMarketCatalogView
+  MarketComponent?: MarketComponent
   PluginMarketDownload?: PluginMarketDownload
   PluginMarketReleaseDownload?: PluginMarketReleaseDownload
   PluginMarketDetail?: PluginMarketDetail
@@ -713,6 +746,10 @@ export interface DatePoint {
   week_id?: FieldWeekId
   period?: FieldPeriod
 }
+export interface PluginInstall {
+  plugin_id: FieldPluginId
+  release_id: FieldReleaseId
+}
 export interface OperationRequest {
   action: FieldAction
   first?: DatePoint | null
@@ -721,6 +758,7 @@ export interface OperationRequest {
   source_weekday?: FieldSourceWeekday
   subject?: FieldSubject
   message?: FieldMessage
+  plugin?: PluginInstall | null
 }
 export interface SaveOperation {
   request_id: FieldRequestId
@@ -824,12 +862,16 @@ export interface Telemetry {
   power_control?: FieldPowerControl
   boot_id?: FieldBootId
   software_update?: SoftwareUpdateTelemetry | null
+  plugin_install_grant?: FieldPluginInstallGrant
 }
 export interface OperationResult {
   status: FieldStatus
   reason?: FieldReason1
   boot_id?: FieldBootId1
   target_build?: FieldTargetBuild
+}
+export interface PluginInstallAuthorization {
+  grant: FieldGrant
 }
 export interface ScreenOpen {
   monitor: FieldMonitor
@@ -885,6 +927,16 @@ export interface PluginPreferences {
 export interface FieldPlugins1 {
   [k: string]: PluginPreference
 }
+export interface ReminderConfig {
+  enable?: FieldEnable2
+  classStarted?: FieldClassstarted
+  classEnded?: FieldClassended
+  startingSoon?: FieldStartingsoon
+  advanceMinutes?: FieldAdvanceminutes
+  startedText?: FieldStartedtext
+  endedText?: FieldEndedtext
+  soonText?: FieldSoontext
+}
 export interface WindowInterception {
   rules: FieldRules
 }
@@ -902,6 +954,17 @@ export interface DisplayConfig {
   windowInterceptionConfig?: WindowInterception | null
   pluginConfig?: PluginPreferences | null
   automaticUpdates?: FieldAutomaticupdates
+  reminderConfig?: ReminderConfig1
+}
+export interface ReminderConfig1 {
+  enable?: FieldEnable2
+  classStarted?: FieldClassstarted
+  classEnded?: FieldClassended
+  startingSoon?: FieldStartingsoon
+  advanceMinutes?: FieldAdvanceminutes
+  startedText?: FieldStartedtext
+  endedText?: FieldEndedtext
+  soonText?: FieldSoontext
 }
 export interface AccountView {
   id: FieldId5
@@ -1009,6 +1072,7 @@ export interface SyncView {
   qt_power?: FieldQtPower
   qt_screen_snapshots?: FieldQtScreenSnapshots
   qt_update?: FieldQtUpdate
+  qt_plugin_install?: FieldQtPluginInstall
 }
 export interface FieldChannels1 {
   [k: string]: SyncTarget | null
@@ -1115,6 +1179,17 @@ export interface OperationView {
   updated_at: FieldUpdatedAt1
   target_build?: FieldTargetBuild1
   installed_build?: FieldInstalledBuild
+  plugin?: PluginInstall | null
+  plugin_package?: PluginInstallPackage | null
+}
+export interface PluginInstallPackage {
+  version: FieldVersion1
+  size: FieldSize
+  sha256: FieldSha2563
+  download_path: FieldDownloadPath
+  published_at: FieldPublishedAt
+  id: FieldId17
+  package_version: FieldPackageVersion
 }
 export interface DeviceOperationsView {
   telemetry: Telemetry | null
@@ -1123,6 +1198,7 @@ export interface DeviceOperationsView {
   power_available: FieldPowerAvailable
   screen_available: FieldScreenAvailable
   update_available: FieldUpdateAvailable
+  plugin_install_available?: FieldPluginInstallAvailable
 }
 export interface CalendarDay {
   special: FieldSpecial1
@@ -1144,7 +1220,7 @@ export interface OperationPreview {
   changes: FieldChanges
 }
 export interface DeviceTask {
-  id: FieldId17
+  id: FieldId18
   action: FieldAction2
   status: FieldStatus6
   reason: FieldReason10
@@ -1153,6 +1229,8 @@ export interface DeviceTask {
   updated_at: FieldUpdatedAt2
   target_build?: FieldTargetBuild2
   installed_build?: FieldInstalledBuild1
+  plugin?: PluginInstall | null
+  plugin_package?: PluginInstallPackage | null
   operation: OperationRequest
   profile_id: FieldProfileId2
   changes: FieldChanges1
@@ -1163,22 +1241,22 @@ export interface TaskPollView {
   screen_enabled?: FieldScreenEnabled
 }
 export interface ScreenView {
-  id: FieldId18
+  id: FieldId19
   monitor: FieldMonitor1
   closed: FieldClosed
   reason: FieldReason11
 }
 export interface ScreenTarget {
-  id: FieldId19
+  id: FieldId20
   monitor: FieldMonitor2
 }
 export interface ScreenPollView {
   session: ScreenTarget | null
 }
 export interface PluginMarketListing {
-  plugin_id: FieldPluginId
+  plugin_id: FieldPluginId1
   name: FieldName20
-  version: FieldVersion1
+  version: FieldVersion2
   release_version: FieldReleaseVersion
   author: FieldAuthor
   description: FieldDescription
@@ -1191,26 +1269,32 @@ export interface PluginMarketCatalogView {
   page: FieldPage1
   page_size: FieldPageSize1
 }
-export interface PluginMarketDownload {
-  version: FieldVersion2
-  size: FieldSize
-  sha256: FieldSha2563
-  download_path: FieldDownloadPath
-  published_at: FieldPublishedAt
+export interface MarketComponent {
+  id: FieldId21
+  name: FieldName21
+  preview_text: FieldPreviewText
 }
-export interface PluginMarketReleaseDownload {
+export interface PluginMarketDownload {
   version: FieldVersion3
   size: FieldSize1
   sha256: FieldSha2564
   download_path: FieldDownloadPath1
   published_at: FieldPublishedAt1
-  id: FieldId20
-  package_version: FieldPackageVersion
+}
+export interface PluginMarketReleaseDownload {
+  version: FieldVersion4
+  size: FieldSize2
+  sha256: FieldSha2565
+  download_path: FieldDownloadPath2
+  published_at: FieldPublishedAt2
+  id: FieldId22
+  package_version: FieldPackageVersion1
+  course_bar_components?: FieldCourseBarComponents
 }
 export interface PluginMarketDetail {
-  plugin_id: FieldPluginId1
-  name: FieldName21
-  version: FieldVersion4
+  plugin_id: FieldPluginId2
+  name: FieldName22
+  version: FieldVersion5
   release_version: FieldReleaseVersion1
   author: FieldAuthor1
   description: FieldDescription1
@@ -1226,19 +1310,19 @@ export interface FieldPermissions {
   [k: string]: unknown
 }
 export interface PluginMarketSubmissionView {
-  id: FieldId21
+  id: FieldId23
   repository: FieldRepository1
   tag: FieldTag
   asset: FieldAsset
-  plugin_id: FieldPluginId2
-  version: FieldVersion5
-  name: FieldName22
+  plugin_id: FieldPluginId3
+  version: FieldVersion6
+  name: FieldName23
   icon?: FieldIcon2
   icon_path?: FieldIconPath2
   status: FieldStatus7
   reason: FieldReason12
   release_url: FieldReleaseUrl
-  sha256: FieldSha2565
+  sha256: FieldSha2566
   permissions: FieldPermissions1
   created_at: FieldCreatedAt9
   owner_username?: FieldOwnerUsername

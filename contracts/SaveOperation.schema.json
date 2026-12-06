@@ -49,7 +49,8 @@
             "activate_cloud",
             "shutdown_system",
             "restart_system",
-            "update_app"
+            "update_app",
+            "install_plugin"
           ],
           "title": "Action",
           "type": "string"
@@ -107,12 +108,45 @@
           "maxLength": 1000,
           "title": "Message",
           "type": "string"
+        },
+        "plugin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PluginInstall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "action"
       ],
       "title": "OperationRequest",
+      "type": "object"
+    },
+    "PluginInstall": {
+      "additionalProperties": false,
+      "properties": {
+        "plugin_id": {
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$",
+          "title": "Plugin Id",
+          "type": "string"
+        },
+        "release_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "title": "Release Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plugin_id",
+        "release_id"
+      ],
+      "title": "PluginInstall",
       "type": "object"
     }
   },

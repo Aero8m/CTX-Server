@@ -190,7 +190,7 @@ class DeviceClient:
                 "client_version": "simulator/0.1.0",
                 "supported_formats": {
                     "profile": [1],
-                    "display_config": [1, 2, 4] if self.available_build is not None else [1, 2],
+                    "display_config": [1, 2, 4, 5] if self.available_build is not None else [1, 2, 5],
                 },
                 "applied": self.state["applied"],
             },

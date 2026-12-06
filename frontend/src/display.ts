@@ -1,4 +1,29 @@
-import type { DisplayConfig, Component } from './wire'
+import type { DisplayConfig, Component, ReminderConfig } from './wire'
+
+export function defaultReminder(): Required<ReminderConfig> {
+  return {
+    enable: true,
+    classStarted: true,
+    classEnded: true,
+    startingSoon: true,
+    advanceMinutes: 2,
+    startedText: '{科目} 已经上课，请回到座位',
+    endedText: '{科目} 已经下课，请做好下节课上课准备',
+    soonText: '{科目} 即将上课，请做好上课准备',
+  }
+}
+
+export function isPluginComponent(typeId: string) {
+  return !typeId.startsWith('builtin/')
+}
+
+export function validPluginComponent(typeId: string) {
+  const [plugin, component, extra] = typeId.split('/')
+  return extra === undefined && !!plugin && !!component && plugin.length <= 128 &&
+    /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(plugin) &&
+    !plugin.split('.').some((part) => /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(part)) &&
+    /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(component)
+}
 
 export const componentLabels: Record<string, string> = {
   'builtin/date': '日期',
@@ -42,6 +67,7 @@ export function defaultDisplay(): DisplayConfig {
   }
 }
 export function displayFormat(config: DisplayConfig): NonNullable<DisplayConfig['schema_version']> {
+  if (config.reminderConfig || config.courseBarConfig.components.some((item) => isPluginComponent(item.typeId))) return 5
   if (config.automaticUpdates != null) return 4
   return config.windowInterceptionConfig || config.pluginConfig ? 2 : 1
 }
@@ -52,11 +78,12 @@ export function prepareDisplay(value?: unknown): DisplayConfig {
   if (!content.windowInterceptionConfig) delete content.windowInterceptionConfig
   if (!content.pluginConfig) delete content.pluginConfig
   if (content.automaticUpdates == null) delete content.automaticUpdates
+  if (content.reminderConfig) content.reminderConfig = { ...defaultReminder(), ...content.reminderConfig }
   const version = content.schema_version ?? 1
   const requiredVersion = displayFormat(content)
   return {
     ...content,
-    schema_version: version > requiredVersion ? version : requiredVersion,
+    schema_version: version === 5 ? requiredVersion : version > requiredVersion ? version : requiredVersion,
     courseBarConfig: {
       ...defaults.courseBarConfig,
       ...content.courseBarConfig,

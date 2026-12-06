@@ -166,6 +166,11 @@
       "default": false,
       "title": "Qt Update",
       "type": "boolean"
+    },
+    "qt_plugin_install": {
+      "default": false,
+      "title": "Qt Plugin Install",
+      "type": "boolean"
     }
   },
   "required": [

@@ -598,6 +598,19 @@
         }
       ],
       "default": null
+    },
+    "plugin_install_grant": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plugin Install Grant"
     }
   },
   "title": "Telemetry",

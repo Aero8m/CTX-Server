@@ -1,4 +1,9 @@
-import type { OperationView } from './wire'
+import type { OperationView, PluginMarketReleaseDownload } from './wire'
+
+export interface MarketSelection {
+  pluginId: string
+  release: PluginMarketReleaseDownload
+}
 
 export type Kind = 'profile' | 'display_config'
 export interface Page<T> {
@@ -34,6 +39,7 @@ export const operationActionLabels: Record<OperationView['action'], string> = {
   shutdown_system: '关闭 Windows',
   restart_system: '重启 Windows',
   update_app: '远程更新',
+  install_plugin: '远程安装插件',
 }
 const operationStatuses: Record<OperationView['status'], string> = {
   pending: '待同步',
@@ -48,6 +54,7 @@ const operationStatuses: Record<OperationView['status'], string> = {
   up_to_date: '已是最新版',
 }
 export function operationStatusLabel(operation: OperationView) {
+  if (operation.action === 'install_plugin' && operation.status === 'applied') return '已安装'
   if (operation.action === 'update_app') {
     if (operation.status === 'applied') return '已更新'
     if (operation.status === 'expired' && operation.target_build) return '超时未确认'
