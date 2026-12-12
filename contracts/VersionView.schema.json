@@ -1,6 +1,11 @@
 {
   "additionalProperties": false,
   "properties": {
+    "requires_update_permission": {
+      "default": false,
+      "title": "Requires Update Permission",
+      "type": "boolean"
+    },
     "id": {
       "title": "Id",
       "type": "string"

@@ -1,0 +1,75 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "permissions": {
+      "items": {
+        "enum": [
+          "view_details",
+          "view_telemetry",
+          "view_calendar",
+          "view_operations",
+          "view_receipts",
+          "publish_profile",
+          "publish_display",
+          "rollback",
+          "reschedule",
+          "swap",
+          "substitute",
+          "clear",
+          "restore",
+          "notify",
+          "screen",
+          "restart_app",
+          "activate_cloud",
+          "update_app",
+          "install_plugin",
+          "shutdown_system",
+          "restart_system",
+          "rename_device"
+        ],
+        "type": "string"
+      },
+      "maxItems": 22,
+      "minItems": 1,
+      "title": "Permissions",
+      "type": "array"
+    },
+    "username": {
+      "pattern": "^[A-Za-z0-9_]{3,32}$",
+      "title": "Username",
+      "type": "string"
+    },
+    "device_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Device Id"
+    },
+    "group_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group Id"
+    }
+  },
+  "required": [
+    "permissions",
+    "username"
+  ],
+  "title": "ShareInvite",
+  "type": "object"
+}

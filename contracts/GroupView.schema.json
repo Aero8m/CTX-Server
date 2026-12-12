@@ -1,6 +1,60 @@
 {
   "additionalProperties": false,
   "properties": {
+    "is_owner": {
+      "title": "Is Owner",
+      "type": "boolean"
+    },
+    "owner_username": {
+      "title": "Owner Username",
+      "type": "string"
+    },
+    "permissions": {
+      "items": {
+        "enum": [
+          "view_details",
+          "view_telemetry",
+          "view_calendar",
+          "view_operations",
+          "view_receipts",
+          "publish_profile",
+          "publish_display",
+          "rollback",
+          "reschedule",
+          "swap",
+          "substitute",
+          "clear",
+          "restore",
+          "notify",
+          "screen",
+          "restart_app",
+          "activate_cloud",
+          "update_app",
+          "install_plugin",
+          "shutdown_system",
+          "restart_system",
+          "rename_device"
+        ],
+        "type": "string"
+      },
+      "title": "Permissions",
+      "type": "array"
+    },
+    "share_sources": {
+      "items": {
+        "enum": [
+          "device",
+          "group"
+        ],
+        "type": "string"
+      },
+      "title": "Share Sources",
+      "type": "array"
+    },
+    "share_count": {
+      "title": "Share Count",
+      "type": "integer"
+    },
     "id": {
       "title": "Id",
       "type": "string"
@@ -15,6 +69,11 @@
     }
   },
   "required": [
+    "is_owner",
+    "owner_username",
+    "permissions",
+    "share_sources",
+    "share_count",
     "id",
     "name",
     "created_at"

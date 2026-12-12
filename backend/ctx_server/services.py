@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import delete, func, select, update
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import plugin_market
+from . import plugin_market, sharing
 from .errors import APIError
 from .extensions import db
 from .models import (
@@ -25,6 +25,7 @@ from .models import (
     DeviceChannel,
     DeviceGroup,
     DeviceOperation,
+    DeviceShare,
     DeviceTelemetry,
     PairingCode,
     PublishedVersion,
@@ -193,14 +194,17 @@ def channel_dict(channel):
 
 
 def device_dict(device, detail=False):
+    access = sharing.access(device)
+    info = "view_details" in access["permissions"]
     data = {
+        **access,
         "id": device.id,
         "name": device.name,
-        "group_id": device.group_id,
-        "created_at": iso(device.created_at),
+        "group_id": device.group_id if access["is_owner"] or "group" in access["share_sources"] else None,
+        "created_at": iso(device.created_at) if info else "",
         "revoked_at": iso(device.revoked_at),
-        "last_seen_at": iso(device.last_seen_at),
-        "client_version": device.client_version,
+        "last_seen_at": iso(device.last_seen_at) if info else None,
+        "client_version": device.client_version if info else "",
         "online": bool(
             not device.revoked_at
             and device.last_seen_at
@@ -212,8 +216,28 @@ def device_dict(device, detail=False):
         for c in db.session.scalars(
             select(DeviceChannel).where(DeviceChannel.device_id == device.id).order_by(DeviceChannel.kind)
         )
-    ]
-    if detail:
+    ] if info else []
+    if "view_receipts" not in access["permissions"]:
+        for channel in data["channels"]:
+            channel["reason"] = ""
+    if detail and access["is_owner"]:
+        latest_result = (
+            select(Receipt.result).where(Receipt.assignment_id == Assignment.id)
+            .order_by(Receipt.attempt.desc()).limit(1).scalar_subquery()
+        )
+        entries = db.session.execute(
+            select(Assignment, Account.username, latest_result)
+            .join(Release, Release.id == Assignment.release_id)
+            .join(Account, Account.id == Release.account_id)
+            .where(Assignment.device_id == device.id)
+            .order_by(Assignment.created_at.desc(), Assignment.generation.desc()).limit(50)
+        )
+        data["publications"] = [
+            {"publisher": username, "created_at": iso(a.created_at), "kind": a.kind,
+             "generation": a.generation, "status": result or "pending"}
+            for a, username, result in entries
+        ]
+    if detail and "view_receipts" in access["permissions"]:
         data["receipts"] = [
             receipt_dict(r)
             for r in db.session.scalars(
@@ -227,7 +251,7 @@ def device_dict(device, detail=False):
 
 
 def group_dict(group):
-    return {"id": group.id, "name": group.name, "created_at": iso(group.created_at)}
+    return {**sharing.access(group), "id": group.id, "name": group.name, "created_at": iso(group.created_at)}
 
 
 def revoke_device(device_id):
@@ -238,7 +262,6 @@ def revoke_device(device_id):
     pairing_filter = (PairingCode.device_id == device_id) | (PairingCode.target_device_id == device_id)
     purge_device_frames(device_id)
     db.session.execute(delete(Audit).where(
-        Audit.account_id == device.account_id,
         (Audit.object_id == device_id)
         | (Audit.detail["device_id"].as_string() == device_id)
         | Audit.object_id.in_(select(PairingCode.id).where(pairing_filter)),
@@ -246,7 +269,7 @@ def revoke_device(device_id):
     db.session.execute(delete(PairingCode).where(pairing_filter))
     # Remove references in FK order while holding the same account lock as
     # pairing, publishing and device writes. Published content belongs to the account.
-    for model in (Receipt, DeviceChannel, Assignment, DeviceOperation, DeviceTelemetry, ScreenSession):
+    for model in (DeviceShare, Receipt, DeviceChannel, Assignment, DeviceOperation, DeviceTelemetry, ScreenSession):
         db.session.execute(delete(model).where(model.device_id == device_id))
     db.session.delete(device)
 
@@ -425,26 +448,26 @@ def edit_resource(resource_id, payload):
     return {"resource": resource_dict(resource), "warnings": warnings}
 
 
-def resolve_targets(payload):
-    devices = {}
-    for device_id in sorted(set(payload.device_ids)):
-        device = owned(Device, device_id)
-        if device.revoked_at:
-            raise APIError("device_revoked", "发布目标包含已撤销设备", 409)
-        devices[device.id] = device
-    for group_id in sorted(set(payload.group_ids)):
-        owned(DeviceGroup, group_id)
-        for device in db.session.scalars(
-            select(Device).where(
-                Device.group_id == group_id, Device.account_id == g.account.id, Device.revoked_at.is_(None)
-            )
-        ):
-            devices[device.id] = device
+def resolve_targets(payload, required):
+    ids, groups = set(payload.device_ids), set(payload.group_ids)
+    for group_id in sorted(groups):
+        sharing.group(group_id)
+    devices = list(db.session.scalars(
+        select(Device).where(
+            Device.id.in_(ids) | (Device.group_id.in_(groups) & Device.revoked_at.is_(None))
+        ).order_by(Device.id).with_for_update()
+    ))
+    if ids.difference(d.id for d in devices):
+        sharing.missing()
     if not devices:
         raise APIError("no_targets", "请至少选择一台有效设备", 422)
     if len(devices) > 1000:
         raise APIError("too_many_targets", "单次发布最多支持 1000 台设备", 422)
-    return sorted(devices.values(), key=lambda d: d.id)
+    for device in devices:
+        sharing.permissions(device, required)
+        if device.revoked_at:
+            raise APIError("device_revoked", "发布目标包含已撤销设备", 409)
+    return devices
 
 
 def release_inputs(payload, rollback_id=None):
@@ -506,7 +529,15 @@ def release_inputs(payload, rollback_id=None):
             required[kind] = {fmt}
         elif kind == "display_config" and fmt >= DISPLAY_UPDATE_FORMAT:
             required[kind] = display_required_formats(fmt, version["payload"])
-    for device in resolve_targets(payload):
+    rights = {"rollback"} if rollback_id else set()
+    for version in versions:
+        if version["kind"] == "profile":
+            rights.add("publish_profile")
+        else:
+            rights.add("publish_display")
+            if "automaticUpdates" in json.loads(version["payload"]):
+                rights.add("update_app")
+    for device in resolve_targets(payload, rights):
         formats = device.supported_formats
         if required and (not formats or any(not v.issubset(formats.get(k, [])) for k, v in required.items())):
             excluded.append({"id": device.id, "name": device.name,
@@ -530,7 +561,7 @@ def release_inputs(payload, rollback_id=None):
 
 
 def preview_release(payload, rollback_id=None):
-    lock_account(g.account.id)
+    sharing.lock_owners(payload.device_ids, payload.group_ids)
     versions, targets, excluded, signature = release_inputs(payload, rollback_id)
     return {
         "preview_token": signature,
@@ -545,7 +576,7 @@ def preview_release(payload, rollback_id=None):
 def publish(payload, idempotency_key, preview_token, rollback_id=None):
     if not idempotency_key or len(idempotency_key) > 64:
         raise APIError("idempotency_required", "发布需要不超过 64 字符的 Idempotency-Key", 422)
-    lock_account(g.account.id)
+    sharing.lock_owners(payload.device_ids, payload.group_ids)
     request_hash = hashlib.sha256(
         canonical({"payload": payload.model_dump(exclude={"regular_profile"} if not payload.regular_profile else None),
                    "rollback_id": rollback_id}).encode()
@@ -615,6 +646,10 @@ def release_dict(release, detail=False):
                 "kind": v.kind,
                 "sha256": v.sha256,
                 "format_version": v.format_version,
+                "requires_update_permission": (
+                    v.kind == "display_config" and v.format_version >= DISPLAY_UPDATE_FORMAT
+                    and "automaticUpdates" in json.loads(v.payload)
+                ),
             }
             for v in versions
         ],
@@ -624,9 +659,10 @@ def release_dict(release, detail=False):
     )
     if detail:
         targets = []
+        visible_ids = sharing.visible(Device).with_only_columns(Device.id)
         for assignment in db.session.scalars(
             select(Assignment)
-            .where(Assignment.release_id == release.id)
+            .where(Assignment.release_id == release.id, Assignment.device_id.in_(visible_ids))
             .order_by(Assignment.device_id, Assignment.kind)
         ):
             device = db.session.get(Device, assignment.device_id)

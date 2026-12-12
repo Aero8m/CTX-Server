@@ -3,18 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CircleClose, Connection, EditPen, FolderOpened, Promotion } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { all, get, patch, post } from '../api'
+import { ApiError, all, get, patch, post } from '../api'
 import { useRefresh } from '../useRefresh'
 import { useUnsaved } from '../useUnsaved'
 import type { Device, Group, Page, Release } from '../types'
 import type { DeviceOperationsView, OperationView } from '../wire'
-import {
-  formatTime,
-  kindLabel,
-  operationActionLabels,
-  operationStatusLabel,
-  statusLabel,
-} from '../types'
+import { formatTime, kindLabel, operationActionLabels, operationStatusLabel, statusLabel } from '../types'
+import ShareDialog from '../components/ShareDialog.vue'
+import { canPublish, permissionText, sourceLabel, tools, type Permission, type ShareTarget } from '../sharing'
 import { statusAdvice } from '../workflow'
 import ChannelStatus from '../components/ChannelStatus.vue'
 import LoadNotice from '../components/LoadNotice.vue'
@@ -34,23 +30,36 @@ const route = useRoute(),
   revoking = ref(false),
   repairing = ref(false),
   actionError = ref('')
+const target = ref<ShareTarget>()
+const can = (permission: Permission) => !!device.value?.permissions.includes(permission)
 const dirty = computed(() => !!device.value && groupId.value !== serverGroup.value)
 const confirmDiscardGroup = useUnsaved(dirty, saving)
 const groupName = computed(() => groups.value.find((group) => group.id === serverGroup.value)?.name)
 const telemetry = computed(() => operations.value?.telemetry)
 const refresh = useRefresh(async (options) => {
-  const [d, g, r, o] = await Promise.all([
-    get<Device>(`/devices/${route.params.id}`, options),
-    all<Group>('/groups', options),
-    get<Page<Release>>(`/releases?device_id=${route.params.id}`, options),
-    get<DeviceOperationsView>(`/devices/${route.params.id}/operations`, options),
-  ])
-  if (!dirty.value) groupId.value = d.group_id || ''
-  serverGroup.value = d.group_id || ''
-  device.value = d
-  groups.value = g
-  releases.value = r.items
-  operations.value = o
+  try {
+    const [d, g, r, o] = await Promise.all([
+      get<Device>(`/devices/${route.params.id}`, options),
+      all<Group>('/groups', options),
+      get<Page<Release>>(`/releases?device_id=${route.params.id}`, options),
+      get<DeviceOperationsView>(`/devices/${route.params.id}/operations`, options),
+    ])
+    if (!dirty.value) groupId.value = d.group_id || ''
+    serverGroup.value = d.group_id || ''
+    device.value = d
+    groups.value = g.filter((group) => group.is_owner)
+    releases.value = r.items
+    operations.value = o
+  } catch (reason) {
+    if (reason instanceof ApiError && reason.code === 'not_found') {
+      device.value = undefined
+      operations.value = undefined
+      releases.value = []
+      groupOpen.value = false
+      repairing.value = false
+    }
+    throw reason
+  }
 })
 const { error, loading, ready } = refresh
 function openGroup() {
@@ -138,10 +147,26 @@ async function revoke() {
       <div class="section-title device-summary-title">
         <h2>{{ device.name }}</h2>
         <div class="table-actions device-summary-actions">
-          <el-button :icon="FolderOpened" aria-haspopup="dialog" @click="openGroup">调整分组</el-button>
-          <el-button :icon="EditPen" aria-haspopup="dialog" @click="rename">重命名</el-button>
-          <el-button :icon="Connection" aria-haspopup="dialog" @click="repairing = true">重新配对</el-button>
           <el-button
+            v-if="device.is_owner && !device.revoked_at"
+            @click="target = { name: device.name, device_id: device.id }"
+            >共享</el-button
+          >
+          <el-button v-if="device.is_owner" :icon="FolderOpened" aria-haspopup="dialog" @click="openGroup"
+            >调整分组</el-button
+          >
+          <el-button v-if="can('rename_device')" :icon="EditPen" aria-haspopup="dialog" @click="rename"
+            >重命名</el-button
+          >
+          <el-button
+            v-if="device.is_owner"
+            :icon="Connection"
+            aria-haspopup="dialog"
+            @click="repairing = true"
+            >重新配对</el-button
+          >
+          <el-button
+            v-if="device.is_owner"
             type="danger"
             plain
             :icon="CircleClose"
@@ -152,7 +177,7 @@ async function revoke() {
             {{ device.revoked_at ? '删除旧设备记录' : '撤销设备连接' }}
           </el-button>
           <router-link
-            v-if="!device.revoked_at"
+            v-if="canPublish(device)"
             :to="`/publish?device=${device.id}`"
             custom
             v-slot="{ href, navigate }"
@@ -167,13 +192,23 @@ async function revoke() {
         <el-tag :type="device.online && !device.revoked_at ? 'success' : 'info'">
           {{ device.revoked_at ? '连接已撤销' : device.online ? '在线' : '离线' }}
         </el-tag>
-        <span>最近同步：{{ formatTime(device.last_seen_at) }}</span>
-        <span>分组：{{ groupName || '暂不分组' }}</span>
+        <span>{{ sourceLabel(device) }}</span>
+        <el-popover
+          v-if="!device.is_owner"
+          trigger="click"
+          width="260"
+          title="我的有效权限"
+          :content="permissionText(device.permissions)"
+        >
+          <template #reference><el-button link type="primary">我的权限</el-button></template>
+        </el-popover>
+        <span v-if="can('view_details')">最近同步：{{ formatTime(device.last_seen_at) }}</span>
+        <span v-if="device.is_owner">分组：{{ groupName || '暂不分组' }}</span>
       </div>
       <p v-if="!device.online && !device.revoked_at" class="form-hint">
         离线时保留最后成功应用的内容，联网后继续接收更新。
       </p>
-      <div class="sync-channels">
+      <div v-if="device.channels.length" class="sync-channels">
         <div v-for="channel in device.channels" :key="channel.kind" class="sync-channel">
           <div class="sync-channel-title">
             <h3>{{ kindLabel(channel.kind) }}</h3>
@@ -193,10 +228,12 @@ async function revoke() {
       </div>
     </section>
 
-    <section v-if="operations" v-show="!device.revoked_at" class="panel">
+    <section v-if="operations && tools.some(can)" v-show="!device.revoked_at" class="panel">
       <h2>教室工具</h2>
       <div class="table-actions">
         <DeviceOperations
+          :key="device.id + device.permissions.join()"
+          :permissions="device.permissions"
           :device-id="device.id"
           :data="operations"
           :online="device.online"
@@ -207,7 +244,7 @@ async function revoke() {
     </section>
 
     <div class="device-records">
-      <section class="panel" aria-labelledby="device-runtime-heading">
+      <section v-if="can('view_telemetry')" class="panel" aria-labelledby="device-runtime-heading">
         <h2 id="device-runtime-heading">设备运行状态</h2>
         <p v-if="telemetry?.build?.id">
           Build {{ telemetry.build.id }} · {{ telemetry.build.type }}
@@ -228,8 +265,12 @@ async function revoke() {
         </p>
         <p v-if="!telemetry" class="form-hint">等待新版客户端上报运行状态。</p>
       </section>
-      <section class="panel" aria-labelledby="device-releases-heading">
-        <h2 id="device-releases-heading">最近发布</h2>
+      <section
+        v-if="device.is_owner || releases.length"
+        class="panel"
+        aria-labelledby="device-releases-heading"
+      >
+        <h2 id="device-releases-heading">我的最近发布</h2>
         <div v-if="releases.length" class="device-release-list">
           <router-link
             v-for="item in releases"
@@ -243,8 +284,27 @@ async function revoke() {
         </div>
         <p v-else class="form-hint">还没有向这间教室发布内容。</p>
       </section>
-      <section class="panel device-records-wide" aria-labelledby="device-operations-heading">
-        <h2 id="device-operations-heading">近期操作</h2>
+      <section v-if="device.publications?.length" class="panel device-records-wide">
+        <h2>教室发布记录</h2>
+        <el-table :data="device.publications" max-height="320">
+          <el-table-column prop="publisher" label="发布人" min-width="120" />
+          <el-table-column label="内容" min-width="120">
+            <template #default="{ row }">{{ kindLabel(row.kind) }} · {{ row.generation }}</template>
+          </el-table-column>
+          <el-table-column label="应用结果" min-width="110">
+            <template #default="{ row }">{{ statusLabel(row.status) }}</template>
+          </el-table-column>
+          <el-table-column label="发布时间" min-width="170">
+            <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+          </el-table-column>
+        </el-table>
+      </section>
+      <section
+        v-if="can('view_operations') || operations?.operations.length"
+        class="panel device-records-wide"
+        aria-labelledby="device-operations-heading"
+      >
+        <h2 id="device-operations-heading">{{ can('view_operations') ? '近期操作' : '我的近期操作' }}</h2>
         <el-table v-if="operations?.operations.length" :data="operations.operations" max-height="320">
           <el-table-column label="操作" min-width="120">
             <template #default="{ row }">
@@ -268,17 +328,21 @@ async function revoke() {
         </el-table>
         <p v-else class="form-hint">暂无设备操作。</p>
       </section>
-      <section class="panel device-records-wide" aria-labelledby="device-connection-heading">
+      <section
+        v-if="can('view_details') || can('view_receipts')"
+        class="panel device-records-wide"
+        aria-labelledby="device-connection-heading"
+      >
         <h2 id="device-connection-heading">连接信息与技术记录</h2>
         <p class="id-text">设备 ID：{{ device.id }}</p>
-        <p>客户端版本：{{ device.client_version || '未上报' }}</p>
+        <p v-if="can('view_details')">客户端版本：{{ device.client_version || '未上报' }}</p>
         <details v-for="channel in device.channels" :key="channel.kind" class="sync-details">
           <summary>{{ kindLabel(channel.kind) }}版本详情</summary>
           <p class="id-text">目标版本：{{ channel.target_version_id || '—' }}</p>
           <p>目标代次 {{ channel.generation }} · 已应用代次 {{ channel.applied_generation }}</p>
           <p class="id-text">已应用版本：{{ channel.applied_version_id || '—' }}</p>
         </details>
-        <h3>同步回执</h3>
+        <h3 v-if="can('view_receipts')">同步回执</h3>
         <el-table v-if="device.receipts?.length" :data="device.receipts" max-height="320">
           <el-table-column label="类型" width="110">
             <template #default="{ row }">{{ kindLabel(row.kind) }}</template>
@@ -293,11 +357,12 @@ async function revoke() {
             <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
           </el-table-column>
         </el-table>
-        <p v-else class="form-hint">暂无同步回执。</p>
+        <p v-else-if="can('view_receipts')" class="form-hint">暂无同步回执。</p>
       </section>
     </div>
 
-    <PairingWizard v-model="repairing" :target="device" @connected="refresh" />
+    <ShareDialog v-if="target" :target="target" @close="target = undefined" @saved="refresh" />
+    <PairingWizard v-if="device.is_owner" v-model="repairing" :target="device" @connected="refresh" />
     <el-dialog
       v-model="groupOpen"
       title="调整分组"

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { all, request } from '../api'
 import type { Device, Group, MarketSelection } from '../types'
+import { groupLabel } from '../sharing'
 import { operationStatusLabel } from '../types'
 import type { OperationPreview, OperationRequest, OperationView } from '../wire'
 import MarketReleasePicker from './MarketReleasePicker.vue'
@@ -18,6 +19,29 @@ const actionLabels = {
 }
 const action = ref<keyof typeof actionLabels>('notify')
 const group = ref('')
+const choices = ref<(keyof typeof actionLabels)[]>([])
+watch(group, async (id, _, onCleanup) => {
+  choices.value = []
+  error.value = ''
+  if (!id) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const devices = await all<Device>('/devices?revoked=false&group_id=' + id, {
+      signal: controller.signal,
+      reportError: false,
+    })
+    if (controller.signal.aborted) return
+    choices.value = (Object.keys(actionLabels) as (keyof typeof actionLabels)[]).filter((key) =>
+      devices.some((device) => device.permissions.includes(key)),
+    )
+    if (!choices.value.length) error.value = '分组内没有可运维的教室，或你没有相关权限。'
+    else action.value = choices.value[0]
+  } catch (reason) {
+    if (!controller.signal.aborted)
+      error.value = reason instanceof Error ? reason.message : '无法加载设备权限'
+  }
+})
 const message = ref('')
 const pluginSelection = ref<MarketSelection>()
 const busy = ref(false)
@@ -28,15 +52,16 @@ const targets = ref<Target[]>([])
 const canSubmit = computed(() => targets.value.some((target) => target.reply && !target.task))
 const activeTasks = computed(() =>
   targets.value.filter(
-    ({ task }) => task && (
-      (task.action === 'update_app' && (task.status === 'pending' || task.status === 'updating')) ||
-      (task.action === 'install_plugin' && (task.status === 'pending' || task.status === 'blocked'))
-    ),
+    ({ task }) =>
+      task &&
+      ((task.action === 'update_app' && (task.status === 'pending' || task.status === 'updating')) ||
+        (task.action === 'install_plugin' && (task.status === 'pending' || task.status === 'blocked'))),
   ),
 )
 
 watch(open, (value) => {
   if (!value) {
+    group.value = ''
     targets.value = []
     prepared.value = undefined
     error.value = ''
@@ -57,9 +82,14 @@ async function preview() {
     const body: OperationRequest = {
       action: action.value,
       ...(action.value === 'notify' ? { message: message.value.trim() } : {}),
-      ...(action.value === 'install_plugin' && pluginSelection.value ? {
-        plugin: { plugin_id: pluginSelection.value.pluginId, release_id: pluginSelection.value.release.id },
-      } : {}),
+      ...(action.value === 'install_plugin' && pluginSelection.value
+        ? {
+            plugin: {
+              plugin_id: pluginSelection.value.pluginId,
+              release_id: pluginSelection.value.release.id,
+            },
+          }
+        : {}),
     }
     const devices = await all<Device>(`/devices?revoked=false&group_id=${encodeURIComponent(group.value)}`)
     if (!devices.length) throw new Error('该分组没有已连接的设备')
@@ -67,6 +97,10 @@ async function preview() {
     targets.value = devices.map((device) => ({ device, id: crypto.randomUUID().replaceAll('-', '') }))
     prepared.value = body
     await withTargets(targets.value, async (target) => {
+      if (!target.device.permissions.includes(body.action)) {
+        target.issue = '没有此操作权限'
+        return
+      }
       try {
         target.reply = await request<OperationPreview>(`/devices/${target.device.id}/operations/preview`, {
           method: 'POST',
@@ -146,18 +180,18 @@ async function refreshResults() {
     <el-form v-if="!prepared" label-position="top" :disabled="busy">
       <el-form-item label="教室分组">
         <el-select v-model="group">
-          <el-option v-for="item in groups" :key="item.id" :value="item.id" :label="item.name" />
+          <el-option v-for="item in groups" :key="item.id" :value="item.id" :label="groupLabel(item)" />
         </el-select>
       </el-form-item>
-      <el-form-item label="操作">
+      <el-form-item v-if="choices.length" label="操作">
         <el-select v-model="action">
-          <el-option v-for="(label, value) in actionLabels" :key="value" :value="value" :label="label" />
+          <el-option v-for="value in choices" :key="value" :value="value" :label="actionLabels[value]" />
         </el-select>
       </el-form-item>
-      <el-form-item v-if="action === 'notify'" label="通知内容">
+      <el-form-item v-if="choices.length && action === 'notify'" label="通知内容">
         <el-input v-model="message" type="textarea" maxlength="1000" />
       </el-form-item>
-      <el-form-item v-if="action === 'install_plugin'" label="市场发布">
+      <el-form-item v-if="choices.length && action === 'install_plugin'" label="市场发布">
         <MarketReleasePicker v-model="pluginSelection" />
       </el-form-item>
     </el-form>
@@ -167,7 +201,9 @@ async function refreshResults() {
       <p v-if="action === 'update_app'">
         设备发现新版本后会尝试安装并重启应用。Windows 可能要求在设备上授权。
       </p>
-      <p v-if="action === 'install_plugin'">{{ prepared.plugin?.plugin_id }} · {{ pluginSelection?.release.version }}</p>
+      <p v-if="action === 'install_plugin'">
+        {{ prepared.plugin?.plugin_id }} · {{ pluginSelection?.release.version }}
+      </p>
       <el-table :data="targets" max-height="360">
         <el-table-column label="设备">
           <template #default="{ row }">
@@ -175,7 +211,8 @@ async function refreshResults() {
               v-if="row.task?.action === 'update_app' || row.task?.action === 'install_plugin'"
               :to="`/devices/${row.device.id}`"
               class="text-link"
-            >{{ row.device.name }}</router-link>
+              >{{ row.device.name }}</router-link
+            >
             <span v-else>{{ row.device.name }}</span>
           </template>
         </el-table-column>
@@ -183,7 +220,9 @@ async function refreshResults() {
           <template #default="{ row }">
             <template v-if="row.task?.action === 'update_app' || row.task?.action === 'install_plugin'">
               {{ operationStatusLabel(row.task) }}
-              <span v-if="row.task.target_build"> · Build {{ row.task.installed_build ?? row.task.target_build }}</span>
+              <span v-if="row.task.target_build">
+                · Build {{ row.task.installed_build ?? row.task.target_build }}</span
+              >
               <div v-if="row.task.reason">{{ row.task.reason }}</div>
               <div v-if="row.issue">{{ row.issue }}</div>
             </template>
@@ -201,7 +240,12 @@ async function refreshResults() {
         v-if="!prepared"
         type="primary"
         :loading="busy"
-        :disabled="!group || (action === 'notify' && !message.trim()) || (action === 'install_plugin' && !pluginSelection)"
+        :disabled="
+          !group ||
+          !choices.length ||
+          (action === 'notify' && !message.trim()) ||
+          (action === 'install_plugin' && !pluginSelection)
+        "
         @click="preview"
         >核对目标</el-button
       >

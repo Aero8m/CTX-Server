@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from .schemas import Kind, Wire
+from .schemas import Kind, Permission, Wire
 
 
 class AccountView(Wire):
@@ -12,7 +12,29 @@ class AccountView(Wire):
     can_manage_plugins: bool = False
 
 
-class GroupView(Wire):
+class ShareView(Wire):
+    id: str
+    device_id: str | None
+    group_id: str | None
+    target_name: str
+    owner_username: str
+    recipient_username: str
+    permissions: list[Permission]
+    status: Literal["pending", "accepted"]
+    created_at: str
+    updated_at: str
+    accepted_at: str | None
+
+
+class AccessView(Wire):
+    is_owner: bool
+    owner_username: str
+    permissions: list[Permission]
+    share_sources: list[Literal["device", "group"]]
+    share_count: int
+
+
+class GroupView(AccessView):
     id: str
     name: str
     created_at: str
@@ -42,7 +64,16 @@ class ReceiptView(Wire):
     created_at: str
 
 
-class DeviceView(Wire):
+class DevicePublication(Wire):
+    publisher: str
+    created_at: str
+    kind: Kind
+    generation: int
+    status: str
+
+
+class DeviceView(AccessView):
+    publications: list[DevicePublication] | None = None
     id: str
     name: str
     group_id: str | None
@@ -67,6 +98,7 @@ class ResourceView(Wire):
 
 
 class VersionView(Wire):
+    requires_update_permission: bool = False
     id: str
     resource_id: str
     kind: Kind
@@ -218,6 +250,7 @@ class Paged(Wire):
 
 RESPONSE_MODELS = [
     AccountView,
+    ShareView,
     GroupView,
     ChannelView,
     ReceiptView,
@@ -250,6 +283,10 @@ RESPONSE_MAP = {
     "register": LoginView,
     "login": LoginView,
     "me": AccountView,
+    "create_share": ShareView,
+    "share_detail": ShareView,
+    "edit_share": ShareView,
+    "accept_share": ShareView,
     "create_group": GroupView,
     "edit_group": GroupView,
     "device_detail": DeviceView,

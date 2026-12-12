@@ -137,6 +137,24 @@ class Device(Base):
     supported_formats = db.Column(db.JSON)
 
 
+class DeviceShare(Base):
+    __tablename__ = "device_shares"
+    owner_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False, index=True)
+    recipient_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False, index=True)
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"))
+    group_id = db.Column(db.String(32), db.ForeignKey("device_groups.id"))
+    permissions = db.Column(db.JSON, nullable=False)
+    status = db.Column(db.String(10), nullable=False, default="pending")
+    accepted_at = db.Column(db.DateTime)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+    __table_args__ = (
+        db.UniqueConstraint("device_id", "recipient_id"),
+        db.UniqueConstraint("group_id", "recipient_id"),
+        db.CheckConstraint("(device_id IS NULL) <> (group_id IS NULL)", name="one_target"),
+        TABLE_OPTIONS,
+    )
+
+
 class DeviceTelemetry(db.Model):
     __tablename__ = "device_telemetry"
     __table_args__ = TABLE_OPTIONS
@@ -147,6 +165,7 @@ class DeviceTelemetry(db.Model):
 
 class DeviceOperation(Base):
     __tablename__ = "device_operations"
+    actor_id = db.Column(db.String(32), db.ForeignKey("accounts.id"))
     device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), nullable=False)
     request_id = db.Column(db.String(32), nullable=False)
     payload = db.Column(db.JSON, nullable=False)
@@ -164,6 +183,7 @@ class DeviceOperation(Base):
 
 class ScreenSession(Base):
     __tablename__ = "screen_sessions"
+    actor_id = db.Column(db.String(32), db.ForeignKey("accounts.id"))
     device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), nullable=False, index=True)
     viewer_id = db.Column(db.String(32), nullable=False)
     monitor = db.Column(db.String(256), nullable=False)

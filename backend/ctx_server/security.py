@@ -156,7 +156,11 @@ def owned(model, object_id, lock=False):
     return obj
 
 
-def lock_account(account_id):
+def lock_account(account_id, *, allow_inactive=False):
+    # SQLite ignores FOR UPDATE. Reserve its writer before reading grants and generations.
+    connection = db.session.connection()
+    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
     # Serializes mutations of membership, pairing and publication for this owner.
     account = db.session.scalar(
         select(Account)
@@ -164,6 +168,6 @@ def lock_account(account_id):
         .execution_options(populate_existing=True)
         .with_for_update()
     )
-    if not account or not account.active:
+    if not account or (not account.active and not allow_inactive):
         raise APIError("unauthenticated", "账号已停用", 401)
     return account

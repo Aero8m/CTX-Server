@@ -9,10 +9,10 @@ from flask import g
 from pydantic import Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select, update
 
-from . import plugin_market
+from . import plugin_market, sharing
 from .errors import APIError
 from .extensions import db
-from .models import Device, DeviceOperation, DeviceTelemetry, iso, now
+from .models import DeviceOperation, DeviceTelemetry, iso, now
 from .schemas import (
     ID,
     Course,
@@ -26,7 +26,7 @@ from .schemas import (
     valid_date,
     valid_plugin_id,
 )
-from .security import digest, lock_account, lock_device, owned
+from .security import digest, lock_device
 from .services import audit
 
 Action = Literal[
@@ -49,7 +49,7 @@ Status = Literal[
 ]
 PENDING = ("pending", "blocked")
 ACTIVE_UPDATE = ("pending", "updating")
-SCHEDULE_ACTIONS = ("reschedule", "clear", "swap", "substitute", "restore")
+SCHEDULE_ACTIONS = sharing.SCHEDULE
 POWER_ACTIONS = ("shutdown_system", "restart_system")
 WeekId = Annotated[str, Field(max_length=128)]
 
@@ -347,8 +347,8 @@ def _changes(calendar, operation):
     return [{"date": first.date, "week_id": first.week_id, "before": before, "after": after}, *next_days]
 
 
-def _owned_device(device_id):
-    device = owned(Device, device_id)
+def _operation_device(device_id, action, *, lock=False):
+    device = sharing.device(device_id, action, lock=lock)
     if device.revoked_at:
         raise APIError("device_revoked", "教室连接已撤销", 409)
     return device
@@ -445,7 +445,7 @@ def _plugin_install_grant(device, telemetry):
 
 
 def preview(device_id, operation):
-    body, token, _ = _prepare(_owned_device(device_id), operation)
+    body, token, _ = _prepare(_operation_device(device_id, operation.action), operation)
     if operation.action == "update_app":
         _ensure_update_idle(device_id)
     return {"preview_token": token, "profile_id": body["profile_id"], "changes": body["changes"]}
@@ -512,8 +512,7 @@ def _view(task):
 
 
 def enqueue(device_id, request):
-    lock_account(g.account.id)
-    device = _owned_device(device_id)
+    device = _operation_device(device_id, request.operation.action, lock=True)
     previous = db.session.scalar(
         select(DeviceOperation).where(
             DeviceOperation.device_id == device.id,
@@ -521,6 +520,8 @@ def enqueue(device_id, request):
         )
     )
     if previous:
+        if (previous.actor_id or device.account_id) != g.account.id:
+            sharing.missing()
         if previous.payload["operation"] != request.operation.wire_payload():
             raise APIError("idempotency_conflict", "该请求 ID 已用于另一项操作", 409)
         if request.operation.action == "update_app":
@@ -555,6 +556,7 @@ def enqueue(device_id, request):
         ):
             raise APIError("operation_pending", "该设备还有待执行的电源操作", 409)
     task = DeviceOperation(
+        actor_id=g.account.id,
         device_id=device.id,
         request_id=request.request_id,
         payload=body,
@@ -573,40 +575,57 @@ def enqueue(device_id, request):
 
 
 def detail(device_id):
-    device = owned(Device, device_id)
+    device = sharing.device(device_id)
+    allowed = sharing.permissions(device)
     telemetry = db.session.get(DeviceTelemetry, device.id)
+    snapshot = None
+    if telemetry:
+        keys = set()
+        if "view_telemetry" in allowed:
+            keys.update(telemetry.snapshot.keys() - {"plugin_install_grant", "calendar", "profile_id"})
+        if "view_calendar" in allowed:
+            keys.update(("calendar", "profile_id", "timezone", "utc_offset", "cloud_profile_active"))
+        if "screen" in allowed:
+            keys.update(("monitors", "screen_snapshots"))
+        if "activate_cloud" in allowed:
+            keys.add("cloud_profile_active")
+        if "update_app" in allowed:
+            keys.add("software_update")
+        if keys or allowed.intersection(("notify", "restart_app")):
+            snapshot = {k: v for k, v in telemetry.snapshot.items() if k in keys}
     _expire(device.id)
-    tasks = db.session.scalars(
-        select(DeviceOperation)
-        .where(DeviceOperation.device_id == device.id)
-        .order_by(
-            DeviceOperation.created_at.desc(),
-            DeviceOperation.id.desc(),
-        )
-        .limit(30)
-    )
+    stmt = select(DeviceOperation).where(DeviceOperation.device_id == device.id)
+    if "view_operations" not in allowed:
+        stmt = stmt.where(DeviceOperation.actor_id == g.account.id,
+                          DeviceOperation.payload["operation"]["action"].as_string().in_(sorted(allowed)))
+    tasks = db.session.scalars(stmt.order_by(DeviceOperation.created_at.desc(), DeviceOperation.id.desc()).limit(30))
     return {
-        "telemetry": {k: v for k, v in telemetry.snapshot.items() if k != "plugin_install_grant"} if telemetry else None,
-        "reported_at": iso(telemetry.reported_at) if telemetry else None,
-        "power_available": _power_available(device, telemetry),
-        "screen_available": bool(telemetry and telemetry.snapshot.get("screen_snapshots")),
-        "update_available": not _update_unavailable(device, telemetry),
-        "plugin_install_available": bool(_plugin_install_grant(device, telemetry)),
+        "telemetry": snapshot,
+        "reported_at": iso(telemetry.reported_at) if telemetry and "view_telemetry" in allowed else None,
+        "power_available": bool(allowed.intersection(POWER_ACTIONS)) and _power_available(device, telemetry),
+        "screen_available": bool("screen" in allowed and telemetry and telemetry.snapshot.get("screen_snapshots")),
+        "update_available": "update_app" in allowed and not _update_unavailable(device, telemetry),
+        "plugin_install_available": "install_plugin" in allowed and bool(_plugin_install_grant(device, telemetry)),
         "operations": [_view(task) for task in tasks],
     }
 
 
 def operation_detail(device_id, task_id):
-    owned(Device, device_id)
+    device = sharing.device(device_id)
+    allowed = sharing.permissions(device)
     _expire(device_id)
     task = db.session.get(DeviceOperation, task_id)
     if not task or task.device_id != device_id:
-        raise APIError("not_found", "操作不存在", 404)
+        sharing.missing()
+    if "view_operations" not in allowed and (
+        task.actor_id != g.account.id or task.payload["operation"]["action"] not in allowed
+    ):
+        sharing.missing()
     return _view(task)
 
 
 def calendar_day(device_id, when, selected_id):
-    device = owned(Device, device_id)
+    device = sharing.device(device_id, "view_calendar")
     telemetry = db.session.get(DeviceTelemetry, device.id)
     calendar = telemetry.snapshot.get("calendar") if telemetry else None
     if not calendar:

@@ -6,6 +6,7 @@ import { all, ApiError, get, post } from '../api'
 import { useRefresh } from '../useRefresh'
 import { useUnsaved } from '../useUnsaved'
 import type { Device, Group, Preview, Release, Resource } from '../types'
+import { canReceive, groupLabel } from '../sharing'
 import { kindLabel } from '../types'
 import ContentPreview from '../components/ContentPreview.vue'
 import LoadNotice from '../components/LoadNotice.vue'
@@ -79,8 +80,27 @@ const refresh = useRefresh(async (options) => {
 const { error: loadError, loading, ready } = refresh
 const profileOptions = computed(() => resources.value.filter((r) => r.kind === 'profile'))
 const displayOptions = computed(() => resources.value.filter((r) => r.kind === 'display_config'))
+const automatic = ref(false)
+const kinds = computed(() =>
+  restoreId
+    ? historical.value.map((item) => item.kind)
+    : [profileId.value && 'profile', displayId.value && 'display_config'].filter(Boolean),
+)
+const availableDevices = computed(() =>
+  devices.value.filter((d) => canReceive(d, kinds.value, !!restoreId, automatic.value)),
+)
+const availableGroups = computed(() =>
+  groups.value.filter((group) => {
+    const members = devices.value.filter((d) => d.group_id === group.id)
+    return members.length && members.every((d) => availableDevices.value.includes(d))
+  }),
+)
+function targetLabel(device: { id: string; name: string }) {
+  const target = devices.value.find((d) => d.id === device.id)
+  return target && !target.is_owner ? device.name + ' · ' + target.owner_username : device.name
+}
 const selectedDevices = computed(() =>
-  devices.value.filter(
+  availableDevices.value.filter(
     (d) => deviceIds.value.includes(d.id) || (d.group_id && groupIds.value.includes(d.group_id)),
   ),
 )
@@ -98,13 +118,30 @@ watch(
   },
   { deep: true },
 )
-function next() {
+async function next() {
   error.value = ''
   if (!restoreId && !profileId.value && !displayId.value) {
     error.value = '请选择课表，或选择要更新的客户端配置'
     return
   }
-  step.value = 1
+  busy.value = true
+  try {
+    const config = restoreId
+      ? historical.value.find((v) => v.kind === 'display_config')?.content
+      : displayId.value
+        ? (await get<Resource>('/resources/' + displayId.value)).content
+        : undefined
+    automatic.value = !!config && typeof config === 'object' && 'automaticUpdates' in config
+    const ids = deviceIds.value.filter((id) => availableDevices.value.some((d) => d.id === id))
+    groupIds.value = groupIds.value.filter((id) => availableGroups.value.some((g) => g.id === id))
+    if (ids.length !== deviceIds.value.length) notice.value = '已移除权限不足的教室，请重新核对目标。'
+    deviceIds.value = ids
+    step.value = 1
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : '读取配置失败'
+  } finally {
+    busy.value = false
+  }
 }
 function previous() {
   step.value -= 1
@@ -247,16 +284,21 @@ async function confirmPublish() {
     </div>
     <div v-else-if="step === 1" class="wizard-body" :inert="busy || undefined">
       <h2>要发布到哪些教室？</h2>
-      <el-checkbox-group v-if="groups.length" v-model="groupIds" class="group-choices"
-        ><el-checkbox v-for="group in groups" :key="group.id" :value="group.id"
-          >整组：{{ group.name }}</el-checkbox
+      <p v-if="devices.length > availableDevices.length" class="form-hint">
+        仅列出具备本次发布所需权限的教室。{{ automatic ? '含自动更新设置的配置还需要远程更新权限。' : '' }}
+      </p>
+      <el-checkbox-group v-if="availableGroups.length" v-model="groupIds" class="group-choices"
+        ><el-checkbox v-for="group in availableGroups" :key="group.id" :value="group.id"
+          >整组：{{ groupLabel(group) }}</el-checkbox
         ></el-checkbox-group
       >
-      <p v-if="groups.length" class="form-hint">按分组选择会在预览时展开为实际名单；确认前请再次核对。</p>
+      <p v-if="availableGroups.length" class="form-hint">
+        按分组选择会在预览时展开为实际名单；确认前请再次核对。
+      </p>
       <el-checkbox-group v-model="deviceIds" class="device-choices"
-        ><div v-for="device in devices" :key="device.id" class="device-choice">
+        ><div v-for="device in availableDevices" :key="device.id" class="device-choice">
           <el-checkbox :value="device.id" :disabled="viaGroup(device)"
-            ><strong>{{ device.name }}</strong></el-checkbox
+            ><strong>{{ targetLabel(device) }}</strong></el-checkbox
           ><span v-if="viaGroup(device)" class="muted">已随分组选中</span
           ><span class="muted">{{ groups.find((g) => g.id === device.group_id)?.name || '未分组' }}</span
           ><el-tag :type="device.online ? 'success' : 'info'" size="small">{{
@@ -264,7 +306,7 @@ async function confirmPublish() {
           }}</el-tag>
         </div></el-checkbox-group
       >
-      <el-empty v-if="!devices.length" description="还没有可发布的教室"
+      <el-empty v-if="!availableDevices.length" description="还没有可发布的教室"
         ><router-link to="/devices?pair=1"
           ><el-button type="primary">连接第一间教室</el-button></router-link
         ></el-empty
@@ -278,13 +320,16 @@ async function confirmPublish() {
     <div v-else-if="preview" class="wizard-body">
       <h2>确认教室名单 · {{ preview.devices.length }} 间</h2>
       <div class="preview-targets">
-        <el-tag v-for="device in preview.devices" :key="device.id" effect="plain">{{ device.name }}</el-tag>
+        <el-tag v-for="device in preview.devices" :key="device.id" effect="plain">{{
+          targetLabel(device)
+        }}</el-tag>
       </div>
       <section v-if="preview.excluded?.length" class="publish-content">
         <h3>未纳入本次发布</h3>
         <ul>
           <li v-for="device in preview.excluded" :key="device.id">
-            {{ device.name }} · {{ device.reason === 'unknown_capabilities' ? '尚未上报支持格式' : '客户端格式不兼容' }}
+            {{ targetLabel(device) }} ·
+            {{ device.reason === 'unknown_capabilities' ? '尚未上报支持格式' : '客户端格式不兼容' }}
           </li>
         </ul>
       </section>
@@ -301,12 +346,17 @@ async function confirmPublish() {
     <div class="wizard-footer">
       <el-button v-if="step > 0 && !uncertain" :disabled="busy" @click="previous">上一步</el-button
       ><span class="grow"></span><router-link to="/guide?task=publish" class="text-link">发布帮助</router-link
-      ><el-button v-if="step === 0" type="primary" @click="next">下一步：选择教室</el-button
+      ><el-button v-if="step === 0" :loading="busy" type="primary" @click="next">下一步：选择教室</el-button
       ><el-button v-else-if="step === 1" type="primary" :loading="busy" @click="makePreview"
         >预览发布</el-button
-      ><el-button v-else type="primary" :loading="busy" :disabled="!preview?.devices.length" @click="confirmPublish">{{
-        uncertain ? '重试确认提交结果' : '确认发布'
-      }}</el-button>
+      ><el-button
+        v-else
+        type="primary"
+        :loading="busy"
+        :disabled="!preview?.devices.length"
+        @click="confirmPublish"
+        >{{ uncertain ? '重试确认提交结果' : '确认发布' }}</el-button
+      >
     </div>
   </section>
 </template>

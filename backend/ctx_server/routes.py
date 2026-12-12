@@ -1,13 +1,13 @@
 import time
 
 from flask import Blueprint, Response, current_app, g, jsonify, request, stream_with_context
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import OperationalError
 
 from . import operations as ops
 from . import plugin_market as market
 from . import schemas as s
-from . import screens
+from . import screens, sharing
 from . import services as service
 from .errors import APIError
 from .extensions import db
@@ -16,6 +16,7 @@ from .models import (
     BrowserSession,
     Device,
     DeviceGroup,
+    DeviceShare,
     PairingCode,
     PublishedVersion,
     Release,
@@ -214,12 +215,66 @@ def password():
     return ok()
 
 
+@api.get("/shares")
+@account_required
+def shares():
+    direction = request.args.get("direction", "received")
+    if direction not in ("sent", "received"):
+        raise APIError("validation_error", "共享方向无效", 422)
+    participant = DeviceShare.owner_id if direction == "sent" else DeviceShare.recipient_id
+    stmt = select(DeviceShare).where(participant == g.account.id)
+    if status := request.args.get("status"):
+        stmt = stmt.where(DeviceShare.status == status)
+    return paginated(stmt.order_by(DeviceShare.created_at.desc(), DeviceShare.id), sharing.view)
+
+
+@api.post("/shares")
+@account_required
+def create_share():
+    return ok(sharing.invite(body(s.ShareInvite)), 201)
+
+
+@api.get("/shares/<object_id>")
+@account_required
+def share_detail(object_id):
+    return ok(sharing.view(sharing.get_share(object_id)))
+
+
+@api.patch("/shares/<object_id>")
+@account_required
+def edit_share(object_id):
+    return ok(sharing.change(object_id, "edit", body(s.ShareEdit)))
+
+
+@api.post("/shares/<object_id>/accept")
+@account_required
+def accept_share(object_id):
+    return ok(sharing.change(object_id, "accept"))
+
+
+@api.post("/shares/<object_id>/reject")
+@account_required
+def reject_share(object_id):
+    return ok(sharing.change(object_id, "reject"))
+
+
+@api.post("/shares/<object_id>/leave")
+@account_required
+def leave_share(object_id):
+    return ok(sharing.change(object_id, "leave"))
+
+
+@api.delete("/shares/<object_id>")
+@account_required
+def revoke_share(object_id):
+    return ok(sharing.change(object_id, "revoke"))
+
+
 @api.get("/groups")
 @account_required
 def groups():
     return paginated(
-        select(DeviceGroup)
-        .where(DeviceGroup.account_id == g.account.id)
+        sharing.visible(DeviceGroup, request.args.get("scope", "all"))
         .order_by(DeviceGroup.created_at.desc(), DeviceGroup.id),
         service.group_dict,
     )
@@ -253,6 +308,8 @@ def edit_group(object_id):
 def delete_group(object_id):
     lock_account(g.account.id)
     group = owned(DeviceGroup, object_id, lock=True)
+    db.session.execute(delete(DeviceShare).where(DeviceShare.group_id == group.id))
+    sharing.reconcile(select(Device.id).where(Device.group_id == group.id))
     for model in (Device, PairingCode):
         for item in db.session.scalars(select(model).where(model.group_id == group.id)):
             item.group_id = None
@@ -265,9 +322,9 @@ def delete_group(object_id):
 @api.get("/devices")
 @account_required
 def devices():
-    stmt = select(Device).where(Device.account_id == g.account.id)
+    stmt = sharing.visible(Device, request.args.get("scope", "all"))
     if group_id := request.args.get("group_id"):
-        owned(DeviceGroup, group_id)
+        sharing.group(group_id)
         stmt = stmt.where(Device.group_id == group_id)
     if name := request.args.get("q"):
         stmt = stmt.where(Device.name.contains(name, autoescape=True))
@@ -279,21 +336,23 @@ def devices():
 @api.get("/devices/<object_id>")
 @account_required
 def device_detail(object_id):
-    return ok(service.device_dict(owned(Device, object_id), detail=True))
+    return ok(service.device_dict(sharing.device(object_id), detail=True))
 
 
 @api.patch("/devices/<object_id>")
 @account_required
 def edit_device(object_id):
     payload = body(s.DeviceEdit)
-    lock_account(g.account.id)
-    device = owned(Device, object_id, lock=True)
+    device = sharing.device(object_id, "rename_device", lock=True)
+    if "group_id" in payload.model_fields_set and device.account_id != g.account.id:
+        sharing.missing()
     if payload.name is not None:
         device.name = payload.name
     if "group_id" in payload.model_fields_set:
         if payload.group_id:
             owned(DeviceGroup, payload.group_id)
         device.group_id = payload.group_id
+        sharing.reconcile([device.id])
     service.audit("device.update", device.id)
     return ok(service.device_dict(device))
 
@@ -433,7 +492,7 @@ def publish():
 def releases():
     stmt = select(Release).where(Release.account_id == g.account.id)
     if device_id := request.args.get("device_id"):
-        owned(Device, device_id)
+        sharing.device(device_id)
         stmt = stmt.where(
             Release.id.in_(select(Assignment.release_id).where(Assignment.device_id == device_id))
         )
@@ -475,7 +534,6 @@ def version_content(object_id):
             .join(Assignment, Assignment.version_id == PublishedVersion.id)
             .where(
                 PublishedVersion.id == object_id,
-                PublishedVersion.account_id == device.account_id,
                 Assignment.device_id == device.id,
             )
             .limit(1)

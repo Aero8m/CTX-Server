@@ -1,0 +1,116 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "device_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Device Id"
+    },
+    "group_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Group Id"
+    },
+    "target_name": {
+      "title": "Target Name",
+      "type": "string"
+    },
+    "owner_username": {
+      "title": "Owner Username",
+      "type": "string"
+    },
+    "recipient_username": {
+      "title": "Recipient Username",
+      "type": "string"
+    },
+    "permissions": {
+      "items": {
+        "enum": [
+          "view_details",
+          "view_telemetry",
+          "view_calendar",
+          "view_operations",
+          "view_receipts",
+          "publish_profile",
+          "publish_display",
+          "rollback",
+          "reschedule",
+          "swap",
+          "substitute",
+          "clear",
+          "restore",
+          "notify",
+          "screen",
+          "restart_app",
+          "activate_cloud",
+          "update_app",
+          "install_plugin",
+          "shutdown_system",
+          "restart_system",
+          "rename_device"
+        ],
+        "type": "string"
+      },
+      "title": "Permissions",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "accepted"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "accepted_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Accepted At"
+    }
+  },
+  "required": [
+    "id",
+    "device_id",
+    "group_id",
+    "target_name",
+    "owner_username",
+    "recipient_username",
+    "permissions",
+    "status",
+    "created_at",
+    "updated_at",
+    "accepted_at"
+  ],
+  "title": "ShareView",
+  "type": "object"
+}

@@ -4,6 +4,7 @@ import { Calendar, Camera, Download, Grid, Operation, SwitchButton } from '@elem
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
 import { operationActionLabels, type MarketSelection } from '../types'
+import { scheduleActions, type Permission } from '../sharing'
 import { weekdayName } from '../profile'
 import type {
   DatePoint,
@@ -17,6 +18,7 @@ import MarketReleasePicker from './MarketReleasePicker.vue'
 
 const props = defineProps<{
   deviceId: string
+  permissions: Permission[]
   data: DeviceOperationsView
   online: boolean
   revoked: boolean
@@ -30,6 +32,8 @@ const panelTitles = {
   plugin: '远程安装插件',
   power: 'Windows 电源',
 }
+const can = (p: Permission) => props.permissions.includes(p)
+const scheduleOptions = computed(() => scheduleActions.filter(can))
 const telemetry = computed(() => props.data.telemetry)
 const updateInProgress = computed(() =>
   props.data.operations.some(
@@ -49,7 +53,7 @@ const today = computed(() => {
 })
 const first = ref<DatePoint>({ date: '', week_id: '' })
 const second = ref<DatePoint>({ date: '', week_id: '' })
-const action = ref<OperationRequest['action']>('reschedule')
+const action = ref<OperationRequest['action']>(scheduleOptions.value[0] ?? 'restore')
 const sourceWeek = ref('')
 const weekday = ref<number>()
 const subject = ref('')
@@ -70,7 +74,9 @@ const operatedDays = computed(() => (action.value === 'swap' ? [first, second] :
 const selectedSource = computed(() => timetable.value?.schedules.find((week) => week.id === sourceWeek.value))
 const courses = (index: number) => (index ? secondDay.value : firstDay.value)?.classes ?? []
 const dateResult = (index: number) => (index ? secondDay.value : firstDay.value)
-const showSchedule = computed(() => panelOpen.value && panel.value === 'schedule' && !props.revoked && !!timetable.value)
+const showSchedule = computed(
+  () => panelOpen.value && panel.value === 'schedule' && !props.revoked && !!timetable.value,
+)
 
 function resetPreview() {
   preview.value = undefined
@@ -198,20 +204,21 @@ async function submit() {
     busy.value = false
   }
 }
-
 </script>
 
 <template>
   <el-button
-    v-if="!revoked && timetable"
+    v-if="!revoked && can('view_calendar')"
+    :disabled="!timetable"
     :icon="Calendar"
     aria-haspopup="dialog"
     @click="openPanel('schedule')"
   >
-    {{ panelTitles.schedule }}
+    {{ scheduleOptions.length ? panelTitles.schedule : '查看课表' }}
   </el-button>
   <el-button
-    v-if="!revoked && telemetry"
+    v-if="!revoked && (can('notify') || can('restart_app') || can('activate_cloud'))"
+    :disabled="!telemetry"
     :icon="Operation"
     aria-haspopup="dialog"
     @click="openPanel('remote')"
@@ -219,22 +226,33 @@ async function submit() {
     {{ panelTitles.remote }}
   </el-button>
   <template v-if="!revoked">
-    <el-button :icon="Camera" aria-haspopup="dialog" @click="openPanel('screen')">
+    <el-button v-if="can('screen')" :icon="Camera" aria-haspopup="dialog" @click="openPanel('screen')">
       {{ panelTitles.screen }}
     </el-button>
-    <el-button :icon="Download" aria-haspopup="dialog" @click="openPanel('update')">
+    <el-button v-if="can('update_app')" :icon="Download" aria-haspopup="dialog" @click="openPanel('update')">
       {{ panelTitles.update }}
     </el-button>
-    <el-button :icon="Grid" aria-haspopup="dialog" @click="openPanel('plugin')">
+    <el-button v-if="can('install_plugin')" :icon="Grid" aria-haspopup="dialog" @click="openPanel('plugin')">
       {{ panelTitles.plugin }}
     </el-button>
-    <el-button :icon="SwitchButton" aria-haspopup="dialog" @click="openPanel('power')">
+    <el-button
+      v-if="can('shutdown_system') || can('restart_system')"
+      :icon="SwitchButton"
+      aria-haspopup="dialog"
+      @click="openPanel('power')"
+    >
       {{ panelTitles.power }}
     </el-button>
   </template>
   <el-dialog
     v-model="panelOpen"
-    :title="preview && request && !revoked ? `确认${operationActionLabels[request.action]}` : panelTitles[panel]"
+    :title="
+      preview && request && !revoked
+        ? `确认${operationActionLabels[request.action]}`
+        : panel === 'schedule' && !scheduleOptions.length
+          ? '查看课表'
+          : panelTitles[panel]
+    "
     :width="panel === 'screen' ? '900px' : '640px'"
     :before-close="closePanel"
     :close-on-click-modal="false"
@@ -264,14 +282,23 @@ async function submit() {
     </template>
     <template v-else-if="panel === 'plugin' && !revoked">
       <p v-if="!data.plugin_install_available" class="form-hint">
-        {{ online ? '请在设备的集控设置中开启市场静默安装，并等待设备同步。' : '设备上线后可核对静默安装授权。' }}
+        {{
+          online ? '请在设备的集控设置中开启市场静默安装，并等待设备同步。' : '设备上线后可核对静默安装授权。'
+        }}
       </p>
       <template v-else>
         <MarketReleasePicker v-model="pluginSelection" />
-        <el-button :disabled="busy || !pluginSelection" @click="pluginSelection && prepare({
-          action: 'install_plugin',
-          plugin: { plugin_id: pluginSelection.pluginId, release_id: pluginSelection.release.id },
-        })">核对安装任务</el-button>
+        <el-button
+          :disabled="busy || !pluginSelection"
+          @click="
+            pluginSelection &&
+            prepare({
+              action: 'install_plugin',
+              plugin: { plugin_id: pluginSelection.pluginId, release_id: pluginSelection.release.id },
+            })
+          "
+          >核对安装任务</el-button
+        >
       </template>
     </template>
     <template v-else-if="panel === 'update' && !revoked">
@@ -297,13 +324,13 @@ async function submit() {
       </p>
       <el-alert v-if="dateError" :title="dateError" type="error" :closable="false" />
       <el-form class="schedule-form" label-position="top" :disabled="busy" @submit.prevent>
-        <el-form-item label="操作">
+        <el-form-item v-if="scheduleOptions.length" label="操作">
           <el-select v-model="action" aria-label="调课操作">
             <el-option
-              v-for="item in ['reschedule', 'clear', 'swap', 'substitute', 'restore'] as const"
+              v-for="item in scheduleOptions"
               :key="item"
               :value="item"
-            :label="operationActionLabels[item]"
+              :label="operationActionLabels[item]"
             />
           </el-select>
         </el-form-item>
@@ -372,12 +399,14 @@ async function submit() {
             />
           </el-select>
         </el-form-item>
-        <el-button :disabled="calendarBusy" @click="previewSchedule">预览调课</el-button>
+        <el-button v-if="scheduleOptions.length" :disabled="calendarBusy" @click="previewSchedule"
+          >预览调课</el-button
+        >
       </el-form>
     </template>
     <template v-else-if="panel === 'remote' && !revoked && telemetry">
       <el-form label-position="top" @submit.prevent>
-        <el-form-item label="教室通知">
+        <el-form-item v-if="can('notify')" label="教室通知">
           <el-input
             v-model="message"
             maxlength="1000"
@@ -388,11 +417,18 @@ async function submit() {
         </el-form-item>
       </el-form>
       <div class="table-actions">
-        <el-button :disabled="busy || !message.trim()" @click="prepare({ action: 'notify', message })">
+        <el-button
+          v-if="can('notify')"
+          :disabled="busy || !message.trim()"
+          @click="prepare({ action: 'notify', message })"
+        >
           准备发送通知
         </el-button>
-        <el-button :disabled="busy" @click="prepare({ action: 'restart_app' })">准备重启应用</el-button>
+        <el-button v-if="can('restart_app')" :disabled="busy" @click="prepare({ action: 'restart_app' })"
+          >准备重启应用</el-button
+        >
         <el-button
+          v-if="can('activate_cloud')"
           :disabled="busy || telemetry.cloud_profile_active"
           @click="prepare({ action: 'activate_cloud' })"
         >
@@ -402,10 +438,18 @@ async function submit() {
     </template>
     <template v-else-if="panel === 'power' && !revoked">
       <div class="table-actions">
-        <el-button :disabled="busy || !data.power_available" @click="prepare({ action: 'shutdown_system' })">
+        <el-button
+          v-if="can('shutdown_system')"
+          :disabled="busy || !data.power_available"
+          @click="prepare({ action: 'shutdown_system' })"
+        >
           准备关机
         </el-button>
-        <el-button :disabled="busy || !data.power_available" @click="prepare({ action: 'restart_system' })">
+        <el-button
+          v-if="can('restart_system')"
+          :disabled="busy || !data.power_available"
+          @click="prepare({ action: 'restart_system' })"
+        >
           准备重启 Windows
         </el-button>
       </div>

@@ -18,6 +18,14 @@ OPERATIONS = [
     ("get", "/auth/me", None, "cookie", "查询当前账号"),
     ("post", "/auth/logout", None, "cookie", "退出"),
     ("post", "/auth/password", s.PasswordChange, "cookie", "修改密码并退出所有会话"),
+    ("get", "/shares", None, "cookie", "共享列表"),
+    ("post", "/shares", s.ShareInvite, "cookie", "创建共享邀请"),
+    ("get", "/shares/{object_id}", None, "cookie", "共享详情"),
+    ("patch", "/shares/{object_id}", s.ShareEdit, "cookie", "修改共享权限"),
+    ("post", "/shares/{object_id}/accept", None, "cookie", "接受邀请"),
+    ("post", "/shares/{object_id}/reject", None, "cookie", "拒绝邀请"),
+    ("post", "/shares/{object_id}/leave", None, "cookie", "退出共享"),
+    ("delete", "/shares/{object_id}", None, "cookie", "撤回邀请或取消共享"),
     ("get", "/groups", None, "cookie", "分组列表"),
     ("post", "/groups", s.Named, "cookie", "创建分组"),
     ("patch", "/groups/{object_id}", s.Named, "cookie", "分组改名"),
@@ -135,6 +143,7 @@ def build_openapi():
         response = OPERATION_RESPONSES.get(endpoint) or r.RESPONSE_MAP.get(endpoint)
         data_schema = {"$ref": f"#/components/schemas/{response.__name__}"} if response else {"type": "object"}
         paged = {
+            "shares": "ShareView",
             "devices": "DeviceView",
             "groups": "GroupView",
             "resources": "ResourceView",
@@ -151,6 +160,7 @@ def build_openapi():
         raw = path.endswith("/content")
         created = endpoint in {
             "register",
+            "create_share",
             "create_group",
             "create_pairing",
             "create_repair_pairing",
@@ -208,7 +218,7 @@ def build_openapi():
                 for name in ("Idempotency-Key", "X-Preview-Token")
             )
         if method == "get" and path in (
-            "/devices", "/groups", "/resources", "/releases", "/pairing-codes",
+            "/devices", "/groups", "/shares", "/resources", "/releases", "/pairing-codes",
             market.PREFIX + "/catalog", market.PREFIX + "/submissions",
         ):
             parameters.extend(
@@ -257,7 +267,9 @@ def build_openapi():
         if endpoint == "plugin_market_submit":
             operation["responses"]["201"] = operation["responses"]["200"]
         filters = {
-            "/devices": ["q", "group_id", "revoked"],
+            "/devices": ["q", "group_id", "revoked", "scope"],
+            "/groups": ["scope"],
+            "/shares": ["direction", "status"],
             "/resources": ["q", "kind", "archived"],
             "/releases": ["device_id"],
             market.PREFIX + "/catalog": ["q"],

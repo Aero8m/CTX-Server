@@ -446,6 +446,520 @@
         ]
       }
     },
+    "/shares": {
+      "get": {
+        "summary": "共享列表",
+        "operationId": "get_shares",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Paged"
+                        }
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ShareView"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "创建共享邀请",
+        "operationId": "post_shares",
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInvite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/shares/{object_id}": {
+      "get": {
+        "summary": "共享详情",
+        "operationId": "get_shares_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "修改共享权限",
+        "operationId": "patch_shares_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareEdit"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "撤回邀请或取消共享",
+        "operationId": "delete_shares_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/shares/{object_id}/accept": {
+      "post": {
+        "summary": "接受邀请",
+        "operationId": "post_shares_object_id_accept",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/shares/{object_id}/reject": {
+      "post": {
+        "summary": "拒绝邀请",
+        "operationId": "post_shares_object_id_reject",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/shares/{object_id}/leave": {
+      "post": {
+        "summary": "退出共享",
+        "operationId": "post_shares_object_id_leave",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/groups": {
       "get": {
         "summary": "分组列表",
@@ -512,6 +1026,13 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -796,6 +1317,13 @@
           },
           {
             "name": "revoked",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
             "in": "query",
             "schema": {
               "type": "string"
@@ -3953,6 +4481,124 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "ShareInvite": {
+        "additionalProperties": false,
+        "properties": {
+          "permissions": {
+            "items": {
+              "enum": [
+                "view_details",
+                "view_telemetry",
+                "view_calendar",
+                "view_operations",
+                "view_receipts",
+                "publish_profile",
+                "publish_display",
+                "rollback",
+                "reschedule",
+                "swap",
+                "substitute",
+                "clear",
+                "restore",
+                "notify",
+                "screen",
+                "restart_app",
+                "activate_cloud",
+                "update_app",
+                "install_plugin",
+                "shutdown_system",
+                "restart_system",
+                "rename_device"
+              ],
+              "type": "string"
+            },
+            "maxItems": 22,
+            "minItems": 1,
+            "title": "Permissions",
+            "type": "array"
+          },
+          "username": {
+            "pattern": "^[A-Za-z0-9_]{3,32}$",
+            "title": "Username",
+            "type": "string"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group Id"
+          }
+        },
+        "required": [
+          "permissions",
+          "username"
+        ],
+        "title": "ShareInvite",
+        "type": "object"
+      },
+      "ShareEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "permissions": {
+            "items": {
+              "enum": [
+                "view_details",
+                "view_telemetry",
+                "view_calendar",
+                "view_operations",
+                "view_receipts",
+                "publish_profile",
+                "publish_display",
+                "rollback",
+                "reschedule",
+                "swap",
+                "substitute",
+                "clear",
+                "restore",
+                "notify",
+                "screen",
+                "restart_app",
+                "activate_cloud",
+                "update_app",
+                "install_plugin",
+                "shutdown_system",
+                "restart_system",
+                "rename_device"
+              ],
+              "type": "string"
+            },
+            "maxItems": 22,
+            "minItems": 1,
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "title": "ShareEdit",
+        "type": "object"
+      },
       "Named": {
         "additionalProperties": false,
         "properties": {
@@ -5784,9 +6430,179 @@
         "title": "AccountView",
         "type": "object"
       },
+      "ShareView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "owner_username": {
+            "title": "Owner Username",
+            "type": "string"
+          },
+          "recipient_username": {
+            "title": "Recipient Username",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "enum": [
+                "view_details",
+                "view_telemetry",
+                "view_calendar",
+                "view_operations",
+                "view_receipts",
+                "publish_profile",
+                "publish_display",
+                "rollback",
+                "reschedule",
+                "swap",
+                "substitute",
+                "clear",
+                "restore",
+                "notify",
+                "screen",
+                "restart_app",
+                "activate_cloud",
+                "update_app",
+                "install_plugin",
+                "shutdown_system",
+                "restart_system",
+                "rename_device"
+              ],
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          }
+        },
+        "required": [
+          "id",
+          "device_id",
+          "group_id",
+          "target_name",
+          "owner_username",
+          "recipient_username",
+          "permissions",
+          "status",
+          "created_at",
+          "updated_at",
+          "accepted_at"
+        ],
+        "title": "ShareView",
+        "type": "object"
+      },
       "GroupView": {
         "additionalProperties": false,
         "properties": {
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "owner_username": {
+            "title": "Owner Username",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "enum": [
+                "view_details",
+                "view_telemetry",
+                "view_calendar",
+                "view_operations",
+                "view_receipts",
+                "publish_profile",
+                "publish_display",
+                "rollback",
+                "reschedule",
+                "swap",
+                "substitute",
+                "clear",
+                "restore",
+                "notify",
+                "screen",
+                "restart_app",
+                "activate_cloud",
+                "update_app",
+                "install_plugin",
+                "shutdown_system",
+                "restart_system",
+                "rename_device"
+              ],
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "share_sources": {
+            "items": {
+              "enum": [
+                "device",
+                "group"
+              ],
+              "type": "string"
+            },
+            "title": "Share Sources",
+            "type": "array"
+          },
+          "share_count": {
+            "title": "Share Count",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5801,6 +6617,11 @@
           }
         },
         "required": [
+          "is_owner",
+          "owner_username",
+          "permissions",
+          "share_sources",
+          "share_count",
           "id",
           "name",
           "created_at"
@@ -5956,9 +6777,116 @@
         "title": "ReceiptView",
         "type": "object"
       },
+      "DevicePublication": {
+        "additionalProperties": false,
+        "properties": {
+          "publisher": {
+            "title": "Publisher",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "profile",
+              "display_config"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "publisher",
+          "created_at",
+          "kind",
+          "generation",
+          "status"
+        ],
+        "title": "DevicePublication",
+        "type": "object"
+      },
       "DeviceView": {
         "additionalProperties": false,
         "properties": {
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "owner_username": {
+            "title": "Owner Username",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "enum": [
+                "view_details",
+                "view_telemetry",
+                "view_calendar",
+                "view_operations",
+                "view_receipts",
+                "publish_profile",
+                "publish_display",
+                "rollback",
+                "reschedule",
+                "swap",
+                "substitute",
+                "clear",
+                "restore",
+                "notify",
+                "screen",
+                "restart_app",
+                "activate_cloud",
+                "update_app",
+                "install_plugin",
+                "shutdown_system",
+                "restart_system",
+                "rename_device"
+              ],
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "share_sources": {
+            "items": {
+              "enum": [
+                "device",
+                "group"
+              ],
+              "type": "string"
+            },
+            "title": "Share Sources",
+            "type": "array"
+          },
+          "share_count": {
+            "title": "Share Count",
+            "type": "integer"
+          },
+          "publications": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DevicePublication"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Publications"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -6036,6 +6964,11 @@
           }
         },
         "required": [
+          "is_owner",
+          "owner_username",
+          "permissions",
+          "share_sources",
+          "share_count",
           "id",
           "name",
           "group_id",
@@ -6113,6 +7046,11 @@
       "VersionView": {
         "additionalProperties": false,
         "properties": {
+          "requires_update_permission": {
+            "default": false,
+            "title": "Requires Update Permission",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"

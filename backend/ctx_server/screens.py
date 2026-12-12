@@ -13,11 +13,12 @@ from PIL import Image
 from pydantic import Field, field_validator
 from sqlalchemy import select
 
+from . import sharing
 from .errors import APIError
 from .extensions import db
 from .models import Audit, Device, DeviceTelemetry, ScreenSession, iso, now
 from .schemas import Wire, nonblank
-from .security import digest, lock_account, lock_device, owned
+from .security import digest, lock_account, lock_device
 from .services import audit
 
 MAX_DURATION = timedelta(seconds=30)
@@ -80,6 +81,7 @@ def _close(session, reason, account_id):
             object_id=session.id,
             detail={
                 "device_id": session.device_id,
+                "actor_id": session.actor_id or account_id,
                 "started_at": iso(session.created_at),
                 "ended_at": iso(session.closed_at),
             },
@@ -125,9 +127,13 @@ def close_replaced_device(device):
         _close(session, "device_repaired", device.account_id)
 
 
+def close_for_permission_loss(session):
+    # The owner lock is held; keep closing audits on that account like device stops.
+    _close(session, "permission_revoked", db.session.get(Device, session.device_id).account_id)
+
+
 def start(device_id, payload):
-    lock_account(g.account.id)
-    device = owned(Device, device_id)
+    device = sharing.device(device_id, "screen", lock=True)
     telemetry = db.session.get(DeviceTelemetry, device.id)
     if (
         device.revoked_at
@@ -142,7 +148,8 @@ def start(device_id, payload):
     if _active(device):
         raise APIError("screen_in_use", "该设备正在处理截屏请求", 409)
     session = ScreenSession(
-        device_id=device.id, viewer_id=g.browser_session.id, monitor=payload.monitor, viewing=True
+        device_id=device.id, actor_id=g.account.id, viewer_id=g.browser_session.id,
+        monitor=payload.monitor, viewing=True
     )
     db.session.add(session)
     db.session.flush()
@@ -156,14 +163,18 @@ def _session(session_id, *, lock=True):
 
 
 def _viewer_session(session_id, *, lock=True):
-    session = _session(session_id, lock=lock)
+    session = _session(session_id, lock=False)
     if not session or session.viewer_id != g.browser_session.id:
         raise APIError("not_found", "截屏请求不存在", 404)
-    return session, owned(Device, session.device_id)
+    device = sharing.device(session.device_id, "screen", lock=lock)
+    if lock:
+        session = db.session.get(ScreenSession, session_id, populate_existing=True, with_for_update=True)
+        if not session:
+            sharing.missing()
+    return session, device
 
 
 def stop_viewer(session_id):
-    lock_account(g.account.id)
     session, device = _viewer_session(session_id)
     if _check(session, device):
         reason = "captured" if _frame_path(session.id).is_file() else "viewer_closed"

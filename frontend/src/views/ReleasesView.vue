@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { get } from '../api'
+import { all, get } from '../api'
 import { useRefresh } from '../useRefresh'
-import type { Page, Release } from '../types'
+import { canRollback } from '../sharing'
+import type { Device, Page, Release } from '../types'
 import { formatTime, kindLabel } from '../types'
 import { resultSummary } from '../workflow'
 import LoadNotice from '../components/LoadNotice.vue'
 const route = useRoute(),
   router = useRouter(),
   items = ref<Release[]>([]),
+  devices = ref<Device[]>([]),
   page = ref(1),
   total = ref(0)
 const refresh = useRefresh(async (options) => {
@@ -17,7 +19,11 @@ const refresh = useRefresh(async (options) => {
     await router.replace(`/releases/${route.query.id}`)
     return
   }
-  const result = await get<Page<Release>>(`/releases?page=${page.value}`, options)
+  const [result, available] = await Promise.all([
+    get<Page<Release>>(`/releases?page=${page.value}`, options),
+    all<Device>('/devices?revoked=false', options),
+  ])
+  devices.value = available
   const details = await Promise.all(result.items.map((item) => get<Release>(`/releases/${item.id}`, options)))
   items.value = details
   total.value = result.total
@@ -44,7 +50,7 @@ const { error, loading, ready } = refresh
       </div>
       <div class="table-actions">
         <router-link :to="`/releases/${item.id}`"><el-button>查看结果</el-button></router-link
-        ><router-link :to="`/publish?restore=${item.id}`"
+        ><router-link v-if="canRollback(devices, item)" :to="`/publish?restore=${item.id}`"
           ><el-button text>恢复这次内容</el-button></router-link
         >
       </div>

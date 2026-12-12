@@ -24,6 +24,7 @@ async function login(page: Page) {
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   await expect(page.getByRole('heading', { name: '让第一间教室收到你的课表' })).toBeVisible()
+  return username
 }
 async function api<T = any>(page: Page, method: string, endpoint: string, data?: unknown): Promise<T> {
   const csrf = (await (await page.request.get('/api/v1/auth/csrf')).json()).data.csrf_token
@@ -195,6 +196,46 @@ async function receipt(
   }
 }
 
+test('shares a classroom by invitation and changes permissions across accounts', async ({ page, browser }) => {
+  const member = await browser.newPage()
+  try {
+    await login(page)
+    const username = await login(member)
+    const device = await pair(page, '共享测试教室')
+    await page.goto('/devices')
+    await page.getByRole('button', { name: '共享', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: '共享教室' })
+    await dialog.getByPlaceholder('输入已注册的用户名').fill(username)
+    await dialog.getByRole('button', { name: '发送邀请' }).click()
+    await expect(dialog).toBeHidden()
+    await member.goto('/devices')
+    await member.getByRole('tab', { name: /收到的邀请/ }).click()
+    await member.getByRole('button', { name: '接受邀请' }).click()
+    await expect(member.getByRole('button', { name: '退出共享' })).toBeVisible()
+    await member.getByRole('tab', { name: '共享给我的' }).click()
+    await member.getByRole('link', { name: '共享测试教室' }).click()
+    await expect(member.getByRole('button', { name: '查看课表' })).toBeVisible()
+    await expect(member.getByRole('button', { name: '重新配对' })).toHaveCount(0)
+    await expect(member.getByRole('button', { name: '重命名' })).toHaveCount(0)
+    await page.getByRole('tab', { name: '共享管理' }).click()
+    await page.getByRole('button', { name: '编辑权限' }).click()
+    const edit = page.getByRole('dialog', { name: '编辑共享权限' })
+    await edit.getByText('重命名设备', { exact: true }).click()
+    await edit.getByRole('button', { name: '保存权限' }).click()
+    await expect(edit).toBeHidden()
+    await member.reload()
+    await expect(member.getByRole('button', { name: '重命名' })).toBeVisible()
+    await member.goto('/devices')
+    await member.getByRole('tab', { name: /收到的邀请/ }).click()
+    await member.getByRole('button', { name: '退出共享' }).click()
+    await member.getByRole('button', { name: '确定', exact: true }).click()
+    await expect(member.getByText('还没有收到邀请')).toBeVisible()
+    expect((await member.request.get('/api/v1/devices/' + device.id)).status()).toBe(404)
+  } finally {
+    await member.close()
+  }
+})
+
 test('removes a device after revoking its connection', async ({ page }) => {
   await login(page)
   const device = await pair(page, '原教室设备')
@@ -343,6 +384,7 @@ test('new teacher registers, edits a visual timetable, connects a classroom and 
   await page.getByRole('button', { name: '创建账号', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   await expect(page.getByRole('heading', { name: '让第一间教室收到你的课表' })).toBeVisible()
+  return username
   await page.getByRole('button', { name: '创建第一张课表' }).click()
   await page.getByTestId('profile-name').fill('示范课表')
   await editorSection(page, '课表管理')
@@ -646,6 +688,7 @@ test('keeps failed home reads distinct from empty onboarding and shows persisten
   await page.unroute('**/api/v1/resources?*')
   await page.getByRole('button', { name: '重新读取' }).click()
   await expect(page.getByRole('heading', { name: '让第一间教室收到你的课表' })).toBeVisible()
+  return username
   await page.route('**/api/v1/devices?*', (route) =>
     route.fulfill({ json: { data: { items: [], total: 41, page: 1, page_size: 1 } } }),
   )

@@ -6,11 +6,122 @@ export type FieldCaptchaId = string | null
 export type FieldCaptchaAnswer = string | null
 export type FieldOldPassword = string
 export type FieldNewPassword = string
+/**
+ * @minItems 1
+ * @maxItems 22
+ */
+export type FieldPermissions = [
+  (
+    | 'view_details'
+    | 'view_telemetry'
+    | 'view_calendar'
+    | 'view_operations'
+    | 'view_receipts'
+    | 'publish_profile'
+    | 'publish_display'
+    | 'rollback'
+    | 'reschedule'
+    | 'swap'
+    | 'substitute'
+    | 'clear'
+    | 'restore'
+    | 'notify'
+    | 'screen'
+    | 'restart_app'
+    | 'activate_cloud'
+    | 'update_app'
+    | 'install_plugin'
+    | 'shutdown_system'
+    | 'restart_system'
+    | 'rename_device'
+  ),
+  ...(
+    | 'view_details'
+    | 'view_telemetry'
+    | 'view_calendar'
+    | 'view_operations'
+    | 'view_receipts'
+    | 'publish_profile'
+    | 'publish_display'
+    | 'rollback'
+    | 'reschedule'
+    | 'swap'
+    | 'substitute'
+    | 'clear'
+    | 'restore'
+    | 'notify'
+    | 'screen'
+    | 'restart_app'
+    | 'activate_cloud'
+    | 'update_app'
+    | 'install_plugin'
+    | 'shutdown_system'
+    | 'restart_system'
+    | 'rename_device'
+  )[]
+]
+export type FieldUsername1 = string
+export type FieldDeviceId = string | null
+export type FieldGroupId = string | null
+/**
+ * @minItems 1
+ * @maxItems 22
+ */
+export type FieldPermissions1 = [
+  (
+    | 'view_details'
+    | 'view_telemetry'
+    | 'view_calendar'
+    | 'view_operations'
+    | 'view_receipts'
+    | 'publish_profile'
+    | 'publish_display'
+    | 'rollback'
+    | 'reschedule'
+    | 'swap'
+    | 'substitute'
+    | 'clear'
+    | 'restore'
+    | 'notify'
+    | 'screen'
+    | 'restart_app'
+    | 'activate_cloud'
+    | 'update_app'
+    | 'install_plugin'
+    | 'shutdown_system'
+    | 'restart_system'
+    | 'rename_device'
+  ),
+  ...(
+    | 'view_details'
+    | 'view_telemetry'
+    | 'view_calendar'
+    | 'view_operations'
+    | 'view_receipts'
+    | 'publish_profile'
+    | 'publish_display'
+    | 'rollback'
+    | 'reschedule'
+    | 'swap'
+    | 'substitute'
+    | 'clear'
+    | 'restore'
+    | 'notify'
+    | 'screen'
+    | 'restart_app'
+    | 'activate_cloud'
+    | 'update_app'
+    | 'install_plugin'
+    | 'shutdown_system'
+    | 'restart_system'
+    | 'rename_device'
+  )[]
+]
 export type FieldName = string
 export type FieldName1 = string | null
-export type FieldGroupId = string | null
-export type FieldName2 = string
 export type FieldGroupId1 = string | null
+export type FieldName2 = string
+export type FieldGroupId2 = string | null
 export type FieldName3 = string
 export type FieldKind = 'profile' | 'display_config'
 export type FieldKind1 = 'profile' | 'display_config'
@@ -252,12 +363,74 @@ export type FieldRules = WindowInterceptionRule[]
 export type FieldSchemaVersion = 1 | 2 | 4 | 5
 export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
-export type FieldUsername1 = string
+export type FieldUsername2 = string
 export type FieldCreatedAt = string
 export type FieldCanManagePlugins = boolean
 export type FieldId6 = string
-export type FieldName12 = string
+export type FieldDeviceId1 = string | null
+export type FieldGroupId3 = string | null
+export type FieldTargetName = string
+export type FieldOwnerUsername = string
+export type FieldRecipientUsername = string
+export type FieldPermissions2 = (
+  | 'view_details'
+  | 'view_telemetry'
+  | 'view_calendar'
+  | 'view_operations'
+  | 'view_receipts'
+  | 'publish_profile'
+  | 'publish_display'
+  | 'rollback'
+  | 'reschedule'
+  | 'swap'
+  | 'substitute'
+  | 'clear'
+  | 'restore'
+  | 'notify'
+  | 'screen'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'update_app'
+  | 'install_plugin'
+  | 'shutdown_system'
+  | 'restart_system'
+  | 'rename_device'
+)[]
+export type FieldStatus1 = 'pending' | 'accepted'
 export type FieldCreatedAt1 = string
+export type FieldUpdatedAt = string
+export type FieldAcceptedAt = string | null
+export type FieldIsOwner = boolean
+export type FieldOwnerUsername1 = string
+export type FieldPermissions3 = (
+  | 'view_details'
+  | 'view_telemetry'
+  | 'view_calendar'
+  | 'view_operations'
+  | 'view_receipts'
+  | 'publish_profile'
+  | 'publish_display'
+  | 'rollback'
+  | 'reschedule'
+  | 'swap'
+  | 'substitute'
+  | 'clear'
+  | 'restore'
+  | 'notify'
+  | 'screen'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'update_app'
+  | 'install_plugin'
+  | 'shutdown_system'
+  | 'restart_system'
+  | 'rename_device'
+)[]
+export type FieldShareSources = ('device' | 'group')[]
+export type FieldShareCount = number
+export type FieldId7 = string
+export type FieldName12 = string
+export type FieldCreatedAt2 = string
 export type FieldKind3 = 'profile' | 'display_config'
 export type FieldGeneration2 = number
 export type FieldAssignmentId1 = string | null
@@ -265,9 +438,9 @@ export type FieldTargetVersionId = string | null
 export type FieldAppliedVersionId = string | null
 export type FieldAppliedGeneration = number
 export type FieldAttempt1 = number
-export type FieldStatus1 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldStatus2 = 'pending' | 'applied' | 'failed' | 'blocked'
 export type FieldReason4 = string
-export type FieldId7 = string
+export type FieldId8 = string
 export type FieldAssignmentId2 = string
 export type FieldKind4 = 'profile' | 'display_config'
 export type FieldGeneration3 = number
@@ -275,75 +448,110 @@ export type FieldVersionId2 = string
 export type FieldAttempt2 = number
 export type FieldResult1 = 'applied' | 'failed' | 'blocked'
 export type FieldReason5 = string
-export type FieldCreatedAt2 = string
-export type FieldId8 = string
-export type FieldName13 = string
-export type FieldGroupId2 = string | null
 export type FieldCreatedAt3 = string
+export type FieldPublisher = string
+export type FieldCreatedAt4 = string
+export type FieldKind5 = 'profile' | 'display_config'
+export type FieldGeneration4 = number
+export type FieldStatus3 = string
+export type FieldIsOwner1 = boolean
+export type FieldOwnerUsername2 = string
+export type FieldPermissions4 = (
+  | 'view_details'
+  | 'view_telemetry'
+  | 'view_calendar'
+  | 'view_operations'
+  | 'view_receipts'
+  | 'publish_profile'
+  | 'publish_display'
+  | 'rollback'
+  | 'reschedule'
+  | 'swap'
+  | 'substitute'
+  | 'clear'
+  | 'restore'
+  | 'notify'
+  | 'screen'
+  | 'restart_app'
+  | 'activate_cloud'
+  | 'update_app'
+  | 'install_plugin'
+  | 'shutdown_system'
+  | 'restart_system'
+  | 'rename_device'
+)[]
+export type FieldShareSources1 = ('device' | 'group')[]
+export type FieldShareCount1 = number
+export type FieldPublications = DevicePublication[] | null
+export type FieldId9 = string
+export type FieldName13 = string
+export type FieldGroupId4 = string | null
+export type FieldCreatedAt5 = string
 export type FieldRevokedAt = string | null
 export type FieldLastSeenAt = string | null
 export type FieldClientVersion2 = string
 export type FieldOnline = boolean
 export type FieldChannels = ChannelView[]
 export type FieldReceipts = ReceiptView[] | null
-export type FieldId9 = string
+export type FieldId10 = string
 export type FieldName14 = string
-export type FieldKind5 = 'profile' | 'display_config'
+export type FieldKind6 = 'profile' | 'display_config'
 export type FieldRevision2 = number
 export type FieldArchived1 = boolean
-export type FieldCreatedAt4 = string
-export type FieldUpdatedAt = string
+export type FieldCreatedAt6 = string
+export type FieldUpdatedAt1 = string
 export type FieldContent3 = {
   [k: string]: unknown
 } | null
-export type FieldId10 = string
+export type FieldRequiresUpdatePermission = boolean
+export type FieldId11 = string
 export type FieldResourceId = string
-export type FieldKind6 = 'profile' | 'display_config'
+export type FieldKind7 = 'profile' | 'display_config'
 export type FieldSha256 = string
 export type FieldFormatVersion = number
 export type FieldAssignmentId3 = string
-export type FieldDeviceId = string
+export type FieldDeviceId2 = string
 export type FieldDeviceName = string
-export type FieldKind7 = 'profile' | 'display_config'
-export type FieldGeneration4 = number
+export type FieldKind8 = 'profile' | 'display_config'
+export type FieldGeneration5 = number
 export type FieldVersionId3 = string
 export type FieldSuperseded = boolean
-export type FieldStatus2 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldStatus4 = 'pending' | 'applied' | 'failed' | 'blocked'
 export type FieldReason6 = string
-export type FieldId11 = string
-export type FieldCreatedAt5 = string
+export type FieldId12 = string
+export type FieldCreatedAt7 = string
 export type FieldNote2 = string
 export type FieldRollbackOf = string | null
 export type FieldVersions = VersionView[]
 export type FieldTargetCount = number
 export type FieldTargets = TargetView[] | null
-export type FieldKind8 = 'profile' | 'display_config'
-export type FieldGeneration5 = number
+export type FieldKind9 = 'profile' | 'display_config'
+export type FieldGeneration6 = number
 export type FieldAssignmentId4 = string | null
 export type FieldTargetVersionId1 = string | null
 export type FieldAppliedVersionId1 = string | null
 export type FieldAppliedGeneration1 = number
 export type FieldAttempt3 = number
-export type FieldStatus3 = 'pending' | 'applied' | 'failed' | 'blocked'
+export type FieldStatus5 = 'pending' | 'applied' | 'failed' | 'blocked'
 export type FieldReason7 = string
 export type FieldVersionId4 = string
 export type FieldSha2561 = string
 export type FieldFormatVersion1 = number
 export type FieldCompatible = boolean
 export type FieldDownloadUrl = string | null
-export type FieldDeviceId1 = string
+export type FieldDeviceId3 = string
 export type FieldServerTime = string
 export type FieldSyncAfterSeconds = number
 export type FieldQtPower = boolean
 export type FieldQtScreenSnapshots = boolean
 export type FieldQtUpdate = boolean
 export type FieldQtPluginInstall = boolean
-export type FieldId12 = string
+export type FieldId13 = string
 export type FieldName15 = string
 export type FieldReason8 = 'unknown_capabilities' | 'unsupported_format'
-export type FieldId13 = string
+export type FieldId14 = string
 export type FieldName16 = string
-export type FieldKind9 = 'profile' | 'display_config'
+export type FieldKind10 = 'profile' | 'display_config'
 export type FieldSha2562 = string
 export type FieldPreviewToken1 = string
 export type FieldDevices = PreviewDevice[]
@@ -353,20 +561,20 @@ export type FieldCsrfToken = string
 export type FieldWarnings = string[]
 export type FieldReceiptId = string
 export type FieldDuplicate = boolean
-export type FieldId14 = string
+export type FieldId15 = string
 export type FieldName17 = string
-export type FieldGroupId3 = string | null
+export type FieldGroupId5 = string | null
 export type FieldExpiresAt = string
 export type FieldRevokedAt1 = string | null
-export type FieldDeviceId2 = string | null
+export type FieldDeviceId4 = string | null
 export type FieldTargetDeviceId = string | null
-export type FieldCreatedAt6 = string
+export type FieldCreatedAt8 = string
 export type FieldCode1 = string | null
-export type FieldDeviceId3 = string
+export type FieldDeviceId5 = string
 export type FieldName18 = string
 export type FieldCsrfToken1 = string
 export type FieldAuthenticated = boolean
-export type FieldId15 = string
+export type FieldId16 = string
 export type FieldImage = string
 export type FieldExpiresAt1 = string
 export type FieldWarnings1 = string[]
@@ -378,7 +586,7 @@ export type FieldMatches = string[] | null
 export type FieldClasses2 = {
   [k: string]: unknown
 }[]
-export type FieldStatus4 = 'ok' | 'ready'
+export type FieldStatus6 = 'ok' | 'ready'
 export type FieldCode2 = string
 export type FieldMessage1 = string
 export type FieldDetails =
@@ -395,7 +603,7 @@ export type FieldItems = {
 export type FieldTotal = number
 export type FieldPage = number
 export type FieldPageSize = number
-export type FieldId16 = string
+export type FieldId17 = string
 export type FieldAction1 =
   | 'reschedule'
   | 'clear'
@@ -409,7 +617,7 @@ export type FieldAction1 =
   | 'restart_system'
   | 'update_app'
   | 'install_plugin'
-export type FieldStatus5 =
+export type FieldStatus7 =
   | 'pending'
   | 'blocked'
   | 'applied'
@@ -422,8 +630,8 @@ export type FieldStatus5 =
   | 'up_to_date'
 export type FieldReason9 = string
 export type FieldDates = string[]
-export type FieldCreatedAt7 = string
-export type FieldUpdatedAt1 = string
+export type FieldCreatedAt9 = string
+export type FieldUpdatedAt2 = string
 export type FieldTargetBuild1 = number | null
 export type FieldInstalledBuild = number | null
 export type FieldVersion1 = string
@@ -431,7 +639,7 @@ export type FieldSize = number
 export type FieldSha2563 = string
 export type FieldDownloadPath = string
 export type FieldPublishedAt = string
-export type FieldId17 = string
+export type FieldId18 = string
 export type FieldPackageVersion = string
 export type FieldReportedAt = string | null
 export type FieldOperations = OperationView[]
@@ -450,7 +658,7 @@ export type FieldWeekId1 = string
 export type FieldPreviewToken2 = string
 export type FieldProfileId1 = string
 export type FieldChanges = DateChange[]
-export type FieldId18 = string
+export type FieldId19 = string
 export type FieldAction2 =
   | 'reschedule'
   | 'clear'
@@ -464,7 +672,7 @@ export type FieldAction2 =
   | 'restart_system'
   | 'update_app'
   | 'install_plugin'
-export type FieldStatus6 =
+export type FieldStatus8 =
   | 'pending'
   | 'blocked'
   | 'applied'
@@ -477,19 +685,19 @@ export type FieldStatus6 =
   | 'up_to_date'
 export type FieldReason10 = string
 export type FieldDates1 = string[]
-export type FieldCreatedAt8 = string
-export type FieldUpdatedAt2 = string
+export type FieldCreatedAt10 = string
+export type FieldUpdatedAt3 = string
 export type FieldTargetBuild2 = number | null
 export type FieldInstalledBuild1 = number | null
 export type FieldProfileId2 = string
 export type FieldChanges1 = DateChange[]
 export type FieldExpiresAt2 = string
 export type FieldScreenEnabled = boolean
-export type FieldId19 = string
+export type FieldId20 = string
 export type FieldMonitor1 = string
 export type FieldClosed = boolean
 export type FieldReason11 = string
-export type FieldId20 = string
+export type FieldId21 = string
 export type FieldMonitor2 = string
 export type FieldPluginId1 = string
 export type FieldName20 = string
@@ -503,7 +711,7 @@ export type FieldItems1 = PluginMarketListing[]
 export type FieldTotal1 = number
 export type FieldPage1 = number
 export type FieldPageSize1 = number
-export type FieldId21 = string
+export type FieldId22 = string
 export type FieldName21 = string
 export type FieldPreviewText = string
 export type FieldVersion3 = string
@@ -516,7 +724,7 @@ export type FieldSize2 = number
 export type FieldSha2565 = string
 export type FieldDownloadPath2 = string
 export type FieldPublishedAt2 = string
-export type FieldId22 = string
+export type FieldId23 = string
 export type FieldPackageVersion1 = string
 export type FieldCourseBarComponents = MarketComponent[] | null
 export type FieldPluginId2 = string
@@ -531,7 +739,7 @@ export type FieldManifestVersion = 3
 export type FieldApiVersion = 2
 export type FieldVersions2 = PluginMarketDownload[]
 export type FieldReleases = PluginMarketReleaseDownload[]
-export type FieldId23 = string
+export type FieldId24 = string
 export type FieldRepository1 = string
 export type FieldTag = string
 export type FieldAsset = string
@@ -540,12 +748,12 @@ export type FieldVersion6 = string
 export type FieldName23 = string
 export type FieldIcon2 = string | null
 export type FieldIconPath2 = string | null
-export type FieldStatus7 = 'approved' | 'withdrawn'
+export type FieldStatus9 = 'approved' | 'withdrawn'
 export type FieldReason12 = string | null
 export type FieldReleaseUrl = string
 export type FieldSha2566 = string
-export type FieldCreatedAt9 = string
-export type FieldOwnerUsername = string | null
+export type FieldCreatedAt11 = string
+export type FieldOwnerUsername3 = string | null
 export type FieldItems2 = PluginMarketSubmissionView[]
 export type FieldTotal2 = number
 export type FieldPage2 = number
@@ -554,6 +762,8 @@ export type FieldPageSize2 = number
 export interface WireContracts {
   Credentials?: Credentials
   PasswordChange?: PasswordChange
+  ShareInvite?: ShareInvite
+  ShareEdit?: ShareEdit
   Named?: Named
   DeviceEdit?: DeviceEdit
   PairCodeCreate?: PairCodeCreate
@@ -604,9 +814,11 @@ export interface WireContracts {
   WindowInterceptionRule?: WindowInterceptionRule
   DisplayConfig?: DisplayConfig
   AccountView?: AccountView
+  ShareView?: ShareView
   GroupView?: GroupView
   ChannelView?: ChannelView
   ReceiptView?: ReceiptView
+  DevicePublication?: DevicePublication
   DeviceView?: DeviceView
   ResourceView?: ResourceView
   VersionView?: VersionView
@@ -661,16 +873,25 @@ export interface PasswordChange {
   old_password: FieldOldPassword
   new_password: FieldNewPassword
 }
+export interface ShareInvite {
+  permissions: FieldPermissions
+  username: FieldUsername1
+  device_id?: FieldDeviceId
+  group_id?: FieldGroupId
+}
+export interface ShareEdit {
+  permissions: FieldPermissions1
+}
 export interface Named {
   name: FieldName
 }
 export interface DeviceEdit {
   name?: FieldName1
-  group_id?: FieldGroupId
+  group_id?: FieldGroupId1
 }
 export interface PairCodeCreate {
   name: FieldName2
-  group_id?: FieldGroupId1
+  group_id?: FieldGroupId2
 }
 export interface ResourceCreate {
   name: FieldName3
@@ -968,14 +1189,32 @@ export interface ReminderConfig1 {
 }
 export interface AccountView {
   id: FieldId5
-  username: FieldUsername1
+  username: FieldUsername2
   created_at: FieldCreatedAt
   can_manage_plugins?: FieldCanManagePlugins
 }
-export interface GroupView {
+export interface ShareView {
   id: FieldId6
-  name: FieldName12
+  device_id: FieldDeviceId1
+  group_id: FieldGroupId3
+  target_name: FieldTargetName
+  owner_username: FieldOwnerUsername
+  recipient_username: FieldRecipientUsername
+  permissions: FieldPermissions2
+  status: FieldStatus1
   created_at: FieldCreatedAt1
+  updated_at: FieldUpdatedAt
+  accepted_at: FieldAcceptedAt
+}
+export interface GroupView {
+  is_owner: FieldIsOwner
+  owner_username: FieldOwnerUsername1
+  permissions: FieldPermissions3
+  share_sources: FieldShareSources
+  share_count: FieldShareCount
+  id: FieldId7
+  name: FieldName12
+  created_at: FieldCreatedAt2
 }
 export interface ChannelView {
   kind: FieldKind3
@@ -985,11 +1224,11 @@ export interface ChannelView {
   applied_version_id: FieldAppliedVersionId
   applied_generation: FieldAppliedGeneration
   attempt: FieldAttempt1
-  status: FieldStatus1
+  status: FieldStatus2
   reason: FieldReason4
 }
 export interface ReceiptView {
-  id: FieldId7
+  id: FieldId8
   assignment_id: FieldAssignmentId2
   kind: FieldKind4
   generation: FieldGeneration3
@@ -997,13 +1236,26 @@ export interface ReceiptView {
   attempt: FieldAttempt2
   result: FieldResult1
   reason: FieldReason5
-  created_at: FieldCreatedAt2
+  created_at: FieldCreatedAt3
+}
+export interface DevicePublication {
+  publisher: FieldPublisher
+  created_at: FieldCreatedAt4
+  kind: FieldKind5
+  generation: FieldGeneration4
+  status: FieldStatus3
 }
 export interface DeviceView {
-  id: FieldId8
+  is_owner: FieldIsOwner1
+  owner_username: FieldOwnerUsername2
+  permissions: FieldPermissions4
+  share_sources: FieldShareSources1
+  share_count: FieldShareCount1
+  publications?: FieldPublications
+  id: FieldId9
   name: FieldName13
-  group_id: FieldGroupId2
-  created_at: FieldCreatedAt3
+  group_id: FieldGroupId4
+  created_at: FieldCreatedAt5
   revoked_at: FieldRevokedAt
   last_seen_at: FieldLastSeenAt
   client_version: FieldClientVersion2
@@ -1012,36 +1264,37 @@ export interface DeviceView {
   receipts?: FieldReceipts
 }
 export interface ResourceView {
-  id: FieldId9
+  id: FieldId10
   name: FieldName14
-  kind: FieldKind5
+  kind: FieldKind6
   revision: FieldRevision2
   archived: FieldArchived1
-  created_at: FieldCreatedAt4
-  updated_at: FieldUpdatedAt
+  created_at: FieldCreatedAt6
+  updated_at: FieldUpdatedAt1
   content?: FieldContent3
 }
 export interface VersionView {
-  id: FieldId10
+  requires_update_permission?: FieldRequiresUpdatePermission
+  id: FieldId11
   resource_id: FieldResourceId
-  kind: FieldKind6
+  kind: FieldKind7
   sha256: FieldSha256
   format_version: FieldFormatVersion
 }
 export interface TargetView {
   assignment_id: FieldAssignmentId3
-  device_id: FieldDeviceId
+  device_id: FieldDeviceId2
   device_name: FieldDeviceName
-  kind: FieldKind7
-  generation: FieldGeneration4
+  kind: FieldKind8
+  generation: FieldGeneration5
   version_id: FieldVersionId3
   superseded: FieldSuperseded
-  status: FieldStatus2
+  status: FieldStatus4
   reason: FieldReason6
 }
 export interface ReleaseView {
-  id: FieldId11
-  created_at: FieldCreatedAt5
+  id: FieldId12
+  created_at: FieldCreatedAt7
   note: FieldNote2
   rollback_of: FieldRollbackOf
   versions: FieldVersions
@@ -1049,14 +1302,14 @@ export interface ReleaseView {
   targets?: FieldTargets
 }
 export interface SyncTarget {
-  kind: FieldKind8
-  generation: FieldGeneration5
+  kind: FieldKind9
+  generation: FieldGeneration6
   assignment_id: FieldAssignmentId4
   target_version_id: FieldTargetVersionId1
   applied_version_id: FieldAppliedVersionId1
   applied_generation: FieldAppliedGeneration1
   attempt: FieldAttempt3
-  status: FieldStatus3
+  status: FieldStatus5
   reason: FieldReason7
   version_id: FieldVersionId4
   sha256: FieldSha2561
@@ -1065,7 +1318,7 @@ export interface SyncTarget {
   download_url: FieldDownloadUrl
 }
 export interface SyncView {
-  device_id: FieldDeviceId1
+  device_id: FieldDeviceId3
   server_time: FieldServerTime
   sync_after_seconds: FieldSyncAfterSeconds
   channels: FieldChannels1
@@ -1078,16 +1331,16 @@ export interface FieldChannels1 {
   [k: string]: SyncTarget | null
 }
 export interface ExcludedDevice {
-  id: FieldId12
+  id: FieldId13
   name: FieldName15
   reason: FieldReason8
 }
 export interface PreviewDevice {
-  id: FieldId13
+  id: FieldId14
   name: FieldName16
 }
 export interface PreviewVersion {
-  kind: FieldKind9
+  kind: FieldKind10
   sha256: FieldSha2562
   content: FieldContent4
 }
@@ -1113,18 +1366,18 @@ export interface ReceiptSavedView {
   duplicate: FieldDuplicate
 }
 export interface PairingView {
-  id: FieldId14
+  id: FieldId15
   name: FieldName17
-  group_id: FieldGroupId3
+  group_id: FieldGroupId5
   expires_at: FieldExpiresAt
   revoked_at: FieldRevokedAt1
-  device_id: FieldDeviceId2
+  device_id: FieldDeviceId4
   target_device_id?: FieldTargetDeviceId
-  created_at: FieldCreatedAt6
+  created_at: FieldCreatedAt8
   code?: FieldCode1
 }
 export interface PairResult {
-  device_id: FieldDeviceId3
+  device_id: FieldDeviceId5
   name: FieldName18
 }
 export interface CSRFView {
@@ -1132,7 +1385,7 @@ export interface CSRFView {
   authenticated: FieldAuthenticated
 }
 export interface CaptchaView {
-  id: FieldId15
+  id: FieldId16
   image: FieldImage
   expires_at: FieldExpiresAt1
 }
@@ -1152,7 +1405,7 @@ export interface DatePreviewView {
   classes: FieldClasses2
 }
 export interface HealthView {
-  status: FieldStatus4
+  status: FieldStatus6
 }
 export interface ErrorDetail {
   code: FieldCode2
@@ -1170,13 +1423,13 @@ export interface Paged {
   page_size: FieldPageSize
 }
 export interface OperationView {
-  id: FieldId16
+  id: FieldId17
   action: FieldAction1
-  status: FieldStatus5
+  status: FieldStatus7
   reason: FieldReason9
   dates: FieldDates
-  created_at: FieldCreatedAt7
-  updated_at: FieldUpdatedAt1
+  created_at: FieldCreatedAt9
+  updated_at: FieldUpdatedAt2
   target_build?: FieldTargetBuild1
   installed_build?: FieldInstalledBuild
   plugin?: PluginInstall | null
@@ -1188,7 +1441,7 @@ export interface PluginInstallPackage {
   sha256: FieldSha2563
   download_path: FieldDownloadPath
   published_at: FieldPublishedAt
-  id: FieldId17
+  id: FieldId18
   package_version: FieldPackageVersion
 }
 export interface DeviceOperationsView {
@@ -1220,13 +1473,13 @@ export interface OperationPreview {
   changes: FieldChanges
 }
 export interface DeviceTask {
-  id: FieldId18
+  id: FieldId19
   action: FieldAction2
-  status: FieldStatus6
+  status: FieldStatus8
   reason: FieldReason10
   dates: FieldDates1
-  created_at: FieldCreatedAt8
-  updated_at: FieldUpdatedAt2
+  created_at: FieldCreatedAt10
+  updated_at: FieldUpdatedAt3
   target_build?: FieldTargetBuild2
   installed_build?: FieldInstalledBuild1
   plugin?: PluginInstall | null
@@ -1241,13 +1494,13 @@ export interface TaskPollView {
   screen_enabled?: FieldScreenEnabled
 }
 export interface ScreenView {
-  id: FieldId19
+  id: FieldId20
   monitor: FieldMonitor1
   closed: FieldClosed
   reason: FieldReason11
 }
 export interface ScreenTarget {
-  id: FieldId20
+  id: FieldId21
   monitor: FieldMonitor2
 }
 export interface ScreenPollView {
@@ -1270,7 +1523,7 @@ export interface PluginMarketCatalogView {
   page_size: FieldPageSize1
 }
 export interface MarketComponent {
-  id: FieldId21
+  id: FieldId22
   name: FieldName21
   preview_text: FieldPreviewText
 }
@@ -1287,7 +1540,7 @@ export interface PluginMarketReleaseDownload {
   sha256: FieldSha2565
   download_path: FieldDownloadPath2
   published_at: FieldPublishedAt2
-  id: FieldId22
+  id: FieldId23
   package_version: FieldPackageVersion1
   course_bar_components?: FieldCourseBarComponents
 }
@@ -1300,17 +1553,17 @@ export interface PluginMarketDetail {
   description: FieldDescription1
   icon?: FieldIcon1
   icon_path?: FieldIconPath1
-  permissions: FieldPermissions
+  permissions: FieldPermissions5
   manifest_version: FieldManifestVersion
   api_version: FieldApiVersion
   versions: FieldVersions2
   releases: FieldReleases
 }
-export interface FieldPermissions {
+export interface FieldPermissions5 {
   [k: string]: unknown
 }
 export interface PluginMarketSubmissionView {
-  id: FieldId23
+  id: FieldId24
   repository: FieldRepository1
   tag: FieldTag
   asset: FieldAsset
@@ -1319,15 +1572,15 @@ export interface PluginMarketSubmissionView {
   name: FieldName23
   icon?: FieldIcon2
   icon_path?: FieldIconPath2
-  status: FieldStatus7
+  status: FieldStatus9
   reason: FieldReason12
   release_url: FieldReleaseUrl
   sha256: FieldSha2566
-  permissions: FieldPermissions1
-  created_at: FieldCreatedAt9
-  owner_username?: FieldOwnerUsername
+  permissions: FieldPermissions6
+  created_at: FieldCreatedAt11
+  owner_username?: FieldOwnerUsername3
 }
-export interface FieldPermissions1 {
+export interface FieldPermissions6 {
   [k: string]: unknown
 }
 export interface PluginMarketSubmissionsView {

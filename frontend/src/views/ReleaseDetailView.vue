@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { all, get } from '../api'
 import { useRefresh } from '../useRefresh'
 import type { Device, Release } from '../types'
+import { canRollback } from '../sharing'
 import { formatTime, kindLabel, statusLabel } from '../types'
 import { classroomLabels, classroomResults, resultSummary, statusAdvice } from '../workflow'
 import LoadNotice from '../components/LoadNotice.vue'
@@ -32,6 +33,7 @@ const refresh = useRefresh(async (options) => {
   contentsLoaded = true
 })
 const { error, loading, ready } = refresh
+const canRestore = computed(() => release.value && canRollback(devices.value, release.value))
 const classrooms = computed(() => classroomResults(release.value?.targets || []))
 function connection(id: string) {
   const device = devices.value.find((d) => d.id === id)
@@ -50,7 +52,12 @@ function connection(id: string) {
         </div>
         <el-button :loading="loading" @click="refresh">刷新结果</el-button>
       </div>
-      <p role="status" data-testid="release-summary">{{ resultSummary(release.targets) }}</p>
+      <p v-if="classrooms.length < release.target_count" class="form-hint">
+        部分教室已取消共享，仅展示仍可访问的结果。
+      </p>
+      <p v-if="classrooms.length" role="status" data-testid="release-summary">
+        {{ resultSummary(release.targets) }}
+      </p>
       <p class="form-hint">
         已提交。结果每 10 秒更新；仅在本次全部内容都收到成功确认后，教室才计为“已生效”。
       </p>
@@ -115,8 +122,10 @@ function connection(id: string) {
         :key="index"
         :kind="item.kind"
         :content="item.content"
-      /><router-link :to="`/publish?restore=${release.id}`"><el-button>恢复这次内容</el-button></router-link>
-      <p class="form-hint">恢复会重新确认内容与教室名单，并创建一条新发布。</p>
+      /><router-link v-if="canRestore" :to="`/publish?restore=${release.id}`"
+        ><el-button>恢复这次内容</el-button></router-link
+      >
+      <p v-if="canRestore" class="form-hint">恢复会重新确认内容与教室名单，并创建一条新发布。</p>
     </section>
   </template>
 </template>

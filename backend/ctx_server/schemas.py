@@ -364,6 +364,35 @@ class Named(Wire):
     _name = field_validator("name")(nonblank)
 
 
+Permission = Literal[
+    "view_details", "view_telemetry", "view_calendar", "view_operations", "view_receipts",
+    "publish_profile", "publish_display", "rollback", "reschedule", "swap", "substitute",
+    "clear", "restore", "notify", "screen", "restart_app", "activate_cloud", "update_app",
+    "install_plugin", "shutdown_system", "restart_system", "rename_device",
+]
+
+
+class ShareEdit(Wire):
+    permissions: Annotated[list[Permission], Field(min_length=1, max_length=22)]
+
+    @field_validator("permissions")
+    @classmethod
+    def distinct(cls, value):
+        return sorted(set(value))
+
+
+class ShareInvite(ShareEdit):
+    username: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{3,32}$")]
+    device_id: ID | None = None
+    group_id: ID | None = None
+
+    @model_validator(mode="after")
+    def one_target(self):
+        if bool(self.device_id) == bool(self.group_id):
+            raise ValueError("请选择一个设备或分组")
+        return self
+
+
 class DeviceEdit(Wire):
     name: Name | None = None
     group_id: ID | None = None

@@ -10,7 +10,7 @@
 {"error":{"code":"revision_conflict","message":"草稿已被修改，请重新载入后合并","details":{"current_revision":2},"request_id":"请求追踪标识"}}
 ```
 
-主要状态码：401 未认证／凭证撤销，403 CSRF 失败，404 对象不存在或不属于当前账号，409 修订／幂等／发布预览冲突，413 超过 2 MiB，422 内容校验失败，429 限流，503 数据库暂时不可用。
+主要状态码：401 未认证／凭证撤销，403 CSRF 失败，404 对象不存在或当前账号无权访问，409 修订／幂等／发布预览冲突，413 超过 2 MiB，422 内容校验失败，429 限流，503 数据库暂时不可用。
 
 ### 浏览器会话
 
@@ -26,6 +26,23 @@
 ### 设备
 
 配对后使用 `Authorization: Bearer <device_secret>`，不依赖 Cookie 或 CSRF。凭证只能同步自己、提交自己的回执和下载曾分配给自己的发布内容。访问管理接口仍需要浏览器会话。
+
+## 设备共享
+
+共享接口需要浏览器登录，写操作校验 CSRF。共享不改变设备所有者。邀请示例为 `POST /shares`，请求体如下。
+
+```json
+{"username":"teacher_b","device_id":"0123456789abcdef0123456789abcdef","permissions":["view_details","notify"]}
+```
+
+- `device_id`、`group_id` 二选一。用户名忽略大小写，仅能邀请其他有效账号，每个发起账号每 10 分钟最多尝试 30 次。创建返回 201 和 `pending` 记录，同一目标与接收者重复邀请返回 409。
+- `GET /shares?direction=received|sent` 默认查询收到的共享，可加 `status=pending|accepted` 和分页参数。双方可调用 `GET /shares/{id}` 查看详情。
+- 接收者使用 `POST /shares/{id}/accept` 接受，或用 `/reject` 拒绝待处理邀请。已接受后用 `/leave` 退出。创建者使用 `PATCH /shares/{id}` 提交完整的 `permissions` 列表，或用 `DELETE /shares/{id}` 撤回邀请、取消授权。拒绝、退出和撤销均移除记录并保留审计。
+- `GET /devices` 和 `GET /groups` 使用 `scope=all|owned|shared`，默认返回全部可见对象。响应包含 `is_owner`、`owner_username`、`permissions`、`share_sources` 和 `share_count`。设备的有效权限为已接受的单台和当前分组权限并集。创建者可见去重的已接受成员数，成员只见自己的权限来源。
+- 设备名称、创建者和在线状态对已接受成员可见。详情、运行状态、课表、操作记录、回执分别受 `view_details`、`view_telemetry`、`view_calendar`、`view_operations`、`view_receipts` 控制。没有操作记录权限时只能查询本人仍有操作权限的任务。设备改名需要 `rename_device`。分组管理、配对、删除设备和共享管理仅限创建者。
+- 运维权限标识与 `operation.action` 一致，调课操作同时允许查看当前课表。截屏需要 `screen` 且只能由发起会话读取。权限失效后立即关闭对应截屏并清理图片，尚未下发的对应任务标记为 `failed`，已领取任务继续处理。完整可选权限见 [ShareEdit](../contracts/ShareEdit.schema.json)。
+- 发布需要 `publish_profile` 或 `publish_display`，两类内容一起发布需要两项权限。包含 `automaticUpdates` 的配置还要求 `update_app`，版本字段 `requires_update_permission` 标示此要求。恢复历史发布还需 `rollback`。成员只能使用自己的草稿和发布正文。创建者可在设备详情的 `publications` 查看最近 50 条分配的发布人、发布时间、类型、代次和结果。
+- 失去设备访问权后，自己的历史版本仍可读取，发布详情隐藏该设备的实时结果。已提交的分配保留，设备凭证只能下载实际分配给该设备的版本。设备删除时清理单台共享，删除分组时仅清理该组共享。
 
 ## 插件市场
 
@@ -61,7 +78,7 @@
 {"resources":[{"id":"32位资源ID","revision":1}],"device_ids":["32位设备ID"],"group_ids":[],"note":"下周课表"}
 ```
 
-一次最多包含一个 `profile` 和一个 `display_config`。服务端校验全部归属、修订和撤销状态，将分组展开去重，并返回实际设备名单、规范化内容和 `preview_token`。没有目标或超过 1000 台设备会被拒绝。
+一次最多包含一个 `profile` 和一个 `display_config`。服务端校验资源归属、修订、目标权限和撤销状态，将分组展开去重，并返回实际设备名单、规范化内容和 `preview_token`。没有目标或超过 1000 台设备会被拒绝。
 
 随后以相同请求体 `POST /releases`，携带：
 
@@ -73,7 +90,7 @@ X-Preview-Token: 预览返回值
 
 如果草稿或分组成员变化，要求重新预览。同一幂等键、相同请求体返回原发布结果；同一键用于不同请求返回 409。请求超时后应保留并复用原幂等键，避免重复发布。
 
-发布在账号行锁保护的事务中生成不可变版本、固定目标分配和设备当前目标。成员变化、配对和发布遵循相同锁顺序。任何失败整体回滚，双资源发布不会出现只更新其中一个服务端目标的情况。
+发布按 ID 顺序锁定发布人及所有目标创建者的账号，再按设备 ID 顺序锁定目标。在同一事务中生成不可变版本、固定目标分配和设备当前目标。成员变化、配对和发布遵循相同锁顺序。任何失败整体回滚，双资源发布不会出现只更新其中一个服务端目标的情况。
 
 `GET /releases/{id}` 返回每个目标的最新尝试结果，`superseded` 标记设备是否已有后续目标。离线不会抹掉历史结果。
 
@@ -83,7 +100,7 @@ X-Preview-Token: 预览返回值
 
 ## 远程应用更新
 
-使用现有设备操作接口，以 `{"action":"update_app"}` 预览并提交。更新记录可通过 `GET /devices/{id}/operations` 查看，也可用 `GET /devices/{id}/operations/{operation_id}` 查询指定设备上的任务。两者都要求登录设备所属账号。任务能力和回执要求见 [设备协议](DEVICE_PROTOCOL.md)。
+使用现有设备操作接口，以 `{"action":"update_app"}` 预览并提交。更新记录可通过 `GET /devices/{id}/operations` 查看，也可用 `GET /devices/{id}/operations/{operation_id}` 查询指定设备上的任务。两者都要求设备访问权限并按操作记录权限过滤。任务能力和回执要求见 [设备协议](DEVICE_PROTOCOL.md)。
 
 ## 分页、筛选与限流
 
