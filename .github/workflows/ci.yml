@@ -26,7 +26,7 @@ jobs:
           .venv/bin/pip install -r backend/requirements-dev.lock
           .venv/bin/pip install --no-deps --no-build-isolation -e backend
           .venv/bin/python -c "import pymysql; c=pymysql.connect(host='127.0.0.1',user='root',password='test-only-password'); c.cursor().execute('CREATE DATABASE ctx_migration_test'); c.close()"
-      - run: .venv/bin/ruff check backend --config backend/pyproject.toml
+      - run: .venv/bin/ruff check backend
       - run: .venv/bin/python -m pytest backend/tests -q
       - run: |
           cd backend

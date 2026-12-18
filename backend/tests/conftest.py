@@ -3,12 +3,13 @@ import secrets
 from copy import deepcopy
 
 import pytest
+from sqlalchemy import event
+from werkzeug.security import generate_password_hash
+
 from ctx_server import create_app
 from ctx_server.extensions import db
 from ctx_server.models import Account, Captcha
 from ctx_server.security import digest
-from sqlalchemy import event
-from werkzeug.security import generate_password_hash
 
 PROFILE = {
     "version": 1,
@@ -57,8 +58,9 @@ def app(tmp_path):
             "TRUSTED_HOSTS": None,
         }
     )
-    from ctx_server.responses import RESPONSE_MAP
     from flask import request
+
+    from ctx_server.responses import RESPONSE_MAP
 
     @application.after_request
     def verify_response_contract(response):

@@ -1,9 +1,10 @@
 from datetime import timedelta
 
 from conftest import Browser, captcha_answer, unpack
+from sqlalchemy import select
+
 from ctx_server.extensions import db
 from ctx_server.models import Account, BrowserSession, Captcha, now
-from sqlalchemy import select
 
 
 def test_register_csrf_captcha_and_logout(app, client):
@@ -88,6 +89,7 @@ def test_shared_rate_limit_and_error_format(app, client):
         rate_limit("test", 1)
     with app.test_request_context():
         import pytest
+
         from ctx_server.errors import APIError
 
         with pytest.raises(APIError) as error:

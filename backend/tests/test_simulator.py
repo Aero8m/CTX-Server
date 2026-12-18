@@ -5,10 +5,11 @@ from datetime import timedelta
 import pytest
 import requests
 from conftest import DISPLAY, device_post, unpack
+from werkzeug.serving import make_server
+
 from ctx_server.extensions import db
 from ctx_server.models import Device, now
 from ctx_server.simulator import DeviceClient
-from werkzeug.serving import make_server
 
 
 @pytest.fixture

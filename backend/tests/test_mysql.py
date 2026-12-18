@@ -5,10 +5,11 @@ from threading import Barrier
 
 import pytest
 from conftest import unpack
-from ctx_server.extensions import db
-from ctx_server.models import Device, DeviceChannel, PublishedVersion, Resource
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
+
+from ctx_server.extensions import db
+from ctx_server.models import Device, DeviceChannel, PublishedVersion, Resource
 
 pytestmark = [
     pytest.mark.mysql,

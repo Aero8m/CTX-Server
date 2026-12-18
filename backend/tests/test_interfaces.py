@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from conftest import DISPLAY, PROFILE, device_post, unpack
+
 from ctx_server import create_app
 from ctx_server.config import config
 from ctx_server.contracts import OPERATIONS

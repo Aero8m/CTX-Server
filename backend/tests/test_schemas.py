@@ -2,6 +2,7 @@ from copy import deepcopy
 
 import pytest
 from conftest import DISPLAY, PROFILE
+
 from ctx_server.errors import APIError
 from ctx_server.schemas import normalize_content, resolve_profile
 

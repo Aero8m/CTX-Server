@@ -3,11 +3,12 @@
 import os
 import sys
 
+from werkzeug.security import generate_password_hash
+
 from ctx_server import create_app
 from ctx_server.extensions import db
 from ctx_server.models import Account, Captcha
 from ctx_server.security import digest
-from werkzeug.security import generate_password_hash
 
 url = os.environ["E2E_DATABASE_URL"]
 if "test" not in url.rsplit("/", 1)[-1].lower():
