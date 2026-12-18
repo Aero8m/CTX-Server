@@ -384,7 +384,6 @@ test('new teacher registers, edits a visual timetable, connects a classroom and 
   await page.getByRole('button', { name: '创建账号', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   await expect(page.getByRole('heading', { name: '让第一间教室收到你的课表' })).toBeVisible()
-  return username
   await page.getByRole('button', { name: '创建第一张课表' }).click()
   await page.getByTestId('profile-name').fill('示范课表')
   await editorSection(page, '课表管理')
@@ -688,7 +687,6 @@ test('keeps failed home reads distinct from empty onboarding and shows persisten
   await page.unroute('**/api/v1/resources?*')
   await page.getByRole('button', { name: '重新读取' }).click()
   await expect(page.getByRole('heading', { name: '让第一间教室收到你的课表' })).toBeVisible()
-  return username
   await page.route('**/api/v1/devices?*', (route) =>
     route.fulfill({ json: { data: { items: [], total: 41, page: 1, page_size: 1 } } }),
   )
