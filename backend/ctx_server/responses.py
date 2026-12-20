@@ -2,13 +2,14 @@
 
 from typing import Literal
 
-from .schemas import Kind, Permission, Wire
+from .schemas import ConsoleAppearance, Kind, Permission, Wire
 
 
 class AccountView(Wire):
     id: str
     username: str
     created_at: str
+    appearance: ConsoleAppearance
     can_manage_plugins: bool = False
 
 

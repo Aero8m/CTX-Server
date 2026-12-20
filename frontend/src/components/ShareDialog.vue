@@ -144,7 +144,7 @@ async function save() {
   gap: 0 12px;
 }
 .share-section {
-  border-top: 1px solid #e1e9ed;
+  border-top: 1px solid var(--line);
   padding: 7px 0;
 }
 .share-section .el-checkbox {

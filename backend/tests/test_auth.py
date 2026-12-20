@@ -28,6 +28,19 @@ def test_register_csrf_captcha_and_logout(app, client):
         assert "secure-password" not in account.password_hash
 
 
+def test_console_appearance_is_account_scoped(app, owner):
+    path = "/auth/appearance"
+    choice = {"color": "#9933EE", "mode": "dark"}
+    assert owner.client.post("/api/v1" + path, json=choice).status_code == 403
+    unpack(owner.post(path, choice))
+    for invalid in ({"color": "#abc"}, {"mode": "auto"}, {"account_id": owner.account_id}):
+        assert owner.post(path, choice | invalid).status_code == 422
+    other = Browser(app, "teacher_b")
+    assert unpack(other.get("/auth/me"))["appearance"] == {"color": "#1191d3", "mode": "system"}
+    second = Browser(app, create=False)
+    assert unpack(second.get("/auth/me"))["appearance"] == {"color": "#9933ee", "mode": "dark"}
+
+
 def test_captcha_single_use_even_on_bad_password(app, owner):
     app.config["RATELIMIT_ENABLED"] = True
     for _ in range(3):

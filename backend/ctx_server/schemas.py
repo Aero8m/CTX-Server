@@ -391,6 +391,11 @@ class Credentials(Wire):
     captcha_answer: Annotated[str, Field(max_length=10)] | None = None
 
 
+class ConsoleAppearance(Wire):
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    mode: Literal["system", "light", "dark"]
+
+
 class PasswordChange(Wire):
     old_password: Annotated[str, Field(min_length=1, max_length=128)]
     new_password: Annotated[str, Field(min_length=10, max_length=128)]

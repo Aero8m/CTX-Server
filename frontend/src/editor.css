@@ -4,7 +4,7 @@
 }
 .client-editor-nav {
   margin-bottom: 24px;
-  border-bottom: 1px solid #e1e9ed;
+  border-bottom: 1px solid var(--line);
 }
 .client-editor-menu {
   display: flex;
@@ -20,7 +20,7 @@
   padding: 14px 2px;
   border: 0;
   background: transparent;
-  color: #6d8590;
+  color: var(--muted);
   cursor: pointer;
   font-size: 14px;
   white-space: nowrap;
@@ -95,7 +95,7 @@
   justify-content: flex-start;
 }
 .client-editor-actions .editor-state {
-  color: #8599a4;
+  color: var(--muted);
   font-size: 13px;
 }
 .client-editor .profile-tabs > .el-tabs__header {
@@ -151,7 +151,7 @@
   padding: 10px 0;
 }
 .client-setting-row + .client-setting-row {
-  border-top: 1px solid #edf1f3;
+  border-top: 1px solid var(--line);
 }
 .client-setting-row > label,
 .client-setting-row > .setting-label {
@@ -173,7 +173,7 @@
 .client-setting-row small {
   display: block;
   font-size: 12px;
-  color: #79909d;
+  color: var(--muted);
   margin-top: 6px;
   line-height: 1.6;
 }
@@ -181,10 +181,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid #e1e9ed;
+  border: 1px solid var(--line);
   border-radius: 7px;
   padding: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 .component-entry + .component-entry {
   margin-top: 8px;
@@ -194,7 +194,7 @@
 }
 .client-component-row.selected {
   border-color: var(--el-color-primary);
-  background: #f5faf9;
+  background: var(--tint);
 }
 .component-name {
   flex: 1;
@@ -202,7 +202,7 @@
 }
 .component-grip {
   cursor: grab;
-  color: #8599a4;
+  color: var(--muted);
   user-select: none;
 }
 .client-component-row .el-button + .el-button {
@@ -211,7 +211,7 @@
 .client-component-options {
   margin: 0;
   padding: 12px 16px;
-  border: 1px solid #e1e9ed;
+  border: 1px solid var(--line);
   border-top: 0;
   border-radius: 0 0 7px 7px;
 }
@@ -235,20 +235,20 @@
 }
 .client-layout-preview .preview-component {
   flex-shrink: 0;
-  border: 1px solid #e1e9ed;
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 14px 18px;
-  background: #f7f9fa;
+  background: var(--subtle);
   cursor: grab;
-  color: #203c4c;
+  color: var(--el-text-color-primary);
   white-space: nowrap;
 }
 .client-layout-preview .preview-component.selected {
   border-color: var(--el-color-primary);
-  background: #e3f1ee;
+  background: var(--tint);
 }
 .preview-collapse {
-  color: #79909d;
+  color: var(--muted);
   font-size: 13px;
   flex-shrink: 0;
 }
@@ -261,7 +261,7 @@
   height: 400px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid #edf1f3;
+  border-top: 1px solid var(--line);
 }
 .timeline-axis {
   position: relative;
@@ -273,14 +273,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px solid #edf1f3;
-  color: #8599a4;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 11px;
 }
 .timeline-tick span {
   position: absolute;
   top: -7px;
-  background: white;
+  background: var(--surface);
   padding-right: 8px;
   font-variant-numeric: tabular-nums;
 }
@@ -288,14 +288,14 @@
   position: absolute;
   left: 62px;
   right: 12px;
-  background: #edf6f3;
-  border: 1px solid #c0d6cf;
+  background: var(--tint);
+  border: 1px solid var(--line);
   border-left: 4px solid var(--el-color-primary);
   border-radius: 6px;
   padding: 6px 12px;
   text-align: left;
   cursor: grab;
-  color: #234c43;
+  color: var(--el-text-color-primary);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -304,7 +304,7 @@
   user-select: none;
 }
 .timeline-point.selected {
-  background: #e3f1ee;
+  background: var(--tint);
   border-color: var(--el-color-primary);
   box-shadow: 0 0 0 1px var(--el-color-primary);
 }

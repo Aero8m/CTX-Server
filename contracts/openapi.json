@@ -332,6 +332,68 @@
         ]
       }
     },
+    "/auth/appearance": {
+      "post": {
+        "summary": "保存当前账号的管理端外观",
+        "operationId": "post_auth_appearance",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleAppearance"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/auth/logout": {
       "post": {
         "summary": "退出",
@@ -4484,6 +4546,31 @@
         "title": "Credentials",
         "type": "object"
       },
+      "ConsoleAppearance": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Color",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "mode"
+        ],
+        "title": "ConsoleAppearance",
+        "type": "object"
+      },
       "PasswordChange": {
         "additionalProperties": false,
         "properties": {
@@ -6627,6 +6714,9 @@
             "title": "Created At",
             "type": "string"
           },
+          "appearance": {
+            "$ref": "#/components/schemas/ConsoleAppearance"
+          },
           "can_manage_plugins": {
             "default": false,
             "title": "Can Manage Plugins",
@@ -6636,7 +6726,8 @@
         "required": [
           "id",
           "username",
-          "created_at"
+          "created_at",
+          "appearance"
         ],
         "title": "AccountView",
         "type": "object"

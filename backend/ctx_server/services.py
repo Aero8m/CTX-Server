@@ -63,6 +63,7 @@ def account_dict(account):
         "id": account.id,
         "username": account.username,
         "created_at": iso(account.created_at),
+        "appearance": {"color": account.console_color, "mode": account.console_mode},
         "can_manage_plugins": plugin_market.is_admin(account),
     }
 

@@ -23,6 +23,12 @@
 
 同一会话调用 `/auth/csrf` 得到稳定 token，适合多个浏览器标签页。Cookie 中只有随机标识，数据库只保存其摘要。生产启用 Secure、HttpOnly、SameSite=Lax，有效期 7 天。
 
+### 管理端外观
+
+注册、登录返回的 `account` 和 `GET /auth/me` 包含 `appearance`。在顶部「外观」中修改设置时，管理端携带 CSRF token 调用 `POST /auth/appearance`，例如 `{"color":"#1191d3","mode":"system"}`。颜色为六位十六进制 RGB，模式为 `light`、`dark` 或 `system`。成功返回空数据对象。
+
+设置仅属于当前账号，其他浏览器登录或刷新后读取。新账号和恢复默认使用上述示例值，跟随系统时各设备自行判断明暗。未登录使用默认值。此设置与下发给教室设备的显示配置独立。
+
 ### 设备
 
 配对后使用 `Authorization: Bearer <device_secret>`，不依赖 Cookie 或 CSRF。凭证只能同步自己、提交自己的回执和下载曾分配给自己的发布内容。访问管理接口仍需要浏览器会话。

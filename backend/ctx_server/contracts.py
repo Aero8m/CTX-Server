@@ -16,6 +16,7 @@ OPERATIONS = [
     ("post", "/auth/register", s.Credentials, "csrf", "注册并登录"),
     ("post", "/auth/login", s.Credentials, "csrf", "登录"),
     ("get", "/auth/me", None, "cookie", "查询当前账号"),
+    ("post", "/auth/appearance", s.ConsoleAppearance, "cookie", "保存当前账号的管理端外观"),
     ("post", "/auth/logout", None, "cookie", "退出"),
     ("post", "/auth/password", s.PasswordChange, "cookie", "修改密码并退出所有会话"),
     ("get", "/shares", None, "cookie", "共享列表"),

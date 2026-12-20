@@ -140,7 +140,7 @@ function issueFor(index: number) {
   width: 100%;
 }
 .course-issue {
-  color: #b55740;
+  color: var(--error);
   font-size: 12px;
   line-height: 1.5;
 }

@@ -36,6 +36,8 @@ class Account(Base):
     username = db.Column(db.String(32), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, nullable=False, default=True)
+    console_color = db.Column(db.String(7), nullable=False, server_default="#1191d3")
+    console_mode = db.Column(db.String(6), nullable=False, server_default="system")
 
 
 class PluginMarketSubmission(Base):

@@ -4,6 +4,8 @@ export type FieldUsername = string
 export type FieldPassword = string
 export type FieldCaptchaId = string | null
 export type FieldCaptchaAnswer = string | null
+export type FieldColor = string
+export type FieldMode = 'system' | 'light' | 'dark'
 export type FieldOldPassword = string
 export type FieldNewPassword = string
 /**
@@ -265,7 +267,7 @@ export type FieldTimepoints = TimeRange[]
 export type FieldTimelines = TimeLine[]
 export type FieldName10 = string
 export type FieldId2 = string
-export type FieldMode = 'all' | 'odd' | 'even'
+export type FieldMode1 = 'all' | 'odd' | 'even'
 /**
  * @maxItems 7
  */
@@ -813,6 +815,7 @@ export type FieldPageSize2 = number
 
 export interface WireContracts {
   Credentials?: Credentials
+  ConsoleAppearance?: ConsoleAppearance
   PasswordChange?: PasswordChange
   ShareInvite?: ShareInvite
   ShareEdit?: ShareEdit
@@ -924,6 +927,10 @@ export interface Credentials {
   password: FieldPassword
   captcha_id?: FieldCaptchaId
   captcha_answer?: FieldCaptchaAnswer
+}
+export interface ConsoleAppearance {
+  color: FieldColor
+  mode: FieldMode
 }
 export interface PasswordChange {
   old_password: FieldOldPassword
@@ -1103,7 +1110,7 @@ export interface TimeRange {
 export interface WeekSchedule {
   name: FieldName10
   id: FieldId2
-  mode: FieldMode
+  mode: FieldMode1
   daySchedules: FieldDayschedules
 }
 export interface ReminderRule {
@@ -1289,6 +1296,7 @@ export interface AccountView {
   id: FieldId5
   username: FieldUsername2
   created_at: FieldCreatedAt
+  appearance: ConsoleAppearance
   can_manage_plugins?: FieldCanManagePlugins
 }
 export interface ShareView {

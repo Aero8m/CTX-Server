@@ -99,7 +99,7 @@ onUnmounted(() => {
   margin: auto;
   padding: 20px;
   max-width: calc(100vw - 40px);
-  color: var(--el-color-primary, #167c85);
+  color: var(--el-color-primary);
   background: transparent;
   border: 0;
   outline: none;
@@ -116,7 +116,7 @@ onUnmounted(() => {
   transform: translateY(0);
 }
 .request-dialog::backdrop {
-  background: rgb(243 246 248 / 60%);
+  background: color-mix(in srgb, var(--canvas) 65%, transparent);
   opacity: 0;
   transition: opacity 180ms ease;
 }
@@ -128,7 +128,7 @@ onUnmounted(() => {
   width: 36px;
   height: 36px;
   margin: 0 auto 12px;
-  border: 3px solid rgb(22 124 133 / 15%);
+  border: 3px solid rgba(var(--el-color-primary-rgb), 0.15);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: request-spin 0.8s linear infinite;

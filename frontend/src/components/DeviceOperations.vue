@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { riskLabels } from '../automation'
 import { computed, ref, watch } from 'vue'
-import { Calendar, Camera, Download, Grid, Operation, SwitchButton } from '@element-plus/icons-vue'
+import { Calendar, Camera, Download, Grid, Operation, SwitchButton, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
 import { operationActionLabels, type MarketSelection } from '../types'
@@ -231,9 +231,15 @@ async function submit() {
     {{ panelTitles.remote }}
   </el-button>
   <template v-if="!revoked">
-    <el-button v-if="can('run_rule')" @click="openPanel('automation')" :disabled="!online"
-      >执行自动化</el-button
+    <el-button
+      v-if="can('run_rule')"
+      :disabled="!online"
+      :icon="VideoPlay"
+      aria-haspopup="dialog"
+      @click="openPanel('automation')"
     >
+      {{ panelTitles.automation }}
+    </el-button>
     <el-button v-if="can('screen')" :icon="Camera" aria-haspopup="dialog" @click="openPanel('screen')">
       {{ panelTitles.screen }}
     </el-button>

@@ -11,11 +11,14 @@ import {
   User,
   SwitchButton,
 } from '@element-plus/icons-vue'
+import AppearancePanel from './components/AppearancePanel.vue'
+import { useConsoleTheme } from './theme'
 import { useAuth } from './store'
 import appIcon from './assets/classtopland-next.png'
 const auth = useAuth(),
   route = useRoute(),
   router = useRouter()
+useConsoleTheme(auth)
 const links = [
   { path: '/home', label: '工作台', icon: House },
   { path: '/profiles', label: '我的课表', icon: Calendar },
@@ -77,6 +80,7 @@ async function logout() {
           </router-link>
         </nav>
         <div class="topbar-account">
+          <AppearancePanel :key="auth.account.id" :account="auth.account" />
           <router-link to="/account" aria-label="账号设置" title="账号设置">
             <el-icon><User /></el-icon>
             <span class="topbar-username">{{ auth.account.username }}</span>

@@ -834,7 +834,7 @@ defineExpose({ focusIssue })
   margin: 4px 0 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #2c5062;
+  color: var(--el-text-color-primary);
 }
 .profile-day-header {
   display: flex;

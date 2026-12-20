@@ -446,8 +446,8 @@ onMounted(() => void loadCatalog())
   height: 44px;
   padding: 5px;
   border-radius: 10px;
-  border: 1px solid #d7e2e7;
-  background: #f5f9fa;
+  border: 1px solid var(--line);
+  background: var(--subtle);
   color: var(--el-color-primary);
 }
 .market-icon-lg {

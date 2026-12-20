@@ -29,7 +29,7 @@
   margin-bottom: 18px;
 }
 .text-link {
-  color: #167c85;
+  color: var(--el-color-primary);
   font-weight: 500;
 }
 .text-link:hover {
@@ -47,14 +47,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  background: linear-gradient(120deg, #e4f1eb, #f8fcfa);
+  background: linear-gradient(120deg, var(--tint), var(--surface));
 }
 .welcome-panel h2 {
   font-size: 25px;
   margin: 12px 0;
 }
 .welcome-panel p {
-  color: #587166;
+  color: var(--muted);
   line-height: 1.7;
 }
 .task-grid {
@@ -79,7 +79,7 @@
   margin-top: auto;
 }
 .step-number {
-  color: #287c6d;
+  color: var(--el-color-primary);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 2px;
@@ -90,8 +90,8 @@
   gap: 16px;
 }
 .resource-card {
-  border: 1px solid #e1e9ed;
-  background: #fcfdfd;
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -117,7 +117,7 @@
   align-items: center;
   gap: 18px;
   padding: 18px 0;
-  border-top: 1px solid #e7eef0;
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .release-row:first-of-type {
@@ -160,7 +160,7 @@ details .code-block {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  box-shadow: 0 6px 24px #203c4c12;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 10%);
 }
 .editor-name {
   display: flex;
@@ -177,7 +177,7 @@ details .code-block {
   max-width: 400px;
 }
 .field-error {
-  color: #ac3c2c;
+  color: var(--error);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -192,8 +192,8 @@ details .code-block {
   padding-bottom: 8px;
 }
 .week-column {
-  background: #f5f8f8;
-  border: 1px solid #e3ebeb;
+  background: var(--subtle);
+  border: 1px solid var(--line);
   padding: 8px;
   border-radius: 10px;
   min-height: 230px;
@@ -217,35 +217,35 @@ details .code-block {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: #fff;
-  border: 1px solid #cce2dc;
-  border-left: 3px solid #388b77;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--el-color-primary);
   border-radius: 7px;
   margin-bottom: 8px;
   padding: 10px 7px;
   cursor: pointer;
-  color: #234c43;
+  color: var(--el-text-color-primary);
   overflow-wrap: anywhere;
 }
 .course-card:hover {
-  border-color: #388b77;
-  box-shadow: 0 2px 8px #167c8512;
+  border-color: var(--el-color-primary);
+  box-shadow: 0 2px 8px rgba(var(--el-color-primary-rgb), 0.12);
 }
 .course-card:focus-visible {
-  outline: 2px solid #167c85;
+  outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
 }
 .course-card.invalid {
-  border-color: #b55740;
+  border-color: var(--error);
 }
 .course-time {
   font-size: 11px;
-  color: #587b72;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .empty-day {
-  color: #7e9295;
+  color: var(--muted);
   font-size: 12px;
   text-align: center;
   padding: 22px 0;
@@ -253,7 +253,7 @@ details .code-block {
 .add-course.el-button {
   width: 100%;
   padding: 8px 0;
-  border: 1px dashed #c0d6cf;
+  border: 1px dashed var(--line);
   font-size: 12px;
 }
 .editor-details .el-tabs__nav-scroll {
@@ -281,7 +281,7 @@ details .code-block {
   width: 100%;
 }
 .wizard-footer {
-  border-top: 1px solid #e4ecef;
+  border-top: 1px solid var(--line);
   padding-top: 20px;
   display: flex;
   align-items: center;
@@ -300,7 +300,7 @@ details .code-block {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  border: 1px solid #dde7e6;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 14px;
 }
@@ -325,7 +325,7 @@ details .code-block {
   gap: 12px;
 }
 .preview-day {
-  background: #f3f7f5;
+  background: var(--subtle);
   border-radius: 8px;
   padding: 14px;
 }
@@ -334,16 +334,16 @@ details .code-block {
   line-height: 1.6;
 }
 .preview-day p span {
-  color: #59746b;
+  color: var(--muted);
 }
 .publish-content {
-  border-top: 1px solid #e2ebe7;
+  border-top: 1px solid var(--line);
   margin-top: 22px;
   padding-top: 16px;
 }
 .channel-result {
   padding: 16px 0;
-  border-bottom: 1px solid #e9eeec;
+  border-bottom: 1px solid var(--line);
 }
 .channel-result .el-tag {
   margin-left: 12px;
@@ -526,9 +526,9 @@ details .code-block {
   justify-content: space-between;
   gap: 8px;
   padding: 14px;
-  border: 1px solid #dde8e4;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8fbfa;
+  background: var(--subtle);
   overflow-wrap: anywhere;
 }
 .subject-card p {
@@ -545,6 +545,6 @@ details .code-block {
   margin-bottom: 8px;
 }
 .subject-manager:focus-visible {
-  outline: 2px solid #167c85;
+  outline: 2px solid var(--el-color-primary);
   outline-offset: 6px;
 }

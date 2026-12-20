@@ -1,4 +1,31 @@
 {
+  "$defs": {
+    "ConsoleAppearance": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "color",
+        "mode"
+      ],
+      "title": "ConsoleAppearance",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -13,6 +40,9 @@
       "title": "Created At",
       "type": "string"
     },
+    "appearance": {
+      "$ref": "#/$defs/ConsoleAppearance"
+    },
     "can_manage_plugins": {
       "default": false,
       "title": "Can Manage Plugins",
@@ -22,7 +52,8 @@
   "required": [
     "id",
     "username",
-    "created_at"
+    "created_at",
+    "appearance"
   ],
   "title": "AccountView",
   "type": "object"

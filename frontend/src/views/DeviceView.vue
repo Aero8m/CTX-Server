@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CircleClose, Connection, EditPen, FolderOpened, Promotion } from '@element-plus/icons-vue'
+import { CircleClose, Connection, EditPen, FolderOpened, Promotion, Share } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError, all, get, patch, post } from '../api'
 import { useRefresh } from '../useRefresh'
@@ -149,6 +149,8 @@ async function revoke() {
         <div class="table-actions device-summary-actions">
           <el-button
             v-if="device.is_owner && !device.revoked_at"
+            :icon="Share"
+            aria-haspopup="dialog"
             @click="target = { name: device.name, device_id: device.id }"
             >共享</el-button
           >

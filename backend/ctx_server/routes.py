@@ -200,6 +200,15 @@ def me():
     return ok(service.account_dict(g.account))
 
 
+@api.post("/auth/appearance")
+@account_required
+def update_appearance():
+    appearance = body(s.ConsoleAppearance)
+    g.account.console_color = appearance.color.lower()
+    g.account.console_mode = appearance.mode
+    return ok()
+
+
 @api.post("/auth/logout")
 @account_required
 def logout():
