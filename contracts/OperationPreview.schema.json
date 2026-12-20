@@ -97,10 +97,50 @@
       ],
       "title": "DateChange",
       "type": "object"
+    },
+    "RuleInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Risks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "risks"
+      ],
+      "title": "RuleInfo",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "rule": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuleInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "preview_token": {
       "title": "Preview Token",
       "type": "string"

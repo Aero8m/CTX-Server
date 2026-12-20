@@ -82,6 +82,7 @@
         "substitute",
         "restore",
         "notify",
+        "run_rule",
         "restart_app",
         "activate_cloud",
         "shutdown_system",
@@ -103,7 +104,8 @@
         "accepted",
         "restarting",
         "updating",
-        "up_to_date"
+        "up_to_date",
+        "running"
       ],
       "title": "Status",
       "type": "string"

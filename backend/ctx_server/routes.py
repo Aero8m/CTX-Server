@@ -482,6 +482,7 @@ def publish():
             body(s.ReleaseRequest),
             request.headers.get("Idempotency-Key"),
             request.headers.get("X-Preview-Token"),
+            confirmed=request.headers.get("X-Confirm-Risk") == "yes",
         ),
         201,
     )
@@ -520,6 +521,7 @@ def rollback_release(object_id):
             request.headers.get("Idempotency-Key"),
             request.headers.get("X-Preview-Token"),
             object_id,
+            confirmed=request.headers.get("X-Confirm-Risk") == "yes",
         ),
         201,
     )
@@ -540,6 +542,10 @@ def version_content(object_id):
         )
         if not version:
             raise APIError("not_found", "版本不存在", 404)
+        if version.kind == "profile" and version.format_version >= 3 and version.format_version not in (
+            device.supported_formats or {}
+        ).get("profile", []):
+            raise APIError("unsupported_format", "设备不支持此自动化版本", 422)
         if version.kind == "display_config":
             formats = (device.supported_formats or {}).get("display_config", [])
             if version.format_version not in service.DISPLAY_FORMATS or (

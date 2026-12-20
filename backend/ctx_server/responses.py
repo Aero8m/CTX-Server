@@ -162,7 +162,13 @@ class PreviewVersion(Wire):
     content: dict
 
 
+class RuleRisk(Wire):
+    rule: str
+    actions: list[str]
+
+
 class PreviewView(Wire):
+    risks: list[RuleRisk] = []
     preview_token: str
     devices: list[PreviewDevice]
     versions: list[PreviewVersion]

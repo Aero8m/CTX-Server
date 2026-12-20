@@ -13,6 +13,7 @@ export const permissionLabels: Record<Permission, string> = {
   view_operations: '操作记录',
   view_receipts: '同步回执',
   publish_profile: '发布课表',
+  publish_risky: '发布高风险自动化',
   publish_display: '发布展示配置',
   rollback: '回滚自己的发布',
   screen: '截取屏幕',
@@ -23,13 +24,13 @@ const read: Permission[] = ['view_details', 'view_telemetry', 'view_calendar', '
 const publish: Permission[] = ['publish_profile', 'publish_display', 'rollback']
 const remote: Permission[] = ['notify', 'restart_app', 'activate_cloud']
 const system: Permission[] = ['update_app', 'install_plugin', 'shutdown_system', 'restart_system']
-export const tools: Permission[] = ['view_calendar', ...remote, ...system, 'screen']
-export const sensitive: Permission[] = ['screen', ...system]
+export const tools: Permission[] = ['view_calendar', 'run_rule', ...remote, ...system, 'screen']
+export const sensitive: Permission[] = ['screen', 'run_rule', 'publish_risky', ...system]
 export const categories: { name: string; items: Permission[] }[] = [
   { name: '查看', items: [...read, 'view_operations'] },
-  { name: '发布', items: publish },
+  { name: '发布', items: [...publish, 'publish_risky'] },
   { name: '临时调课', items: [...scheduleActions] },
-  { name: '远程控制', items: [...remote, 'screen'] },
+  { name: '远程控制', items: [...remote, 'run_rule', 'screen'] },
   { name: '系统管理', items: system },
   { name: '设备管理', items: ['rename_device'] },
 ]

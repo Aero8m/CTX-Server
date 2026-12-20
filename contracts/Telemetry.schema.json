@@ -254,11 +254,21 @@
           "type": "array"
         },
         "reminderRules": {
+          "default": null,
           "items": {
             "$ref": "#/$defs/ReminderRule"
           },
           "maxItems": 1000,
           "title": "Reminderrules",
+          "type": "array"
+        },
+        "automationRules": {
+          "default": null,
+          "items": {
+            "$ref": "#/$defs/ReminderRule"
+          },
+          "maxItems": 1000,
+          "title": "Automationrules",
           "type": "array"
         }
       },
@@ -292,9 +302,14 @@
         },
         "text": {
           "maxLength": 1000,
-          "minLength": 1,
           "title": "Text",
           "type": "string"
+        },
+        "automation": {
+          "additionalProperties": true,
+          "default": null,
+          "title": "Automation",
+          "type": "object"
         },
         "weekdays": {
           "items": {
@@ -501,6 +516,28 @@
   },
   "additionalProperties": false,
   "properties": {
+    "rule_session": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Session"
+    },
+    "rule_hashes": {
+      "items": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "title": "Rule Hashes",
+      "type": "array"
+    },
     "build": {
       "$ref": "#/$defs/BuildInfo"
     },

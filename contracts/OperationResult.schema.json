@@ -3,6 +3,7 @@
   "properties": {
     "status": {
       "enum": [
+        "running",
         "blocked",
         "applied",
         "conflict",

@@ -75,10 +75,40 @@
       ],
       "title": "PreviewVersion",
       "type": "object"
+    },
+    "RuleRisk": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "actions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rule",
+        "actions"
+      ],
+      "title": "RuleRisk",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "risks": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RuleRisk"
+      },
+      "title": "Risks",
+      "type": "array"
+    },
     "preview_token": {
       "title": "Preview Token",
       "type": "string"

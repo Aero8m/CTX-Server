@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import delete, func, select, update
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import plugin_market, sharing
+from . import automation, plugin_market, sharing
 from .errors import APIError
 from .extensions import db
 from .models import (
@@ -42,11 +42,11 @@ from .security import digest, issue_session, lock_account, lock_device, owned, r
 KINDS = ("profile", "display_config")
 DISPLAY_UPDATE_FORMAT = 4
 DISPLAY_PLUGIN_FORMAT = 5
-DISPLAY_FORMATS = (1, 2, DISPLAY_UPDATE_FORMAT, DISPLAY_PLUGIN_FORMAT)
+DISPLAY_FORMATS = (1, 2, DISPLAY_UPDATE_FORMAT, DISPLAY_PLUGIN_FORMAT, 6)
 
 
 def display_required_formats(version, payload):
-    if version != DISPLAY_PLUGIN_FORMAT:
+    if version < DISPLAY_PLUGIN_FORMAT:
         return {version}
     required = {version}
     if "automaticUpdates" in json.loads(payload):
@@ -513,14 +513,45 @@ def release_inputs(payload, rollback_id=None):
         raise APIError("duplicate_kind", "每次发布每种类型只能选择一个资源", 422)
     if any(v["kind"] == "display_config" and v["format_version"] not in DISPLAY_FORMATS for v in versions):
         raise APIError("unsupported_format", "该展示配置版本无法发布，请选择兼容的配置", 422)
-    if payload.regular_profile:
-        for version in versions:
-            if version["kind"] == "profile" and version["format_version"] == 1:
-                content = json.loads(version["payload"])
-                content["version"] = 2
-                content["profile"].pop("dateOverrides", None)
-                body = canonical(content)
-                version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(), format_version=2)
+    for version in versions:
+        if version["kind"] != "profile":
+            continue
+        content = json.loads(version["payload"])
+        profile = content["profile"]
+        if rollback_id and payload.regular_profile and version["format_version"] in (1, 3):
+            # A regular restore deliberately keeps the device's date overrides.
+            profile.pop("dateOverrides", None)
+            content["version"] = version["format_version"] + 1
+            body = canonical(content)
+            version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(),
+                           format_version=content["version"])
+        if not rollback_id:
+            rules = profile.get("automationRules", [])
+            mode = payload.rules_mode or ("replace" if rules else "preserve")
+            if mode == "replace" and not rules:
+                raise APIError("empty_rules", "规则为空，请明确选择清空", 422)
+            if mode == "clear":
+                profile.pop("automationRules", None)
+                profile["reminderRules"] = []
+            elif mode == "preserve":
+                if not payload.regular_profile and payload.rules_mode:
+                    raise APIError("invalid_mode", "全量发布无法保留设备规则", 422)
+                profile.pop("automationRules", None)
+            elif all(r["automation"].get("legacy") and r["automation"]["steps"] ==
+                     [{"type": "notify", "a": r["text"]}] and r["text"].strip() for r in rules):
+                # A lossless single reminder can still be sent to older clients.
+                profile["reminderRules"] = profile.pop("automationRules")
+                for rule in rules:
+                    rule.pop("automation")
+            if payload.regular_profile:
+                profile.pop("dateOverrides", None)
+            fmt = (3 if "automationRules" in profile else 1) + int(payload.regular_profile)
+            content["version"] = fmt
+            body = canonical(content)
+            version.update(payload=body, sha256=hashlib.sha256(body.encode()).hexdigest(), format_version=fmt)
+        rules = profile.get("automationRules", profile.get("reminderRules", []))
+        version["risks"] = [{"rule": r["name"], "actions": actions} for r in rules
+                            if (actions := automation.risks(r))]
     targets, excluded = [], []
     required = {}
     for version in versions:
@@ -533,6 +564,8 @@ def release_inputs(payload, rollback_id=None):
     for version in versions:
         if version["kind"] == "profile":
             rights.add("publish_profile")
+            if version.get("risks"):
+                rights.add("publish_risky")
         else:
             rights.add("publish_display")
             if "automaticUpdates" in json.loads(version["payload"]):
@@ -560,25 +593,34 @@ def release_inputs(payload, rollback_id=None):
     return versions, targets, excluded, signature
 
 
+def _preview_content(version):
+    content = json.loads(version["payload"])
+    for rule in content.get("profile", {}).get("automationRules", []):
+        if automation.risks(rule):
+            rule["automation"] = {"redacted": True}
+    return content
+
+
 def preview_release(payload, rollback_id=None):
     sharing.lock_owners(payload.device_ids, payload.group_ids)
     versions, targets, excluded, signature = release_inputs(payload, rollback_id)
     return {
         "preview_token": signature,
+        "risks": [risk for v in versions for risk in v.get("risks", [])],
         "devices": [{"id": d.id, "name": d.name} for d in targets],
         "excluded": excluded,
         "versions": [
-            {"kind": v["kind"], "sha256": v["sha256"], "content": json.loads(v["payload"])} for v in versions
+            {"kind": v["kind"], "sha256": v["sha256"], "content": _preview_content(v)} for v in versions
         ],
     }
 
 
-def publish(payload, idempotency_key, preview_token, rollback_id=None):
+def publish(payload, idempotency_key, preview_token, rollback_id=None, *, confirmed=False):
     if not idempotency_key or len(idempotency_key) > 64:
         raise APIError("idempotency_required", "发布需要不超过 64 字符的 Idempotency-Key", 422)
     sharing.lock_owners(payload.device_ids, payload.group_ids)
     request_hash = hashlib.sha256(
-        canonical({"payload": payload.model_dump(exclude={"regular_profile"} if not payload.regular_profile else None),
+        canonical({"payload": payload.model_dump(exclude_none=True, exclude={"regular_profile"} if not payload.regular_profile else None),
                    "rollback_id": rollback_id}).encode()
     ).hexdigest()
     previous = db.session.scalar(
@@ -589,8 +631,12 @@ def publish(payload, idempotency_key, preview_token, rollback_id=None):
             raise APIError("idempotency_conflict", "该幂等键已用于另一发布请求", 409)
         return release_dict(previous, detail=True)
     versions, targets, _, signature = release_inputs(payload, rollback_id)
+    if any(v.get("risks") for v in versions) and not confirmed:
+        raise APIError("risk_confirmation", "请确认高风险自动化动作", 422)
     if not preview_token or not secrets.compare_digest(signature, preview_token):
         raise APIError("preview_changed", "发布内容或设备名单已变化，请重新预览", 409)
+    for version in versions:
+        version.pop("risks", None)
     if not targets:
         raise APIError("no_compatible_targets", "没有兼容本次发布的设备", 422)
     release = Release(

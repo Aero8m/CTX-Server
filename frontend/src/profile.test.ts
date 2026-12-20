@@ -74,7 +74,8 @@ describe('profile editor helpers', () => {
     const draft = prepareDraft(raw)
     expect(draft.profile.activeWeekScheduleId).toBe('')
     expect(draft.profile.dateOverrides).toEqual([])
-    expect(draft.profile.reminderRules).toEqual([])
+    expect(draft.profile.reminderRules).toBeUndefined()
+    expect(draft.profile.automationRules).toBeUndefined()
     expect(draft.profile.name).toBe('旧档案')
   })
 
@@ -213,4 +214,25 @@ describe('profile editor helpers', () => {
     expect(sourceDay(draft, 'week-a', 1)?.classes).toHaveLength(2)
     expect(sourceDay(draft, 'week-a', 2)).toBeUndefined()
   })
+})
+
+it('keeps nested subject references when importing and renaming automation', () => {
+  const draft = newProfile()
+  const condition = { type: '科目', a: '语文' }
+  draft.profile.automationRules = [
+    {
+      ...newReminderRule(draft),
+      text: '',
+      automation: {
+        version: 1,
+        event: 'manual',
+        steps: [{ type: 'loop', a: '2', steps: [{ type: 'if', tests: [condition], steps: [], else: [] }] }],
+      },
+    },
+  ]
+  expect(subjectUsage(draft, '语文').rules).toBe(1)
+  renameSubject(draft, '语文', '阅读')
+  expect(condition.a).toBe('阅读')
+  expect(missingSubjects(draft)).toContain('阅读')
+  expect(localIssues(draft).some((i) => i.path.endsWith('.text'))).toBe(false)
 })

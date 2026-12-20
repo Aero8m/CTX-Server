@@ -14,6 +14,38 @@ const filteredIds = computed(() =>
   Object.keys(plugins.value).filter((id) => id.toLowerCase().includes(query.value.trim().toLowerCase())),
 )
 const detail = computed(() => plugins.value[detailId.value])
+const soundTypes = [
+  ['started', '上课', 'startedText'],
+  ['ended', '下课', 'endedText'],
+  ['soon', '课前', 'soonText'],
+] as const
+const voices = [
+  'zh-CN-XiaoxiaoNeural',
+  'zh-CN-XiaoyiNeural',
+  'zh-CN-YunxiNeural',
+  'zh-CN-YunjianNeural',
+  'zh-CN-YunyangNeural',
+]
+function manageSound(enabled: boolean) {
+  const reminder = config.value.reminderConfig!
+  const defaults = () => ({ soundEnabled: false, sound: 'bell' as const, ttsEnabled: false, ttsText: '' })
+  if (enabled)
+    reminder.audio = {
+      soundVolume: 80,
+      ttsVolume: 80,
+      rate: 0,
+      pitch: 0,
+      voice: '',
+      edgeEnabled: true,
+      edgeVoice: 'zh-CN-XiaoxiaoNeural',
+      started: defaults(),
+      ended: defaults(),
+      soon: defaults(),
+    }
+  else delete reminder.audio
+  config.value.schema_version = displayFormat(config.value)
+}
+const sound = computed(() => config.value.reminderConfig?.audio)
 const reminderSwitches = [
   ['enable', '启用提醒'],
   ['classStarted', '上课提醒'],
@@ -80,10 +112,15 @@ function addPlugin() {
 <template>
   <section v-if="section === 'reminders'" class="panel client-card">
     <div class="client-setting-row">
-      <label for="manage-reminder">随此配置下发全局提醒
+      <label for="manage-reminder"
+        >随此配置下发全局提醒
         <small>每次发布或回滚时应用。设备收到后可继续在本地编辑。</small>
       </label>
-      <el-switch id="manage-reminder" :model-value="!!config.reminderConfig" @change="manageReminder(!!$event)" />
+      <el-switch
+        id="manage-reminder"
+        :model-value="!!config.reminderConfig"
+        @change="manageReminder(!!$event)"
+      />
     </div>
     <template v-if="config.reminderConfig">
       <div v-for="[key, label] in reminderSwitches" :key="key" class="client-setting-row">
@@ -92,14 +129,87 @@ function addPlugin() {
       </div>
       <div class="client-setting-row">
         <label for="advance-minutes">课前提前分钟数</label>
-        <el-input-number id="advance-minutes" v-model="config.reminderConfig.advanceMinutes"
-          :min="1" :max="1439" :precision="0" />
+        <el-input-number
+          id="advance-minutes"
+          v-model="config.reminderConfig.advanceMinutes"
+          :min="1"
+          :max="1439"
+          :precision="0"
+        />
       </div>
       <p class="form-hint" v-pre>文案可以使用 {科目} 和 {节次}。总开关也控制档案自定义提醒。</p>
       <div v-for="[key, label] in reminderMessages" :key="key" class="client-setting-row">
         <label :for="`reminder-${key}`">{{ label }}</label>
         <el-input :id="`reminder-${key}`" v-model="config.reminderConfig[key]" />
       </div>
+      <div class="client-setting-row">
+        <label for="manage-sound"
+          >管理内置提示音和语音<small>关闭时保留设备本地设置。开启后需要支持 v6 的客户端。</small></label
+        >
+        <el-switch id="manage-sound" :model-value="!!sound" @change="manageSound(!!$event)" />
+      </div>
+      <template v-if="sound">
+        <div v-for="[key, label, text] in soundTypes" :key="key">
+          <template v-if="sound[key]">
+            <h4>{{ label }}提醒</h4>
+            <div class="client-setting-row">
+              <el-checkbox v-model="sound[key]!.soundEnabled">播放提示音</el-checkbox>
+              <el-select
+                v-model="sound[key]!.sound"
+                :disabled="!sound[key]!.soundEnabled"
+                aria-label="提示音"
+              >
+                <el-option label="铃声" value="bell" /><el-option label="柔和" value="soft" /><el-option
+                  label="双响"
+                  value="double"
+                />
+              </el-select>
+            </div>
+            <div class="client-setting-row">
+              <el-checkbox v-model="sound[key]!.ttsEnabled">语音播报</el-checkbox>
+              <el-input
+                v-model="sound[key]!.ttsText"
+                maxlength="1000"
+                placeholder="留空朗读提醒原文"
+                :disabled="!sound[key]!.ttsEnabled"
+              />
+            </div>
+            <p v-if="sound[key]!.ttsEnabled" class="form-hint">
+              示例 ·
+              {{
+                (sound[key]!.ttsText || config.reminderConfig[text] || '')
+                  .replaceAll('{科目}', '数学')
+                  .replaceAll('{节次}', '2')
+              }}
+            </p>
+          </template>
+        </div>
+        <h4>通用声音设置</h4>
+        <div class="client-setting-row">
+          <label>提示音音量</label
+          ><el-input-number v-model="sound.soundVolume" :min="0" :max="100" :precision="0" />
+        </div>
+        <div class="client-setting-row">
+          <label>语音音量</label
+          ><el-input-number v-model="sound.ttsVolume" :min="0" :max="100" :precision="0" />
+        </div>
+        <div class="client-setting-row">
+          <label>使用 Edge 在线语音</label><el-switch v-model="sound.edgeEnabled" />
+        </div>
+        <div class="client-setting-row">
+          <label>音色</label>
+          <el-select v-if="sound.edgeEnabled" v-model="sound.edgeVoice"
+            ><el-option v-for="voice in voices" :key="voice" :value="voice"
+          /></el-select>
+          <el-input v-else v-model="sound.voice" placeholder="系统语音名称，留空使用默认" />
+        </div>
+        <div class="client-setting-row">
+          <label>语速</label><el-input-number v-model="sound.rate" :min="-1" :max="1" :step="0.1" />
+        </div>
+        <div class="client-setting-row">
+          <label>音调</label><el-input-number v-model="sound.pitch" :min="-1" :max="1" :step="0.1" />
+        </div>
+      </template>
     </template>
   </section>
   <section v-else-if="section === 'updates'" class="panel client-card">

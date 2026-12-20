@@ -62,3 +62,12 @@ describe('display configuration', () => {
     expect(config).not.toHaveProperty('pluginConfig')
   })
 })
+
+it('uses v6 only when sound management is enabled', () => {
+  const config = defaultDisplay()
+  config.reminderConfig = { audio: { started: { sound: 'soft', soundEnabled: true } } }
+  const draft = prepareDisplay(config)
+  expect(draft.schema_version).toBe(6)
+  delete draft.reminderConfig!.audio
+  expect(prepareDisplay(draft).schema_version).toBe(5)
+})

@@ -207,6 +207,8 @@
           "view_receipts",
           "publish_profile",
           "publish_display",
+          "publish_risky",
+          "run_rule",
           "rollback",
           "reschedule",
           "swap",

@@ -96,7 +96,7 @@ X-Preview-Token: 预览返回值
 
 回滚先请求 `POST /releases/{id}/rollback/preview`，再请求 `/rollback`，请求体为 `device_ids`、`group_ids`、`note`，头部要求与正常发布相同。历史字节被原样复制到新发布；分配代次继续增加。
 
-包含展示配置 v4 或 v5 的发布和回滚会在预览中排除未声明相应能力的设备。v5 包含自动更新设置时要求设备同时声明 v4。只有兼容设备可从设备接口下载该版本。全局提醒与自动更新设置采用展示配置的发布回执。
+包含展示配置 v4、v5 或 v6 的发布和回滚会在预览中排除未声明相应能力的设备。v5 或 v6 包含自动更新设置时要求设备同时声明 v4。只有兼容设备可从设备接口下载该版本。全局提醒与自动更新设置采用展示配置的发布回执。
 
 ## 远程应用更新
 
@@ -135,3 +135,9 @@ print(response.json()["data"]["code"])
 ```
 
 账号隔离、会话失效、下载归属、幂等请求和事务失败场景均有后端回归测试。
+
+## 自动化发布与单台执行
+
+- `POST /releases/preview` 与正式发布接受 `rules_mode`。常规发布可选 `preserve`、`replace` 或 `clear`。网页默认保留。接口省略该参数时，有规则则替换，无规则则在常规发布时保留。全量发布不支持保留。
+- 发布和回滚预览的 `risks` 列出规则名称与敏感动作类别，高风险规则正文在预览中隐藏。除档案发布权限外还需 `publish_risky`。正式提交时提供同一次预览令牌与 `X-Confirm-Risk: yes`，回滚还需 `rollback`。
+- `GET /devices/{id}/operations` 对有 `run_rule` 权限的用户返回 `rules`。向该设备的操作预览提交 `{"action":"run_rule","rule_id":"规则ID"}`，再按已有流程提交操作。高风险规则还需 `publish_risky` 和 `confirm_risk: true`。仅执行设备已有规则，不接受临时动作正文。

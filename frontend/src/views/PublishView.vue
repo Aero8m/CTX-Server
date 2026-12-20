@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { riskLabels } from '../automation'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -18,11 +19,16 @@ const resources = ref<Resource[]>([]),
   groups = ref<Group[]>([])
 const source = ref<Release>(),
   historical = ref<{ kind: string; content: unknown }[]>([])
+const rulesMode = ref<'preserve' | 'replace' | 'clear'>('preserve')
+const confirmRisk = ref(false)
 const profileId = ref(''),
   displayId = ref(''),
   deviceIds = ref<string[]>([]),
   groupIds = ref<string[]>([]),
   note = ref('')
+watch(profileId, () => {
+  rulesMode.value = 'preserve'
+})
 const step = ref(0),
   preview = ref<Preview>(),
   busy = ref(false),
@@ -108,7 +114,7 @@ const viaGroup = (device: Device) => !!device.group_id && groupIds.value.include
 const dirty = computed(() => uncertain.value)
 useUnsaved(dirty, busy, '提交结果尚未确认。建议先重试确认；离开后请到发布记录核对，避免重复发布。')
 watch(
-  [profileId, displayId, deviceIds, groupIds, note],
+  [profileId, displayId, deviceIds, groupIds, note, rulesMode],
   () => {
     if (!uncertain.value) {
       preview.value = undefined
@@ -169,7 +175,9 @@ async function makePreview() {
       group_ids: [...groupIds.value],
       note: note.value,
       regular_profile: true,
+      ...(!restoreId && profileId.value ? { rules_mode: rulesMode.value } : {}),
     }
+    confirmRisk.value = false
     preview.value = await post<Preview>(
       restoreId ? `/releases/${restoreId}/rollback/preview` : '/releases/preview',
       frozenBody,
@@ -191,7 +199,11 @@ async function confirmPublish() {
     const result = await post<Release>(
       restoreId ? `/releases/${restoreId}/rollback` : '/releases',
       frozenBody,
-      { 'Idempotency-Key': idempotencyKey, 'X-Preview-Token': preview.value.preview_token },
+      {
+        'Idempotency-Key': idempotencyKey,
+        'X-Preview-Token': preview.value.preview_token,
+        'X-Confirm-Risk': confirmRisk.value ? 'yes' : 'no',
+      },
     )
     uncertain.value = false
     busy.value = false
@@ -203,6 +215,8 @@ async function confirmPublish() {
       reason instanceof ApiError &&
       [
         'preview_changed',
+        'risk_confirmation',
+        'permission_denied',
         'revision_conflict',
         'resource_archived',
         'device_revoked',
@@ -275,6 +289,13 @@ async function confirmPublish() {
               :label="item.name"
               :value="item.id" /></el-select
         ></el-form-item>
+        <el-form-item v-if="profileId" label="设备上的自动化与提醒">
+          <el-radio-group v-model="rulesMode">
+            <el-radio value="preserve">保留设备规则</el-radio>
+            <el-radio value="replace">用档案规则全部替换</el-radio>
+            <el-radio value="clear">清空设备规则</el-radio>
+          </el-radio-group>
+        </el-form-item>
         <p class="form-hint">
           未选择的内容保持原样。想调整外观？<router-link to="/display" class="text-link"
             >打开我的配置</router-link
@@ -333,6 +354,14 @@ async function confirmPublish() {
           </li>
         </ul>
       </section>
+      <section v-if="preview.risks?.length" class="publish-content">
+        <h3>高风险自动化 · 生效时可能立即执行</h3>
+        <p v-for="(risk, i) in preview.risks" :key="i">{{ risk.rule }} · {{ riskLabels(risk.actions) }}</p>
+        <el-checkbox v-model="confirmRisk" :disabled="uncertain"
+          >我已核对目标设备和高风险规则，确认下发</el-checkbox
+        >
+        <p class="form-hint">预览已隐藏高风险规则参数。</p>
+      </section>
       <section v-for="version in preview.versions" :key="version.kind" class="publish-content">
         <ContentPreview :kind="version.kind" :content="version.content" />
         <details>
@@ -341,7 +370,7 @@ async function confirmPublish() {
           <pre class="code-block">{{ JSON.stringify(version.content, null, 2) }}</pre>
         </details>
       </section>
-      <p class="form-hint">以上是实际发布内容。提交后等待设备同步，收到设备确认才显示“已生效”。</p>
+      <p class="form-hint">提交后等待设备同步，收到设备确认才显示“已生效”。</p>
     </div>
     <div class="wizard-footer">
       <el-button v-if="step > 0 && !uncertain" :disabled="busy" @click="previous">上一步</el-button
@@ -353,7 +382,7 @@ async function confirmPublish() {
         v-else
         type="primary"
         :loading="busy"
-        :disabled="!preview?.devices.length"
+        :disabled="!preview?.devices.length || (!!preview?.risks?.length && !confirmRisk)"
         @click="confirmPublish"
         >{{ uncertain ? '重试确认提交结果' : '确认发布' }}</el-button
       >

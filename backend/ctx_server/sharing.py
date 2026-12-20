@@ -166,7 +166,9 @@ def reconcile(device_ids, recipient_id=None):
             if model is ScreenSession:
                 if "screen" not in allowed(item):
                     close_for_permission_loss(item)
-            elif item.payload["operation"]["action"] not in allowed(item):
+            elif item.payload["operation"]["action"] not in allowed(item) or (
+                item.payload.get("rule", {}).get("risks") and "publish_risky" not in allowed(item)
+            ):
                 item.status, item.reason, item.updated_at = "failed", "共享权限已收回，任务已取消", now()
 
 

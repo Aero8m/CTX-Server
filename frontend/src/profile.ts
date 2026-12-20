@@ -1,3 +1,4 @@
+import { subjectNodes } from './automation'
 import type {
   Course,
   DateOverride,
@@ -31,7 +32,7 @@ export const SECTION_LABELS: Record<EditorSection, string> = {
   weeks: '周课表',
   subjects: '科目与节次',
   dates: '日期特殊安排',
-  rules: '提醒规则',
+  rules: '自动化',
 }
 const TIME_PATTERN = /^\d{2}:\d{2}:\d{2}$/
 const MAX_BYTES = 2 * 1024 * 1024
@@ -69,7 +70,6 @@ export function newProfile(name = '新的课表档案'): NativeProfile {
       schedules: [{ id: newId('week'), name: '常规周', mode: 'all', daySchedules: [] }],
       activeWeekScheduleId: '',
       dateOverrides: [],
-      reminderRules: [],
     },
   }
 }
@@ -82,7 +82,11 @@ export function prepareDraft(content: unknown): NativeProfile {
   profile.schedules ??= []
   profile.activeWeekScheduleId ??= ''
   profile.dateOverrides ??= []
-  profile.reminderRules ??= []
+  if (profile.reminderRules && profile.automationRules) throw new Error('档案不能同时提供两种规则字段')
+  if (profile.reminderRules) {
+    profile.automationRules = profile.reminderRules
+    delete profile.reminderRules
+  }
   return draft
 }
 
@@ -253,8 +257,9 @@ export function subjectUsage(profile: NativeProfile, name: string): { courses: n
     (count, list) => count + list.filter((course) => course.subject === name).length,
     0,
   )
-  const rules = (profile.profile.reminderRules ?? []).filter(
-    (rule) => rule.course === 1 && rule.subject === name,
+  const rules = (profile.profile.automationRules ?? profile.profile.reminderRules ?? []).filter(
+    (rule) =>
+      (rule.course === 1 && rule.subject === name) || subjectNodes(rule.automation).some((n) => n.a === name),
   ).length
   return { courses, rules }
 }
@@ -274,11 +279,17 @@ export function renameSubject(profile: NativeProfile, oldName: string, newName: 
     renameCourses(override.sourceClasses)
     renameCourses(override.classes)
   }
-  for (const rule of profile.profile.reminderRules ?? [])
+  for (const rule of profile.profile.automationRules ?? profile.profile.reminderRules ?? []) {
+    for (const node of subjectNodes(rule.automation))
+      if (node.a === oldName) {
+        node.a = newName
+        changed++
+      }
     if (rule.course === 1 && rule.subject === oldName) {
       rule.subject = newName
       changed += 1
     }
+  }
   const subject = profile.profile.subjects.find((item) => item.name === oldName)
   if (subject) subject.name = newName
   return changed
@@ -293,8 +304,10 @@ export function missingSubjects(profile: NativeProfile): string[] {
   for (const override of profile.profile.dateOverrides ?? [])
     for (const course of [...override.sourceClasses, ...override.classes])
       if (course.subject.trim()) used.add(course.subject)
-  for (const rule of profile.profile.reminderRules ?? [])
+  for (const rule of profile.profile.automationRules ?? profile.profile.reminderRules ?? []) {
     if (rule.course === 1 && rule.subject.trim()) used.add(rule.subject)
+    for (const node of subjectNodes(rule.automation)) if (node.a?.trim()) used.add(node.a)
+  }
   return [...used].filter((name) => !known.has(name)).sort()
 }
 
@@ -343,7 +356,7 @@ export function newReminderRule(profile: NativeProfile): ReminderRule {
   return {
     id: newId(
       'rule',
-      (profile.profile.reminderRules ?? []).map((rule) => rule.id),
+      (profile.profile.automationRules ?? profile.profile.reminderRules ?? []).map((rule) => rule.id),
     ),
     name: '新提醒',
     enabled: true,
@@ -382,7 +395,7 @@ export function localIssues(draft: NativeProfile): ValidationIssue[] {
   const timeLines = profile.timeLines ?? []
   const schedules = profile.schedules ?? []
   const overrides = profile.dateOverrides ?? []
-  const rules = profile.reminderRules ?? []
+  const rules = profile.automationRules ?? profile.reminderRules ?? []
   const registered = new Set(registeredSubjectNames(draft))
   const checkSubject = (name: string, path: string) => {
     if (!text(name)) add(path, '请选择已有科目')
@@ -481,14 +494,14 @@ export function localIssues(draft: NativeProfile): ValidationIssue[] {
   if (rules.length > 1000) add('profile.reminderRules', '提醒规则最多 1000 条')
   const ruleIds = new Set<string>()
   rules.forEach((rule, index) => {
-    const path = `profile.reminderRules.${index}`
+    const path = `profile.${profile.automationRules ? 'automationRules' : 'reminderRules'}.${index}`
     if (!text(rule.id)) add(`${path}.id`, '提醒 ID 不能为空')
     else if (tooLong(rule.id, 128)) add(`${path}.id`, '提醒 ID 不能超过 128 个字符')
     else if (ruleIds.has(rule.id)) add(`${path}.id`, '提醒 ID 重复')
     if (text(rule.id)) ruleIds.add(rule.id)
     if (!text(rule.name)) add(`${path}.name`, '请填写提醒名称')
     else if (tooLong(rule.name, 100)) add(`${path}.name`, '提醒名称不能超过 100 个字符')
-    if (!text(rule.text)) add(`${path}.text`, '请填写提醒文本')
+    if (!rule.automation && !text(rule.text)) add(`${path}.text`, '请填写提醒文本')
     else if (tooLong(rule.text, 1000)) add(`${path}.text`, '提醒文本不能超过 1000 个字符')
     if (rule.weekdays.length < 1 || rule.weekdays.length > 7)
       add(`${path}.weekdays`, '提醒星期必须为 1～7 个')
@@ -504,7 +517,7 @@ export function localIssues(draft: NativeProfile): ValidationIssue[] {
       add(`${path}.time`, '时间必须为 HH:mm:ss')
     if (!Number.isInteger(rule.offsetMinutes) || rule.offsetMinutes < -1439 || rule.offsetMinutes > 1439)
       add(`${path}.offsetMinutes`, '偏移分钟必须为 -1439～1439')
-    if (rule.timing === 0 && /{科目}|{节次}/.test(rule.text))
+    if (!rule.automation && rule.timing === 0 && /{科目}|{节次}/.test(rule.text))
       add(`${path}.text`, '固定时间提醒不能使用课程占位符')
   })
 
@@ -519,7 +532,7 @@ export function sectionOfIssue(issue: ValidationIssue): EditorSection {
   if (/^profile\.schedules(\.|$)/.test(path)) return 'weeks'
   if (/^profile\.(subjects|timeLines)(\.|$)/.test(path)) return 'subjects'
   if (/^profile\.dateOverrides(\.|$)/.test(path)) return 'dates'
-  if (/^profile\.reminderRules(\.|$)/.test(path)) return 'rules'
+  if (/^profile\.(automationRules|reminderRules)(\.|$)/.test(path)) return 'rules'
   if (/^profile\.(name|semesterStartDate|activeWeekScheduleId)(\.|$)/.test(path)) return 'basic'
   const message = issue.message
   if (/科目/.test(message)) return 'subjects'

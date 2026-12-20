@@ -239,9 +239,81 @@
       "title": "PluginPreferences",
       "type": "object"
     },
+    "ReminderAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "soundVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Soundvolume",
+          "type": "integer"
+        },
+        "ttsVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ttsvolume",
+          "type": "integer"
+        },
+        "voice": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Voice",
+          "type": "string"
+        },
+        "edgeEnabled": {
+          "default": true,
+          "title": "Edgeenabled",
+          "type": "boolean"
+        },
+        "edgeVoice": {
+          "default": "zh-CN-XiaoxiaoNeural",
+          "enum": [
+            "zh-CN-XiaoxiaoNeural",
+            "zh-CN-XiaoyiNeural",
+            "zh-CN-YunxiNeural",
+            "zh-CN-YunjianNeural",
+            "zh-CN-YunyangNeural"
+          ],
+          "title": "Edgevoice",
+          "type": "string"
+        },
+        "rate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Rate",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Pitch",
+          "type": "number"
+        },
+        "started": {
+          "$ref": "#/$defs/ReminderSound"
+        },
+        "ended": {
+          "$ref": "#/$defs/ReminderSound"
+        },
+        "soon": {
+          "$ref": "#/$defs/ReminderSound"
+        }
+      },
+      "title": "ReminderAudio",
+      "type": "object"
+    },
     "ReminderConfig": {
       "additionalProperties": false,
       "properties": {
+        "audio": {
+          "$ref": "#/$defs/ReminderAudio",
+          "default": null,
+          "title": "Audio"
+        },
         "enable": {
           "default": true,
           "title": "Enable",
@@ -286,6 +358,39 @@
         }
       },
       "title": "ReminderConfig",
+      "type": "object"
+    },
+    "ReminderSound": {
+      "additionalProperties": false,
+      "properties": {
+        "soundEnabled": {
+          "default": false,
+          "title": "Soundenabled",
+          "type": "boolean"
+        },
+        "sound": {
+          "default": "bell",
+          "enum": [
+            "bell",
+            "soft",
+            "double"
+          ],
+          "title": "Sound",
+          "type": "string"
+        },
+        "ttsEnabled": {
+          "default": false,
+          "title": "Ttsenabled",
+          "type": "boolean"
+        },
+        "ttsText": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Ttstext",
+          "type": "string"
+        }
+      },
+      "title": "ReminderSound",
       "type": "object"
     },
     "WindowInterception": {
@@ -349,7 +454,8 @@
         1,
         2,
         4,
-        5
+        5,
+        6
       ],
       "title": "Schema Version",
       "type": "integer"

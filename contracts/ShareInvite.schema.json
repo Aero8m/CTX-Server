@@ -11,6 +11,8 @@
           "view_receipts",
           "publish_profile",
           "publish_display",
+          "publish_risky",
+          "run_rule",
           "rollback",
           "reschedule",
           "swap",
@@ -29,7 +31,7 @@
         ],
         "type": "string"
       },
-      "maxItems": 22,
+      "maxItems": 24,
       "minItems": 1,
       "title": "Permissions",
       "type": "array"

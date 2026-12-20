@@ -16,7 +16,9 @@ const subjectCount = computed(
 const display = computed(() => props.content as DisplayConfig)
 const unsupportedDisplay = computed(() => {
   const version = display.value.schema_version
-  return version !== undefined && version !== 1 && version !== 2 && version !== 4 && version !== 5
+  return (
+    version !== undefined && version !== 1 && version !== 2 && version !== 4 && version !== 5 && version !== 6
+  )
 })
 const themeLabels: Record<string, string> = { light: '浅色', dark: '深色', system: '跟随系统' }
 const themeLabel = computed(
@@ -33,6 +35,22 @@ const displayComponents = computed(
 <template>
   <div v-if="kind === 'profile'" class="content-preview">
     <h3>{{ profile.name }}</h3>
+    <p
+      v-if="
+        !profile.automationRules && !profile.reminderRules && [2, 4].includes((content as { version: number }).version)
+      "
+    >
+      保留设备上的自动化规则
+    </p>
+    <el-alert
+      v-else-if="!(profile.automationRules ?? profile.reminderRules)?.length"
+      type="warning"
+      :closable="false"
+      title="应用此版本将清空设备规则"
+    />
+    <p v-for="rule in profile.automationRules ?? profile.reminderRules" :key="rule.id">
+      {{ rule.name }} · {{ rule.enabled ? '启用' : '停用' }}
+    </p>
     <p v-if="profile.activeWeekScheduleId" class="form-hint">
       当前手动使用：{{ profile.schedules.find((s) => s.id === profile.activeWeekScheduleId)?.name }}
     </p>
@@ -67,7 +85,10 @@ const displayComponents = computed(
         <p v-if="!override.classes.length">当天不上课</p>
       </div>
     </details>
-    <p class="muted">{{ subjectCount }} 个课程科目 · {{ profile.reminderRules?.length || 0 }} 条提醒规则</p>
+    <p class="muted">
+      {{ subjectCount }} 个课程科目 ·
+      {{ profile.automationRules?.length ?? profile.reminderRules?.length ?? 0 }} 条自动化规则
+    </p>
   </div>
   <div v-else-if="unsupportedDisplay" class="content-preview">
     <h3>历史客户端配置</h3>
@@ -89,17 +110,13 @@ const displayComponents = computed(
     </p>
     <p v-if="display.windowInterceptionConfig">
       窗口拦截：{{ display.windowInterceptionConfig.rules.length }} 条规则，
-      {{
-        display.windowInterceptionConfig.rules.filter((rule) => rule.enabled).length
-      }}
+      {{ display.windowInterceptionConfig.rules.filter((rule) => rule.enabled).length }}
       条启用；完整替换设备规则。
     </p>
     <p v-else>窗口拦截：保留设备现有规则。</p>
     <template v-if="display.pluginConfig">
       <p>
-        插件偏好：{{
-          Object.keys(display.pluginConfig.plugins).length
-        }}
+        插件偏好：{{ Object.keys(display.pluginConfig.plugins).length }}
         项，下次启动生效；未列出的插件保持原样。
       </p>
       <p v-for="(preference, id) in display.pluginConfig.plugins" :key="id" class="plugin-preference-preview">
@@ -108,14 +125,37 @@ const displayComponents = computed(
     </template>
     <p v-else>插件偏好：保留设备现有设置。</p>
     <p>
-      自动更新：{{ display.automaticUpdates == null ? '保留设备当前设置' : display.automaticUpdates ? '开启' : '关闭' }}
+      自动更新：{{
+        display.automaticUpdates == null ? '保留设备当前设置' : display.automaticUpdates ? '开启' : '关闭'
+      }}
     </p>
-    <p>全局提醒：{{ !display.reminderConfig ? '保留设备当前设置' : display.reminderConfig.enable === false ? '关闭' : '开启' }}</p>
-    <p v-if="display.schema_version === 2 || display.schema_version === 4 || display.schema_version === 5" class="form-hint">
+    <p>
+      全局提醒：{{
+        !display.reminderConfig
+          ? '保留设备当前设置'
+          : display.reminderConfig.enable === false
+            ? '关闭'
+            : '开启'
+      }}
+    </p>
+    <p v-if="display.reminderConfig?.audio">
+      内置提示音与语音 · 音量 {{ display.reminderConfig.audio.soundVolume }} /
+      {{ display.reminderConfig.audio.ttsVolume }} ·
+      {{ display.reminderConfig.audio.edgeEnabled ? 'Edge 在线语音' : '系统语音' }}
+    </p>
+    <p v-else>提示音与语音 · 保留设备本地设置</p>
+    <p
+      v-if="
+        display.schema_version === 2 || display.schema_version === 4 || (display.schema_version ?? 1) >= 5
+      "
+      class="form-hint"
+    >
       此配置需要客户端支持配置格式 v{{ display.schema_version }}。<template v-if="display.pluginConfig">
         插件仍需设备安装并完成本地授权。
       </template>
-      <template v-if="display.schema_version === 5 && display.automaticUpdates != null">设备还需支持自动更新设置。</template>
+      <template v-if="(display.schema_version ?? 1) >= 5 && display.automaticUpdates != null"
+        >设备还需支持自动更新设置。</template
+      >
     </p>
   </div>
 </template>

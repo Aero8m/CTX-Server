@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FlowNodes from './FlowNodes.vue'
+import { events, type FlowNode } from '../automation'
 import CourseList from './CourseList.vue'
 import type { DateOverride, NativeProfile, TimeLine } from '../wire'
 import {
@@ -54,7 +56,7 @@ const subjects = computed(() => profile.value.subjects ?? [])
 const timeLines = computed(() => profile.value.timeLines ?? [])
 const schedules = computed(() => profile.value.schedules ?? [])
 const overrides = computed(() => profile.value.dateOverrides ?? [])
-const reminderRules = computed(() => profile.value.reminderRules ?? [])
+const automationRules = computed(() => profile.value.automationRules ?? [])
 const subjectNames = computed(() => registeredSubjectNames(draft.value))
 const week = computed(() => schedules.value.find((item) => item.id === weekId.value))
 const day = computed(() => week.value?.daySchedules.find((item) => item.enableDay === weekday.value))
@@ -227,17 +229,99 @@ async function changeOverrideWeekday(override: DateOverride, value: number) {
   await selectReference(override, override.sourceWeekScheduleId, value)
 }
 
-function addRule() {
-  reminderRules.value.push(newReminderRule(draft.value))
+const selectedRule = ref(0)
+const activeRules = computed(() => automationRules.value.slice(selectedRule.value, selectedRule.value + 1))
+// Qt derives the legacy marker from the edited flow, never from an old draft.
+watch(
+  automationRules,
+  (rules) => {
+    for (const rule of rules) {
+      const f = rule.automation as FlowNode | undefined
+      if (!f) continue
+      const single = f.steps?.length === 1 ? f.steps[0] : undefined
+      if (f.event === 'schedule' && single?.type === 'notify' && !single.b && !single.c) {
+        f.legacy = true
+        rule.text = single.a ?? ''
+      } else if (f.legacy) {
+        delete f.legacy
+        rule.text = ''
+      }
+    }
+  },
+  { deep: true },
+)
+const original = ref('')
+function discardRule() {
+  automationRules.value[selectedRule.value] = JSON.parse(original.value)
   changed()
 }
-function removeRule(index: number) {
-  reminderRules.value.splice(index, 1)
+function changeTrigger(event: string) {
+  const rule = automationRules.value[selectedRule.value]
+  const steps = rule.automation ? flow(rule).steps : [{ type: 'notify', a: rule.text }]
+  rule.automation = { version: 1, event, steps }
+  rule.text = ''
+  changed()
+}
+watch(
+  [draft, selectedRule],
+  () => {
+    if (selectedRule.value >= automationRules.value.length) selectedRule.value = 0
+    original.value = JSON.stringify(automationRules.value[selectedRule.value] ?? null)
+  },
+  { immediate: true },
+)
+function flow(rule: { automation?: FlowNode }): FlowNode {
+  return rule.automation!
+}
+async function switchRule(i: number) {
+  const current = automationRules.value[selectedRule.value]
+  if (current && original.value !== JSON.stringify(current)) {
+    try {
+      await ElMessageBox.confirm('修改已保留在档案草稿中，保存档案后生效。继续切换？', '切换自动化', {
+        confirmButtonText: '保留并切换',
+        cancelButtonText: '继续编辑',
+      })
+    } catch {
+      return
+    }
+  }
+  selectedRule.value = i
+}
+function addRule(copy = false, quick = false) {
+  const rule = newReminderRule(draft.value)
+  if (copy) {
+    const source = automationRules.value[selectedRule.value]
+    Object.assign(rule, cloneJson(source), {
+      id: rule.id,
+      name: (source.name + ' 副本').slice(0, 100),
+      enabled: false,
+    })
+  } else if (!quick) {
+    rule.name = '新自动化'
+    rule.automation = { version: 1, event: 'schedule', steps: [{ type: 'notify', a: rule.text }] }
+    rule.text = ''
+  }
+  const rules = (profile.value.automationRules ??= [])
+  rules.push(rule)
+  selectedRule.value = rules.length - 1
+  original.value = JSON.stringify(rule)
+  changed()
+}
+async function removeRule(index: number) {
+  try {
+    await ElMessageBox.confirm('删除该规则？保存档案后生效。', '删除自动化')
+  } catch {
+    return
+  }
+  automationRules.value.splice(index, 1)
+  selectedRule.value = Math.max(0, index - 1)
+  original.value = JSON.stringify(automationRules.value[selectedRule.value] ?? null)
   changed()
 }
 function focusIssue(issue: ValidationIssue) {
   const section = sectionOfIssue(issue)
   tab.value = section
+  if (section === 'rules') selectedRule.value = Number(issue.path.split('.')[2]) || 0
   const weekMatch = /^profile\.schedules\.(\d+)/.exec(issue.path)
   if (weekMatch) {
     const targetWeek = schedules.value[Number(weekMatch[1])]
@@ -311,7 +395,7 @@ defineExpose({ focusIssue })
             >特殊安排 <b>{{ overrides.length }}</b></span
           >
           <span
-            >提醒规则 <b>{{ reminderRules.length }}</b></span
+            >自动化 <b>{{ automationRules.length }}</b></span
           >
         </div>
       </section>
@@ -553,132 +637,187 @@ defineExpose({ focusIssue })
       />
     </el-tab-pane>
 
-    <el-tab-pane v-if="sections.includes('rules')" label="提醒规则" name="rules">
+    <el-tab-pane v-if="sections.includes('rules')" label="自动化" name="rules">
       <div class="toolbar">
-        <el-button type="primary" data-testid="profile-add-rule" @click="addRule">添加提醒规则</el-button>
+        <el-button type="primary" data-testid="profile-add-rule" @click="addRule()">新增规则</el-button>
+        <el-button @click="addRule(false, true)">快速添加提醒</el-button>
       </div>
-      <TransitionGroup name="component-list" tag="div" class="component-list profile-rule-list">
-        <div
-          v-for="(rule, index) in reminderRules"
-          :key="rule.id || index"
-          class="panel client-card profile-reminder-card"
-        >
-          <div class="toolbar">
-            <el-switch v-model="rule.enabled" @change="changed" />
-            <el-input
-              v-model="rule.name"
-              maxlength="100"
-              placeholder="提醒名称"
-              style="max-width: 220px"
-              @change="changed"
-            />
-            <span class="grow"></span>
-            <el-button link type="danger" @click="removeRule(index)">删除</el-button>
-          </div>
-          <div v-if="messages(`profile.reminderRules.${index}.name`).length" class="profile-field-error">
-            {{ messages(`profile.reminderRules.${index}.name`).join('；') }}
-          </div>
-          <el-form label-position="top">
-            <div class="profile-rule-grid">
-              <el-form-item label="提醒文本">
-                <el-input
-                  v-model="rule.text"
-                  type="textarea"
-                  :rows="2"
-                  maxlength="1000"
-                  show-word-limit
-                  @change="changed"
-                />
-                <div
-                  v-if="messages(`profile.reminderRules.${index}.text`).length"
-                  class="profile-field-error"
-                >
-                  {{ messages(`profile.reminderRules.${index}.text`).join('；') }}
-                </div>
-              </el-form-item>
-              <el-form-item label="提醒星期">
-                <el-checkbox-group v-model="rule.weekdays" @change="changed">
-                  <el-checkbox v-for="number in 7" :key="number" :value="number">{{
-                    WEEKDAY_LABELS[number - 1]
-                  }}</el-checkbox>
-                </el-checkbox-group>
-                <div
-                  v-if="messages(`profile.reminderRules.${index}.weekdays`).length"
-                  class="profile-field-error"
-                >
-                  {{ messages(`profile.reminderRules.${index}.weekdays`).join('；') }}
-                </div>
-              </el-form-item>
-              <el-form-item label="课程条件">
-                <el-select v-model="rule.course" @change="changed">
-                  <el-option label="不限" :value="0" />
-                  <el-option label="指定科目" :value="1" />
-                  <el-option label="指定节次" :value="2" />
-                </el-select>
-              </el-form-item>
-              <el-form-item v-if="rule.course === 1" label="指定科目">
-                <el-select
-                  v-model="rule.subject"
-                  filterable
-                  clearable
-                  placeholder="选择已有科目"
-                  @change="changed"
-                >
-                  <el-option
-                    v-if="rule.subject && !subjectNames.includes(rule.subject)"
-                    :value="rule.subject"
-                    :label="`${rule.subject}（未登记）`"
-                    disabled
-                  />
-                  <el-option v-for="name in subjectNames" :key="name" :label="name" :value="name" />
-                </el-select>
-                <div
-                  v-if="messages(`profile.reminderRules.${index}.subject`).length"
-                  class="profile-field-error"
-                >
-                  {{ messages(`profile.reminderRules.${index}.subject`).join('；') }}
-                </div>
-              </el-form-item>
-              <el-form-item label="节次">
-                <el-input-number v-model="rule.period" :min="1" :max="999" @change="changed" />
-              </el-form-item>
-              <el-form-item label="提醒时机">
-                <el-select v-model="rule.timing" @change="changed">
-                  <el-option label="固定时间" :value="0" />
-                  <el-option label="上课时" :value="1" />
-                  <el-option label="下课时" :value="2" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="时间">
-                <el-time-picker
-                  v-model="rule.time"
-                  format="HH:mm"
-                  value-format="HH:mm:ss"
-                  :clearable="false"
-                  @change="changed"
-                />
-                <div
-                  v-if="messages(`profile.reminderRules.${index}.time`).length"
-                  class="profile-field-error"
-                >
-                  {{ messages(`profile.reminderRules.${index}.time`).join('；') }}
-                </div>
-              </el-form-item>
-              <el-form-item label="偏移分钟">
-                <el-input-number v-model="rule.offsetMinutes" :min="-1439" :max="1439" @change="changed" />
-              </el-form-item>
+      <div class="automation-layout" @input="changed" @change="changed">
+        <nav class="rule-nav" v-if="automationRules.length">
+          <el-button
+            v-for="(item, i) in automationRules"
+            :key="item.id"
+            :type="selectedRule === i ? 'primary' : 'default'"
+            plain
+            @click="switchRule(i)"
+            >{{ item.name || '未命名' }} · {{ item.enabled ? '启用' : '停用' }}</el-button
+          >
+        </nav>
+        <section style="min-width: 0">
+          <div
+            v-for="rule in activeRules"
+            :key="rule.id || selectedRule"
+            class="panel client-card profile-reminder-card"
+          >
+            <div class="toolbar">
+              <el-switch v-model="rule.enabled" @change="changed" />
+              <el-input
+                v-model="rule.name"
+                maxlength="100"
+                placeholder="规则名称"
+                style="max-width: 220px"
+                @change="changed"
+              />
+              <span class="grow"></span>
+              <el-button link @click="addRule(true)">复制</el-button>
+              <el-button link :disabled="original === JSON.stringify(rule)" @click="discardRule"
+                >放弃修改</el-button
+              >
+              <el-button link type="danger" @click="removeRule(selectedRule)">删除</el-button>
             </div>
-          </el-form>
-        </div>
-      </TransitionGroup>
-      <el-empty v-if="!reminderRules.length" class="panel" description="还没有提醒规则" :image-size="60" />
-      <p class="form-hint">
-        提醒规则跟随档案下发。固定时间提醒不能使用
-        <code>{科目}</code>
-        或
-        <code>{节次}</code>
-        占位符；指定科目提醒必须填写科目。
-      </p>
+            <div
+              v-if="messages(`profile.automationRules.${selectedRule}.name`).length"
+              class="profile-field-error"
+            >
+              {{ messages(`profile.automationRules.${selectedRule}.name`).join('；') }}
+            </div>
+            <el-form label-position="top">
+              <div class="profile-rule-grid">
+                <el-form-item v-if="rule.automation" label="当事件触发时">
+                  <el-select :model-value="flow(rule).event" @change="changeTrigger">
+                    <el-option
+                      v-if="flow(rule).event === 'plugin'"
+                      :label="'插件 · ' + flow(rule).plugin"
+                      value="plugin"
+                      disabled
+                    />
+                    <el-option v-for="(option, key) in events" :key="key" :label="option[0]" :value="key" />
+                  </el-select>
+                  <el-input
+                    v-if="events[flow(rule).event || '']?.[1]"
+                    v-model="flow(rule).a"
+                    :placeholder="events[flow(rule).event || ''][1]"
+                  />
+                  <small v-if="flow(rule).event === 'plugin'">保留设备插件的触发参数</small>
+                </el-form-item>
+                <el-form-item v-else label="提醒文本">
+                  <el-input
+                    v-model="rule.text"
+                    type="textarea"
+                    :rows="2"
+                    maxlength="1000"
+                    show-word-limit
+                    @change="changed"
+                  />
+                  <div
+                    v-if="messages(`profile.automationRules.${selectedRule}.text`).length"
+                    class="profile-field-error"
+                  >
+                    {{ messages(`profile.automationRules.${selectedRule}.text`).join('；') }}
+                  </div>
+                </el-form-item>
+                <el-form-item label="生效星期">
+                  <el-checkbox-group v-model="rule.weekdays" @change="changed">
+                    <el-checkbox v-for="number in 7" :key="number" :value="number">{{
+                      WEEKDAY_LABELS[number - 1]
+                    }}</el-checkbox>
+                  </el-checkbox-group>
+                  <div
+                    v-if="messages(`profile.automationRules.${selectedRule}.weekdays`).length"
+                    class="profile-field-error"
+                  >
+                    {{ messages(`profile.automationRules.${selectedRule}.weekdays`).join('；') }}
+                  </div>
+                </el-form-item>
+                <el-form-item label="课程条件">
+                  <el-select v-model="rule.course" @change="changed">
+                    <el-option label="不限" :value="0" />
+                    <el-option label="指定科目" :value="1" />
+                    <el-option label="指定节次" :value="2" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item v-if="rule.course === 1" label="指定科目">
+                  <el-select
+                    v-model="rule.subject"
+                    filterable
+                    clearable
+                    placeholder="选择已有科目"
+                    @change="changed"
+                  >
+                    <el-option
+                      v-if="rule.subject && !subjectNames.includes(rule.subject)"
+                      :value="rule.subject"
+                      :label="`${rule.subject}（未登记）`"
+                      disabled
+                    />
+                    <el-option v-for="name in subjectNames" :key="name" :label="name" :value="name" />
+                  </el-select>
+                  <div
+                    v-if="messages(`profile.automationRules.${selectedRule}.subject`).length"
+                    class="profile-field-error"
+                  >
+                    {{ messages(`profile.automationRules.${selectedRule}.subject`).join('；') }}
+                  </div>
+                </el-form-item>
+                <el-form-item v-if="rule.course === 2" label="节次">
+                  <el-input-number v-model="rule.period" :min="1" :max="999" @change="changed" />
+                </el-form-item>
+                <el-form-item v-if="!rule.automation || flow(rule).event === 'schedule'" label="提醒时机">
+                  <el-select v-model="rule.timing" @change="changed">
+                    <el-option label="固定时间" :value="0" />
+                    <el-option label="上课时" :value="1" />
+                    <el-option label="下课时" :value="2" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item
+                  v-if="
+                    rule.automation?.event === 'date' ||
+                    ((!rule.automation || rule.automation.event === 'schedule') && rule.timing === 0)
+                  "
+                  label="时间"
+                >
+                  <el-time-picker
+                    v-model="rule.time"
+                    format="HH:mm"
+                    value-format="HH:mm:ss"
+                    :clearable="false"
+                    @change="changed"
+                  />
+                  <div
+                    v-if="messages(`profile.automationRules.${selectedRule}.time`).length"
+                    class="profile-field-error"
+                  >
+                    {{ messages(`profile.automationRules.${selectedRule}.time`).join('；') }}
+                  </div>
+                </el-form-item>
+                <el-form-item
+                  v-if="(!rule.automation || rule.automation.event === 'schedule') && rule.timing !== 0"
+                  label="偏移分钟"
+                >
+                  <el-input-number v-model="rule.offsetMinutes" :min="-1439" :max="1439" @change="changed" />
+                </el-form-item>
+              </div>
+            </el-form>
+            <template v-if="rule.automation">
+              <h4>触发后执行</h4>
+              <p class="form-hint" v-pre>
+                按顺序执行。可用 {科目}、{节次}、{结果} 和 {变量名}。请只发布可信规则。
+              </p>
+              <FlowNodes :nodes="flow(rule).steps!" />
+            </template>
+            <el-button v-else @click="changeTrigger('schedule')">扩展为自动化</el-button>
+            <p class="form-hint">使用页面的保存按钮保存整个档案。发布时选择替换规则后，设备才会收到修改。</p>
+            <p
+              v-for="msg in messages(`profile.automationRules.${selectedRule}`)"
+              :key="msg"
+              class="profile-field-error"
+            >
+              {{ msg }}
+            </p>
+          </div>
+          <el-empty v-if="!automationRules.length" description="还没有自动化规则" :image-size="60" />
+        </section>
+      </div>
     </el-tab-pane>
 
     <el-tab-pane v-if="sections.includes('preview')" label="日期预览" name="preview">
@@ -709,5 +848,36 @@ defineExpose({ focusIssue })
 .profile-day-mark {
   margin-left: 2px;
   font-weight: 700;
+}
+</style>
+
+<style scoped>
+.automation-layout {
+  display: grid;
+  grid-template-columns: minmax(145px, 24%) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.rule-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 65vh;
+  overflow: auto;
+}
+.rule-nav .el-button {
+  margin: 0;
+  justify-content: flex-start;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .automation-layout {
+    grid-template-columns: 1fr;
+  }
+  .rule-nav {
+    max-height: 150px;
+  }
 }
 </style>

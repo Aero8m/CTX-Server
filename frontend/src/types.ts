@@ -38,11 +38,13 @@ export const operationActionLabels: Record<OperationView['action'], string> = {
   activate_cloud: '切换到云端档案',
   shutdown_system: '关闭 Windows',
   restart_system: '重启 Windows',
+  run_rule: '执行自动化',
   update_app: '远程更新',
   install_plugin: '远程安装插件',
 }
 const operationStatuses: Record<OperationView['status'], string> = {
   pending: '待同步',
+  running: '执行中',
   blocked: '暂时阻塞',
   applied: '已生效',
   conflict: '冲突',

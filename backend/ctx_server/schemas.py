@@ -5,11 +5,12 @@ import re
 import uuid
 from collections import Counter
 from datetime import date, datetime, time
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from .automation import validate_flow
 from .errors import APIError
 
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -130,7 +131,8 @@ class ReminderRule(Wire):
     id: Annotated[str, Field(min_length=1, max_length=128)]
     name: Name
     enabled: bool
-    text: Annotated[str, Field(min_length=1, max_length=1000)]
+    text: Text
+    automation: dict | SkipJsonSchema[None] = None
     weekdays: Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(min_length=1, max_length=7)]
     course: Annotated[int, Field(ge=0, le=2)]
     subject: Annotated[str, Field(max_length=100)]
@@ -139,7 +141,7 @@ class ReminderRule(Wire):
     time: str
     offsetMinutes: Annotated[int, Field(ge=-1439, le=1439)]
     _time = field_validator("time")(valid_time)
-    _text = field_validator("name", "text", "id")(nonblank)
+    _text = field_validator("name", "id")(nonblank)
 
     @model_validator(mode="after")
     def conditions(self):
@@ -147,6 +149,12 @@ class ReminderRule(Wire):
             raise ValueError("提醒星期重复")
         if self.course == 1 and not self.subject.strip():
             raise ValueError("指定科目提醒必须填写科目")
+        if "automation" in self.model_fields_set and self.automation is None:
+            raise ValueError("自动化配置不能为 null")
+        if self.automation is not None:
+            validate_flow(self.automation)
+            return self
+        nonblank(self.text)
         if self.timing == 0 and any(p in self.text for p in ("{科目}", "{节次}")):
             raise ValueError("固定时间提醒不能使用课程占位符")
         return self
@@ -160,16 +168,20 @@ class Profile(Wire):
     schedules: Annotated[list[WeekSchedule], Field(max_length=100)]
     activeWeekScheduleId: Annotated[str, Field(max_length=128)] = ""
     dateOverrides: Annotated[list[DateOverride], Field(max_length=1000)] = Field(default_factory=list)
-    reminderRules: Annotated[list[ReminderRule], Field(max_length=1000)] = Field(default_factory=list)
+    reminderRules: Annotated[list[ReminderRule], Field(max_length=1000)] | SkipJsonSchema[None] = None
+    automationRules: Annotated[list[ReminderRule], Field(max_length=1000)] | SkipJsonSchema[None] = None
     _date = field_validator("semesterStartDate")(valid_date)
     _name = field_validator("name")(nonblank)
 
     @model_validator(mode="after")
     def references(self):
+        fields = self.model_fields_set & {"reminderRules", "automationRules"}
+        if len(fields) > 1 or any(getattr(self, k) is None for k in fields):
+            raise ValueError("只能提供一个非空值规则字段")
         for values, label in [
             ([s.name.strip() for s in self.subjects], "科目名称"),
             ([s.id for s in self.schedules], "课表 ID"),
-            ([r.id for r in self.reminderRules], "提醒 ID"),
+            ([r.id for r in (self.automationRules or self.reminderRules or [])], "提醒 ID"),
             ([o.date for o in self.dateOverrides], "特殊安排日期"),
         ]:
             if len(set(values)) != len(values):
@@ -303,7 +315,29 @@ class PluginPreferences(Wire):
         return value
 
 
+class ReminderSound(Wire):
+    soundEnabled: bool = False
+    sound: Literal["bell", "soft", "double"] = "bell"
+    ttsEnabled: bool = False
+    ttsText: Text = ""
+
+
+class ReminderAudio(Wire):
+    soundVolume: Annotated[int, Field(ge=0, le=100)] = 80
+    ttsVolume: Annotated[int, Field(ge=0, le=100)] = 80
+    voice: Text = ""
+    edgeEnabled: bool = True
+    edgeVoice: Literal["zh-CN-XiaoxiaoNeural", "zh-CN-XiaoyiNeural", "zh-CN-YunxiNeural",
+                       "zh-CN-YunjianNeural", "zh-CN-YunyangNeural"] = "zh-CN-XiaoxiaoNeural"
+    rate: Annotated[float, Field(ge=-1, le=1)] = 0
+    pitch: Annotated[float, Field(ge=-1, le=1)] = 0
+    started: ReminderSound = Field(default_factory=ReminderSound)
+    ended: ReminderSound = Field(default_factory=ReminderSound)
+    soon: ReminderSound = Field(default_factory=ReminderSound)
+
+
 class ReminderConfig(Wire):
+    audio: ReminderAudio | SkipJsonSchema[None] = None
     enable: bool = True
     classStarted: bool = True
     classEnded: bool = True
@@ -317,7 +351,7 @@ class ReminderConfig(Wire):
 
 
 class DisplayConfig(Wire):
-    schema_version: Literal[1, 2, 4, 5] = 1
+    schema_version: Literal[1, 2, 4, 5, 6] = 1
     courseBarConfig: CourseBar
     appearanceConfig: Appearance = Field(default_factory=Appearance)
     desktopCountdownConfig: Countdown = Field(default_factory=Countdown)
@@ -332,15 +366,18 @@ class DisplayConfig(Wire):
     def version_sections(self):
         sections = {"windowInterceptionConfig", "pluginConfig"}
         if self.schema_version == 1 and sections & self.model_fields_set:
-            raise ValueError("窗口拦截与插件偏好需要 schema_version 2、4 或 5")
-        if self.schema_version != 5 and (
+            raise ValueError("窗口拦截与插件偏好需要 schema_version 2、4、5 或 6")
+        if self.reminderConfig and "audio" in self.reminderConfig.model_fields_set:
+            if self.schema_version != 6 or not self.reminderConfig.audio:
+                raise ValueError("声音配置需要 schema_version 6，且不能为 null")
+        if self.schema_version not in (5, 6) and (
             "reminderConfig" in self.model_fields_set
             or any(not item.typeId.startswith("builtin/") for item in self.courseBarConfig.components)
         ):
-            raise ValueError("全局提醒和插件组件需要 schema_version 5")
+            raise ValueError("全局提醒和插件组件需要 schema_version 5 或 6")
         if "automaticUpdates" in self.model_fields_set:
-            if self.schema_version not in (4, 5):
-                raise ValueError("自动更新设置需要 schema_version 4 或 5")
+            if self.schema_version not in (4, 5, 6):
+                raise ValueError("自动更新设置需要 schema_version 4、5 或 6")
         sections.update(("automaticUpdates", "reminderConfig"))
         if any(getattr(self, name) is None for name in sections & self.model_fields_set):
             raise ValueError("不管理的配置分区应省略，不能为 null")
@@ -366,14 +403,14 @@ class Named(Wire):
 
 Permission = Literal[
     "view_details", "view_telemetry", "view_calendar", "view_operations", "view_receipts",
-    "publish_profile", "publish_display", "rollback", "reschedule", "swap", "substitute",
+    "publish_profile", "publish_display", "publish_risky", "run_rule", "rollback", "reschedule", "swap", "substitute",
     "clear", "restore", "notify", "screen", "restart_app", "activate_cloud", "update_app",
     "install_plugin", "shutdown_system", "restart_system", "rename_device",
 ]
 
 
 class ShareEdit(Wire):
-    permissions: Annotated[list[Permission], Field(min_length=1, max_length=22)]
+    permissions: Annotated[list[Permission], Field(min_length=1, max_length=len(get_args(Permission)))]
 
     @field_validator("permissions")
     @classmethod
@@ -437,6 +474,7 @@ class ResourceRef(Wire):
 
 
 class ReleaseRequest(Wire):
+    rules_mode: Literal["preserve", "replace", "clear"] | None = None
     resources: Annotated[list[ResourceRef], Field(min_length=1, max_length=2)]
     device_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
     group_ids: Annotated[list[ID], Field(max_length=1000)] = Field(default_factory=list)
@@ -529,6 +567,14 @@ def normalize_content(kind, content):
                         used.add(new_id)
                         warnings.append("已为旧档案中缺失或重复的周课表 ID 生成稳定 ID")
         model = parse(NativeProfile, content)
+        output = model.model_dump(exclude_none=True)
+        data = output["profile"]
+        if "reminderRules" in data:
+            data["automationRules"] = data.pop("reminderRules")
+        for rule in data.get("automationRules", []):
+            rule.setdefault("automation", {"version": 1, "event": "schedule", "legacy": True,
+                                          "steps": [{"type": "notify", "a": rule["text"]}]})
+        return output, warnings
     else:
         model = parse(DisplayConfig, content)
     return model.model_dump(exclude_none=True), warnings

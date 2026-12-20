@@ -8,7 +8,7 @@ export type FieldOldPassword = string
 export type FieldNewPassword = string
 /**
  * @minItems 1
- * @maxItems 22
+ * @maxItems 24
  */
 export type FieldPermissions = [
   (
@@ -19,6 +19,8 @@ export type FieldPermissions = [
     | 'view_receipts'
     | 'publish_profile'
     | 'publish_display'
+    | 'publish_risky'
+    | 'run_rule'
     | 'rollback'
     | 'reschedule'
     | 'swap'
@@ -43,6 +45,8 @@ export type FieldPermissions = [
     | 'view_receipts'
     | 'publish_profile'
     | 'publish_display'
+    | 'publish_risky'
+    | 'run_rule'
     | 'rollback'
     | 'reschedule'
     | 'swap'
@@ -65,7 +69,7 @@ export type FieldDeviceId = string | null
 export type FieldGroupId = string | null
 /**
  * @minItems 1
- * @maxItems 22
+ * @maxItems 24
  */
 export type FieldPermissions1 = [
   (
@@ -76,6 +80,8 @@ export type FieldPermissions1 = [
     | 'view_receipts'
     | 'publish_profile'
     | 'publish_display'
+    | 'publish_risky'
+    | 'run_rule'
     | 'rollback'
     | 'reschedule'
     | 'swap'
@@ -100,6 +106,8 @@ export type FieldPermissions1 = [
     | 'view_receipts'
     | 'publish_profile'
     | 'publish_display'
+    | 'publish_risky'
+    | 'run_rule'
     | 'rollback'
     | 'reschedule'
     | 'swap'
@@ -133,6 +141,7 @@ export type FieldContent2 = {
 export type FieldArchived = boolean | null
 export type FieldId = string
 export type FieldRevision1 = number
+export type FieldRulesMode = ('preserve' | 'replace' | 'clear') | null
 /**
  * @minItems 1
  * @maxItems 2
@@ -192,16 +201,19 @@ export type FieldAction =
   | 'substitute'
   | 'restore'
   | 'notify'
+  | 'run_rule'
   | 'restart_app'
   | 'activate_cloud'
   | 'shutdown_system'
   | 'restart_system'
   | 'update_app'
   | 'install_plugin'
+export type FieldRuleId = string | null
 export type FieldSourceWeek = string
 export type FieldSourceWeekday = number | null
 export type FieldSubject = string
 export type FieldMessage = string
+export type FieldConfirmRisk = boolean
 export type FieldRequestId = string
 export type FieldPreviewToken = string
 export type FieldId1 = string
@@ -286,11 +298,20 @@ export type FieldOffsetminutes = number
  * @maxItems 1000
  */
 export type FieldReminderrules = ReminderRule[]
+/**
+ * @maxItems 1000
+ */
+export type FieldAutomationrules = ReminderRule[]
 export type FieldId4 = string
 export type FieldRunning = boolean
 export type FieldBuildNumber = number
 export type FieldAutomaticUpdates = boolean
 export type FieldInstanceId = string
+export type FieldRuleSession = string | null
+/**
+ * @maxItems 1000
+ */
+export type FieldRuleHashes = string[]
 export type FieldProfileId = string
 export type FieldTimezone = string
 export type FieldUtcOffset = number
@@ -310,7 +331,7 @@ export type FieldPowerControl = boolean
 export type FieldBootId = string | null
 export type FieldPluginInstallGrant = string | null
 export type FieldStatus =
-  'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'updating' | 'up_to_date'
+  'running' | 'blocked' | 'applied' | 'conflict' | 'expired' | 'failed' | 'accepted' | 'updating' | 'up_to_date'
 export type FieldReason1 = string
 export type FieldBootId1 = string | null
 export type FieldTargetBuild = number | null
@@ -344,6 +365,18 @@ export type FieldComponentspacing = number
  */
 export type FieldComponents = Component[]
 export type FieldEnabled2 = boolean
+export type FieldSoundvolume = number
+export type FieldTtsvolume = number
+export type FieldVoice = string
+export type FieldEdgeenabled = boolean
+export type FieldEdgevoice =
+  'zh-CN-XiaoxiaoNeural' | 'zh-CN-XiaoyiNeural' | 'zh-CN-YunxiNeural' | 'zh-CN-YunjianNeural' | 'zh-CN-YunyangNeural'
+export type FieldRate = number
+export type FieldPitch = number
+export type FieldSoundenabled = boolean
+export type FieldSound = 'bell' | 'soft' | 'double'
+export type FieldTtsenabled = boolean
+export type FieldTtstext = string
 export type FieldEnable2 = boolean
 export type FieldClassstarted = boolean
 export type FieldClassended = boolean
@@ -360,7 +393,7 @@ export type FieldEnabled3 = boolean
  * @maxItems 256
  */
 export type FieldRules = WindowInterceptionRule[]
-export type FieldSchemaVersion = 1 | 2 | 4 | 5
+export type FieldSchemaVersion = 1 | 2 | 4 | 5 | 6
 export type FieldAutomaticupdates = boolean
 export type FieldId5 = string
 export type FieldUsername2 = string
@@ -380,6 +413,8 @@ export type FieldPermissions2 = (
   | 'view_receipts'
   | 'publish_profile'
   | 'publish_display'
+  | 'publish_risky'
+  | 'run_rule'
   | 'rollback'
   | 'reschedule'
   | 'swap'
@@ -410,6 +445,8 @@ export type FieldPermissions3 = (
   | 'view_receipts'
   | 'publish_profile'
   | 'publish_display'
+  | 'publish_risky'
+  | 'run_rule'
   | 'rollback'
   | 'reschedule'
   | 'swap'
@@ -464,6 +501,8 @@ export type FieldPermissions4 = (
   | 'view_receipts'
   | 'publish_profile'
   | 'publish_display'
+  | 'publish_risky'
+  | 'run_rule'
   | 'rollback'
   | 'reschedule'
   | 'swap'
@@ -553,6 +592,9 @@ export type FieldId14 = string
 export type FieldName16 = string
 export type FieldKind10 = 'profile' | 'display_config'
 export type FieldSha2562 = string
+export type FieldRule = string
+export type FieldActions = string[]
+export type FieldRisks = RuleRisk[]
 export type FieldPreviewToken1 = string
 export type FieldDevices = PreviewDevice[]
 export type FieldVersions1 = PreviewVersion[]
@@ -611,6 +653,7 @@ export type FieldAction1 =
   | 'substitute'
   | 'restore'
   | 'notify'
+  | 'run_rule'
   | 'restart_app'
   | 'activate_cloud'
   | 'shutdown_system'
@@ -628,6 +671,7 @@ export type FieldStatus7 =
   | 'restarting'
   | 'updating'
   | 'up_to_date'
+  | 'running'
 export type FieldReason9 = string
 export type FieldDates = string[]
 export type FieldCreatedAt9 = string
@@ -641,6 +685,10 @@ export type FieldDownloadPath = string
 export type FieldPublishedAt = string
 export type FieldId18 = string
 export type FieldPackageVersion = string
+export type FieldId19 = string
+export type FieldName20 = string
+export type FieldRisks1 = string[]
+export type FieldRules1 = RuleInfo[]
 export type FieldReportedAt = string | null
 export type FieldOperations = OperationView[]
 export type FieldPowerAvailable = boolean
@@ -658,7 +706,7 @@ export type FieldWeekId1 = string
 export type FieldPreviewToken2 = string
 export type FieldProfileId1 = string
 export type FieldChanges = DateChange[]
-export type FieldId19 = string
+export type FieldId20 = string
 export type FieldAction2 =
   | 'reschedule'
   | 'clear'
@@ -666,6 +714,7 @@ export type FieldAction2 =
   | 'substitute'
   | 'restore'
   | 'notify'
+  | 'run_rule'
   | 'restart_app'
   | 'activate_cloud'
   | 'shutdown_system'
@@ -683,24 +732,27 @@ export type FieldStatus8 =
   | 'restarting'
   | 'updating'
   | 'up_to_date'
+  | 'running'
 export type FieldReason10 = string
 export type FieldDates1 = string[]
 export type FieldCreatedAt10 = string
 export type FieldUpdatedAt3 = string
 export type FieldTargetBuild2 = number | null
 export type FieldInstalledBuild1 = number | null
+export type FieldRuleHash = string | null
+export type FieldRuleSession1 = string | null
 export type FieldProfileId2 = string
 export type FieldChanges1 = DateChange[]
 export type FieldExpiresAt2 = string
 export type FieldScreenEnabled = boolean
-export type FieldId20 = string
+export type FieldId21 = string
 export type FieldMonitor1 = string
 export type FieldClosed = boolean
 export type FieldReason11 = string
-export type FieldId21 = string
+export type FieldId22 = string
 export type FieldMonitor2 = string
 export type FieldPluginId1 = string
-export type FieldName20 = string
+export type FieldName21 = string
 export type FieldVersion2 = string
 export type FieldReleaseVersion = string
 export type FieldAuthor = string
@@ -711,8 +763,8 @@ export type FieldItems1 = PluginMarketListing[]
 export type FieldTotal1 = number
 export type FieldPage1 = number
 export type FieldPageSize1 = number
-export type FieldId22 = string
-export type FieldName21 = string
+export type FieldId23 = string
+export type FieldName22 = string
 export type FieldPreviewText = string
 export type FieldVersion3 = string
 export type FieldSize1 = number
@@ -724,11 +776,11 @@ export type FieldSize2 = number
 export type FieldSha2565 = string
 export type FieldDownloadPath2 = string
 export type FieldPublishedAt2 = string
-export type FieldId23 = string
+export type FieldId24 = string
 export type FieldPackageVersion1 = string
 export type FieldCourseBarComponents = MarketComponent[] | null
 export type FieldPluginId2 = string
-export type FieldName22 = string
+export type FieldName23 = string
 export type FieldVersion5 = string
 export type FieldReleaseVersion1 = string
 export type FieldAuthor1 = string
@@ -739,13 +791,13 @@ export type FieldManifestVersion = 3
 export type FieldApiVersion = 2
 export type FieldVersions2 = PluginMarketDownload[]
 export type FieldReleases = PluginMarketReleaseDownload[]
-export type FieldId24 = string
+export type FieldId25 = string
 export type FieldRepository1 = string
 export type FieldTag = string
 export type FieldAsset = string
 export type FieldPluginId3 = string
 export type FieldVersion6 = string
-export type FieldName23 = string
+export type FieldName24 = string
 export type FieldIcon2 = string | null
 export type FieldIconPath2 = string | null
 export type FieldStatus9 = 'approved' | 'withdrawn'
@@ -809,7 +861,9 @@ export interface WireContracts {
   CourseBar?: CourseBar
   PluginPreference?: PluginPreference
   PluginPreferences?: PluginPreferences
+  ReminderAudio?: ReminderAudio
   ReminderConfig?: ReminderConfig
+  ReminderSound?: ReminderSound
   WindowInterception?: WindowInterception
   WindowInterceptionRule?: WindowInterceptionRule
   DisplayConfig?: DisplayConfig
@@ -829,6 +883,7 @@ export interface WireContracts {
   ExcludedDevice?: ExcludedDevice
   PreviewDevice?: PreviewDevice
   PreviewVersion?: PreviewVersion
+  RuleRisk?: RuleRisk
   PreviewView?: PreviewView
   LoginView?: LoginView
   ResourceSaveView?: ResourceSaveView
@@ -845,6 +900,7 @@ export interface WireContracts {
   Paged?: Paged
   OperationView?: OperationView
   PluginInstallPackage?: PluginInstallPackage
+  RuleInfo?: RuleInfo
   DeviceOperationsView?: DeviceOperationsView
   CalendarDay?: CalendarDay
   DateChange?: DateChange
@@ -919,6 +975,7 @@ export interface ResourceRef {
   revision: FieldRevision1
 }
 export interface ReleaseRequest {
+  rules_mode?: FieldRulesMode
   resources: FieldResources
   device_ids?: FieldDeviceIds
   group_ids?: FieldGroupIds
@@ -973,6 +1030,7 @@ export interface PluginInstall {
 }
 export interface OperationRequest {
   action: FieldAction
+  rule_id?: FieldRuleId
   first?: DatePoint | null
   second?: DatePoint | null
   source_week?: FieldSourceWeek
@@ -982,6 +1040,7 @@ export interface OperationRequest {
   plugin?: PluginInstall | null
 }
 export interface SaveOperation {
+  confirm_risk?: FieldConfirmRisk
   request_id: FieldRequestId
   preview_token: FieldPreviewToken
   operation: OperationRequest
@@ -1026,6 +1085,7 @@ export interface Profile {
   activeWeekScheduleId?: FieldActiveweekscheduleid
   dateOverrides?: FieldDateoverrides
   reminderRules?: FieldReminderrules
+  automationRules?: FieldAutomationrules
 }
 export interface Subject {
   name: FieldName8
@@ -1051,6 +1111,7 @@ export interface ReminderRule {
   name: FieldName11
   enabled: FieldEnabled
   text: FieldText
+  automation?: FieldAutomation
   weekdays: FieldWeekdays
   course: FieldCourse
   subject: FieldSubject2
@@ -1058,6 +1119,9 @@ export interface ReminderRule {
   timing: FieldTiming
   time: FieldTime
   offsetMinutes: FieldOffsetminutes
+}
+export interface FieldAutomation {
+  [k: string]: unknown
 }
 export interface PluginState {
   id: FieldId4
@@ -1069,6 +1133,8 @@ export interface SoftwareUpdateTelemetry {
   instance_id: FieldInstanceId
 }
 export interface Telemetry {
+  rule_session?: FieldRuleSession
+  rule_hashes?: FieldRuleHashes
   build?: BuildInfo
   profile_id?: FieldProfileId
   calendar?: NativeProfile | null
@@ -1148,7 +1214,26 @@ export interface PluginPreferences {
 export interface FieldPlugins1 {
   [k: string]: PluginPreference
 }
+export interface ReminderAudio {
+  soundVolume?: FieldSoundvolume
+  ttsVolume?: FieldTtsvolume
+  voice?: FieldVoice
+  edgeEnabled?: FieldEdgeenabled
+  edgeVoice?: FieldEdgevoice
+  rate?: FieldRate
+  pitch?: FieldPitch
+  started?: ReminderSound
+  ended?: ReminderSound
+  soon?: ReminderSound
+}
+export interface ReminderSound {
+  soundEnabled?: FieldSoundenabled
+  sound?: FieldSound
+  ttsEnabled?: FieldTtsenabled
+  ttsText?: FieldTtstext
+}
 export interface ReminderConfig {
+  audio?: ReminderAudio1
   enable?: FieldEnable2
   classStarted?: FieldClassstarted
   classEnded?: FieldClassended
@@ -1157,6 +1242,18 @@ export interface ReminderConfig {
   startedText?: FieldStartedtext
   endedText?: FieldEndedtext
   soonText?: FieldSoontext
+}
+export interface ReminderAudio1 {
+  soundVolume?: FieldSoundvolume
+  ttsVolume?: FieldTtsvolume
+  voice?: FieldVoice
+  edgeEnabled?: FieldEdgeenabled
+  edgeVoice?: FieldEdgevoice
+  rate?: FieldRate
+  pitch?: FieldPitch
+  started?: ReminderSound
+  ended?: ReminderSound
+  soon?: ReminderSound
 }
 export interface WindowInterception {
   rules: FieldRules
@@ -1178,6 +1275,7 @@ export interface DisplayConfig {
   reminderConfig?: ReminderConfig1
 }
 export interface ReminderConfig1 {
+  audio?: ReminderAudio1
   enable?: FieldEnable2
   classStarted?: FieldClassstarted
   classEnded?: FieldClassended
@@ -1347,7 +1445,12 @@ export interface PreviewVersion {
 export interface FieldContent4 {
   [k: string]: unknown
 }
+export interface RuleRisk {
+  rule: FieldRule
+  actions: FieldActions
+}
 export interface PreviewView {
+  risks?: FieldRisks
   preview_token: FieldPreviewToken1
   devices: FieldDevices
   versions: FieldVersions1
@@ -1444,7 +1547,13 @@ export interface PluginInstallPackage {
   id: FieldId18
   package_version: FieldPackageVersion
 }
+export interface RuleInfo {
+  id: FieldId19
+  name: FieldName20
+  risks: FieldRisks1
+}
 export interface DeviceOperationsView {
+  rules?: FieldRules1
   telemetry: Telemetry | null
   reported_at: FieldReportedAt
   operations: FieldOperations
@@ -1468,12 +1577,13 @@ export interface DateChange {
   after: CalendarDay
 }
 export interface OperationPreview {
+  rule?: RuleInfo | null
   preview_token: FieldPreviewToken2
   profile_id: FieldProfileId1
   changes: FieldChanges
 }
 export interface DeviceTask {
-  id: FieldId19
+  id: FieldId20
   action: FieldAction2
   status: FieldStatus8
   reason: FieldReason10
@@ -1484,6 +1594,8 @@ export interface DeviceTask {
   installed_build?: FieldInstalledBuild1
   plugin?: PluginInstall | null
   plugin_package?: PluginInstallPackage | null
+  rule_hash?: FieldRuleHash
+  rule_session?: FieldRuleSession1
   operation: OperationRequest
   profile_id: FieldProfileId2
   changes: FieldChanges1
@@ -1494,13 +1606,13 @@ export interface TaskPollView {
   screen_enabled?: FieldScreenEnabled
 }
 export interface ScreenView {
-  id: FieldId20
+  id: FieldId21
   monitor: FieldMonitor1
   closed: FieldClosed
   reason: FieldReason11
 }
 export interface ScreenTarget {
-  id: FieldId21
+  id: FieldId22
   monitor: FieldMonitor2
 }
 export interface ScreenPollView {
@@ -1508,7 +1620,7 @@ export interface ScreenPollView {
 }
 export interface PluginMarketListing {
   plugin_id: FieldPluginId1
-  name: FieldName20
+  name: FieldName21
   version: FieldVersion2
   release_version: FieldReleaseVersion
   author: FieldAuthor
@@ -1523,8 +1635,8 @@ export interface PluginMarketCatalogView {
   page_size: FieldPageSize1
 }
 export interface MarketComponent {
-  id: FieldId22
-  name: FieldName21
+  id: FieldId23
+  name: FieldName22
   preview_text: FieldPreviewText
 }
 export interface PluginMarketDownload {
@@ -1540,13 +1652,13 @@ export interface PluginMarketReleaseDownload {
   sha256: FieldSha2565
   download_path: FieldDownloadPath2
   published_at: FieldPublishedAt2
-  id: FieldId23
+  id: FieldId24
   package_version: FieldPackageVersion1
   course_bar_components?: FieldCourseBarComponents
 }
 export interface PluginMarketDetail {
   plugin_id: FieldPluginId2
-  name: FieldName22
+  name: FieldName23
   version: FieldVersion5
   release_version: FieldReleaseVersion1
   author: FieldAuthor1
@@ -1563,13 +1675,13 @@ export interface FieldPermissions5 {
   [k: string]: unknown
 }
 export interface PluginMarketSubmissionView {
-  id: FieldId24
+  id: FieldId25
   repository: FieldRepository1
   tag: FieldTag
   asset: FieldAsset
   plugin_id: FieldPluginId3
   version: FieldVersion6
-  name: FieldName23
+  name: FieldName24
   icon?: FieldIcon2
   icon_path?: FieldIconPath2
   status: FieldStatus9

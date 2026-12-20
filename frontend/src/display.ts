@@ -1,6 +1,6 @@
 import type { DisplayConfig, Component, ReminderConfig } from './wire'
 
-export function defaultReminder(): Required<ReminderConfig> {
+export function defaultReminder(): Required<Omit<ReminderConfig, 'audio'>> {
   return {
     enable: true,
     classStarted: true,
@@ -19,10 +19,15 @@ export function isPluginComponent(typeId: string) {
 
 export function validPluginComponent(typeId: string) {
   const [plugin, component, extra] = typeId.split('/')
-  return extra === undefined && !!plugin && !!component && plugin.length <= 128 &&
+  return (
+    extra === undefined &&
+    !!plugin &&
+    !!component &&
+    plugin.length <= 128 &&
     /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(plugin) &&
     !plugin.split('.').some((part) => /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(part)) &&
     /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(component)
+  )
 }
 
 export const componentLabels: Record<string, string> = {
@@ -67,7 +72,12 @@ export function defaultDisplay(): DisplayConfig {
   }
 }
 export function displayFormat(config: DisplayConfig): NonNullable<DisplayConfig['schema_version']> {
-  if (config.reminderConfig || config.courseBarConfig.components.some((item) => isPluginComponent(item.typeId))) return 5
+  if (config.reminderConfig?.audio) return 6
+  if (
+    config.reminderConfig ||
+    config.courseBarConfig.components.some((item) => isPluginComponent(item.typeId))
+  )
+    return 5
   if (config.automaticUpdates != null) return 4
   return config.windowInterceptionConfig || config.pluginConfig ? 2 : 1
 }
@@ -83,7 +93,7 @@ export function prepareDisplay(value?: unknown): DisplayConfig {
   const requiredVersion = displayFormat(content)
   return {
     ...content,
-    schema_version: version === 5 ? requiredVersion : version > requiredVersion ? version : requiredVersion,
+    schema_version: version >= 5 ? requiredVersion : version > requiredVersion ? version : requiredVersion,
     courseBarConfig: {
       ...defaults.courseBarConfig,
       ...content.courseBarConfig,

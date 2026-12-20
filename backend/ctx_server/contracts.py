@@ -217,6 +217,11 @@ def build_openapi():
                 {"name": name, "in": "header", "required": True, "schema": {"type": "string"}}
                 for name in ("Idempotency-Key", "X-Preview-Token")
             )
+            parameters.append({
+                "name": "X-Confirm-Risk", "in": "header", "required": False,
+                "description": "预览含高风险自动化时必须二次确认并传入 yes",
+                "schema": {"type": "string", "enum": ["yes", "no"]},
+            })
         if method == "get" and path in (
             "/devices", "/groups", "/shares", "/resources", "/releases", "/pairing-codes",
             market.PREFIX + "/catalog", market.PREFIX + "/submissions",

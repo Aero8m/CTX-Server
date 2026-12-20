@@ -189,6 +189,7 @@
             "substitute",
             "restore",
             "notify",
+            "run_rule",
             "restart_app",
             "activate_cloud",
             "shutdown_system",
@@ -210,7 +211,8 @@
             "accepted",
             "restarting",
             "updating",
-            "up_to_date"
+            "up_to_date",
+            "running"
           ],
           "title": "Status",
           "type": "string"
@@ -444,11 +446,21 @@
           "type": "array"
         },
         "reminderRules": {
+          "default": null,
           "items": {
             "$ref": "#/$defs/ReminderRule"
           },
           "maxItems": 1000,
           "title": "Reminderrules",
+          "type": "array"
+        },
+        "automationRules": {
+          "default": null,
+          "items": {
+            "$ref": "#/$defs/ReminderRule"
+          },
+          "maxItems": 1000,
+          "title": "Automationrules",
           "type": "array"
         }
       },
@@ -482,9 +494,14 @@
         },
         "text": {
           "maxLength": 1000,
-          "minLength": 1,
           "title": "Text",
           "type": "string"
+        },
+        "automation": {
+          "additionalProperties": true,
+          "default": null,
+          "title": "Automation",
+          "type": "object"
         },
         "weekdays": {
           "items": {
@@ -547,6 +564,35 @@
       "title": "ReminderRule",
       "type": "object"
     },
+    "RuleInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Risks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "risks"
+      ],
+      "title": "RuleInfo",
+      "type": "object"
+    },
     "SoftwareUpdateTelemetry": {
       "additionalProperties": false,
       "properties": {
@@ -605,6 +651,28 @@
     "Telemetry": {
       "additionalProperties": false,
       "properties": {
+        "rule_session": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Session"
+        },
+        "rule_hashes": {
+          "items": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Rule Hashes",
+          "type": "array"
+        },
         "build": {
           "$ref": "#/$defs/BuildInfo"
         },
@@ -809,6 +877,13 @@
   },
   "additionalProperties": false,
   "properties": {
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/RuleInfo"
+      },
+      "title": "Rules",
+      "type": "array"
+    },
     "telemetry": {
       "anyOf": [
         {

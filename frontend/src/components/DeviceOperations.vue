@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { riskLabels } from '../automation'
 import { computed, ref, watch } from 'vue'
 import { Calendar, Camera, Download, Grid, Operation, SwitchButton } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ refresh: [] }>()
 const panelTitles = {
+  automation: '执行自动化',
   schedule: '临时调课',
   remote: '远程操作',
   screen: '设备截屏',
@@ -62,6 +64,7 @@ const pluginSelection = ref<MarketSelection>()
 const firstDay = ref<DatePreviewView>()
 const secondDay = ref<DatePreviewView>()
 const preview = ref<OperationPreview>()
+const confirmRisk = ref(false)
 const request = ref<OperationRequest>()
 const requestId = ref('')
 const busy = ref(false)
@@ -164,6 +167,7 @@ async function prepare(operation: OperationRequest) {
   resetPreview()
   try {
     request.value = operation
+    confirmRisk.value = false
     preview.value = await post<OperationPreview>(`${path.value}/operations/preview`, operation)
     requestId.value = crypto.randomUUID().replaceAll('-', '')
   } catch (reason) {
@@ -193,6 +197,7 @@ async function submit() {
     await post(`${path.value}/operations`, {
       request_id: requestId.value,
       preview_token: preview.value.preview_token,
+      confirm_risk: confirmRisk.value,
       operation: request.value,
     })
     panelOpen.value = false
@@ -226,6 +231,9 @@ async function submit() {
     {{ panelTitles.remote }}
   </el-button>
   <template v-if="!revoked">
+    <el-button v-if="can('run_rule')" @click="openPanel('automation')" :disabled="!online"
+      >执行自动化</el-button
+    >
     <el-button v-if="can('screen')" :icon="Camera" aria-haspopup="dialog" @click="openPanel('screen')">
       {{ panelTitles.screen }}
     </el-button>
@@ -261,6 +269,13 @@ async function submit() {
   >
     <el-alert v-if="error" :title="error" type="error" :closable="false" role="alert" />
     <template v-if="preview && request && !revoked">
+      <template v-if="preview.rule">
+        <h3>{{ preview.rule.name }}</h3>
+        <p>仅在当前设备执行一次，操作会立即生效。</p>
+        <el-checkbox v-if="preview.rule.risks.length" v-model="confirmRisk">
+          已确认高风险动作 {{ riskLabels(preview.rule.risks) }}
+        </el-checkbox>
+      </template>
       <p v-if="request.action === 'notify'" class="notice-message">{{ request.message }}</p>
       <p v-if="request.action === 'update_app'">
         设备会从 Autobuild 检查更新。有新版本时会下载、校验并尝试安装，安装后重启应用。Windows
@@ -278,6 +293,20 @@ async function submit() {
             '当天无课程'
           }}
         </p>
+      </div>
+    </template>
+    <template v-else-if="panel === 'automation' && !revoked">
+      <p class="form-hint">仅显示当前云端档案中已启用且与发布版本一致的规则。</p>
+      <el-empty v-if="!data.rules?.length" description="暂无可执行规则，请确认设备已同步并启用云端档案" />
+      <div v-for="rule in data.rules" :key="rule.id" class="client-setting-row">
+        <span
+          >{{ rule.name }} <small v-if="rule.risks.length">高风险 · {{ riskLabels(rule.risks) }}</small></span
+        >
+        <el-button
+          :disabled="busy || !online || (!!rule.risks.length && !can('publish_risky'))"
+          @click="prepare({ action: 'run_rule', rule_id: rule.id })"
+          >预览执行</el-button
+        >
       </div>
     </template>
     <template v-else-if="panel === 'plugin' && !revoked">
@@ -466,7 +495,12 @@ async function submit() {
 
     <template v-if="preview && request && !revoked" #footer>
       <el-button :disabled="busy" @click="resetPreview">返回</el-button>
-      <el-button type="primary" :loading="busy" @click="submit">
+      <el-button
+        type="primary"
+        :loading="busy"
+        :disabled="!!preview.rule?.risks.length && !confirmRisk"
+        @click="submit"
+      >
         {{ preview.changes.length ? '保存到设备' : '提交操作' }}
       </el-button>
     </template>

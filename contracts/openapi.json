@@ -2415,6 +2415,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Confirm-Risk",
+            "in": "header",
+            "required": false,
+            "description": "预览含高风险自动化时必须二次确认并传入 yes",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -2706,6 +2719,19 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Confirm-Risk",
+            "in": "header",
+            "required": false,
+            "description": "预览含高风险自动化时必须二次确认并传入 yes",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
             }
           }
         ],
@@ -4494,6 +4520,8 @@
                 "view_receipts",
                 "publish_profile",
                 "publish_display",
+                "publish_risky",
+                "run_rule",
                 "rollback",
                 "reschedule",
                 "swap",
@@ -4512,7 +4540,7 @@
               ],
               "type": "string"
             },
-            "maxItems": 22,
+            "maxItems": 24,
             "minItems": 1,
             "title": "Permissions",
             "type": "array"
@@ -4569,6 +4597,8 @@
                 "view_receipts",
                 "publish_profile",
                 "publish_display",
+                "publish_risky",
+                "run_rule",
                 "rollback",
                 "reschedule",
                 "swap",
@@ -4587,7 +4617,7 @@
               ],
               "type": "string"
             },
-            "maxItems": 22,
+            "maxItems": 24,
             "minItems": 1,
             "title": "Permissions",
             "type": "array"
@@ -4813,6 +4843,23 @@
       "ReleaseRequest": {
         "additionalProperties": false,
         "properties": {
+          "rules_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "preserve",
+                  "replace",
+                  "clear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rules Mode"
+          },
           "resources": {
             "items": {
               "$ref": "#/components/schemas/ResourceRef"
@@ -5142,6 +5189,7 @@
               "substitute",
               "restore",
               "notify",
+              "run_rule",
               "restart_app",
               "activate_cloud",
               "shutdown_system",
@@ -5151,6 +5199,20 @@
             ],
             "title": "Action",
             "type": "string"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule Id"
           },
           "first": {
             "anyOf": [
@@ -5227,6 +5289,11 @@
       "SaveOperation": {
         "additionalProperties": false,
         "properties": {
+          "confirm_risk": {
+            "default": false,
+            "title": "Confirm Risk",
+            "type": "boolean"
+          },
           "request_id": {
             "pattern": "^[a-f0-9]{32}$",
             "title": "Request Id",
@@ -5504,11 +5571,21 @@
             "type": "array"
           },
           "reminderRules": {
+            "default": null,
             "items": {
               "$ref": "#/components/schemas/ReminderRule"
             },
             "maxItems": 1000,
             "title": "Reminderrules",
+            "type": "array"
+          },
+          "automationRules": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/ReminderRule"
+            },
+            "maxItems": 1000,
+            "title": "Automationrules",
             "type": "array"
           }
         },
@@ -5542,9 +5619,14 @@
           },
           "text": {
             "maxLength": 1000,
-            "minLength": 1,
             "title": "Text",
             "type": "string"
+          },
+          "automation": {
+            "additionalProperties": true,
+            "default": null,
+            "title": "Automation",
+            "type": "object"
           },
           "weekdays": {
             "items": {
@@ -5751,6 +5833,28 @@
       "Telemetry": {
         "additionalProperties": false,
         "properties": {
+          "rule_session": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule Session"
+          },
+          "rule_hashes": {
+            "items": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Rule Hashes",
+            "type": "array"
+          },
           "build": {
             "$ref": "#/components/schemas/BuildInfo"
           },
@@ -5871,6 +5975,7 @@
         "properties": {
           "status": {
             "enum": [
+              "running",
               "blocked",
               "applied",
               "conflict",
@@ -6240,9 +6345,81 @@
         "title": "PluginPreferences",
         "type": "object"
       },
+      "ReminderAudio": {
+        "additionalProperties": false,
+        "properties": {
+          "soundVolume": {
+            "default": 80,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Soundvolume",
+            "type": "integer"
+          },
+          "ttsVolume": {
+            "default": 80,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Ttsvolume",
+            "type": "integer"
+          },
+          "voice": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Voice",
+            "type": "string"
+          },
+          "edgeEnabled": {
+            "default": true,
+            "title": "Edgeenabled",
+            "type": "boolean"
+          },
+          "edgeVoice": {
+            "default": "zh-CN-XiaoxiaoNeural",
+            "enum": [
+              "zh-CN-XiaoxiaoNeural",
+              "zh-CN-XiaoyiNeural",
+              "zh-CN-YunxiNeural",
+              "zh-CN-YunjianNeural",
+              "zh-CN-YunyangNeural"
+            ],
+            "title": "Edgevoice",
+            "type": "string"
+          },
+          "rate": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": -1,
+            "title": "Rate",
+            "type": "number"
+          },
+          "pitch": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": -1,
+            "title": "Pitch",
+            "type": "number"
+          },
+          "started": {
+            "$ref": "#/components/schemas/ReminderSound"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/ReminderSound"
+          },
+          "soon": {
+            "$ref": "#/components/schemas/ReminderSound"
+          }
+        },
+        "title": "ReminderAudio",
+        "type": "object"
+      },
       "ReminderConfig": {
         "additionalProperties": false,
         "properties": {
+          "audio": {
+            "$ref": "#/components/schemas/ReminderAudio",
+            "default": null,
+            "title": "Audio"
+          },
           "enable": {
             "default": true,
             "title": "Enable",
@@ -6287,6 +6464,39 @@
           }
         },
         "title": "ReminderConfig",
+        "type": "object"
+      },
+      "ReminderSound": {
+        "additionalProperties": false,
+        "properties": {
+          "soundEnabled": {
+            "default": false,
+            "title": "Soundenabled",
+            "type": "boolean"
+          },
+          "sound": {
+            "default": "bell",
+            "enum": [
+              "bell",
+              "soft",
+              "double"
+            ],
+            "title": "Sound",
+            "type": "string"
+          },
+          "ttsEnabled": {
+            "default": false,
+            "title": "Ttsenabled",
+            "type": "boolean"
+          },
+          "ttsText": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Ttstext",
+            "type": "string"
+          }
+        },
+        "title": "ReminderSound",
         "type": "object"
       },
       "WindowInterception": {
@@ -6350,7 +6560,8 @@
               1,
               2,
               4,
-              5
+              5,
+              6
             ],
             "title": "Schema Version",
             "type": "integer"
@@ -6481,6 +6692,8 @@
                 "view_receipts",
                 "publish_profile",
                 "publish_display",
+                "publish_risky",
+                "run_rule",
                 "rollback",
                 "reschedule",
                 "swap",
@@ -6567,6 +6780,8 @@
                 "view_receipts",
                 "publish_profile",
                 "publish_display",
+                "publish_risky",
+                "run_rule",
                 "rollback",
                 "reschedule",
                 "swap",
@@ -6836,6 +7051,8 @@
                 "view_receipts",
                 "publish_profile",
                 "publish_display",
+                "publish_risky",
+                "run_rule",
                 "rollback",
                 "reschedule",
                 "swap",
@@ -7472,9 +7689,39 @@
         "title": "PreviewVersion",
         "type": "object"
       },
+      "RuleRisk": {
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule",
+          "actions"
+        ],
+        "title": "RuleRisk",
+        "type": "object"
+      },
       "PreviewView": {
         "additionalProperties": false,
         "properties": {
+          "risks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RuleRisk"
+            },
+            "title": "Risks",
+            "type": "array"
+          },
           "preview_token": {
             "title": "Preview Token",
             "type": "string"
@@ -7946,6 +8193,7 @@
               "substitute",
               "restore",
               "notify",
+              "run_rule",
               "restart_app",
               "activate_cloud",
               "shutdown_system",
@@ -7967,7 +8215,8 @@
               "accepted",
               "restarting",
               "updating",
-              "up_to_date"
+              "up_to_date",
+              "running"
             ],
             "title": "Status",
             "type": "string"
@@ -8099,9 +8348,45 @@
         "title": "PluginInstallPackage",
         "type": "object"
       },
+      "RuleInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "risks"
+        ],
+        "title": "RuleInfo",
+        "type": "object"
+      },
       "DeviceOperationsView": {
         "additionalProperties": false,
         "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleInfo"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
           "telemetry": {
             "anyOf": [
               {
@@ -8234,6 +8519,17 @@
       "OperationPreview": {
         "additionalProperties": false,
         "properties": {
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "preview_token": {
             "title": "Preview Token",
             "type": "string"
@@ -8273,6 +8569,7 @@
               "substitute",
               "restore",
               "notify",
+              "run_rule",
               "restart_app",
               "activate_cloud",
               "shutdown_system",
@@ -8294,7 +8591,8 @@
               "accepted",
               "restarting",
               "updating",
-              "up_to_date"
+              "up_to_date",
+              "running"
             ],
             "title": "Status",
             "type": "string"
@@ -8367,6 +8665,31 @@
               }
             ],
             "default": null
+          },
+          "rule_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule Hash"
+          },
+          "rule_session": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rule Session"
           },
           "operation": {
             "$ref": "#/components/schemas/OperationRequest"

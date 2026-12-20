@@ -1,5 +1,7 @@
 """Device telemetry, direct timetable edits and the durable operation queue."""
 
+import hashlib
+import json
 import secrets
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, Literal
@@ -9,10 +11,19 @@ from flask import g
 from pydantic import Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select, update
 
-from . import plugin_market, sharing
+from . import automation, plugin_market, sharing
 from .errors import APIError
 from .extensions import db
-from .models import DeviceOperation, DeviceTelemetry, iso, now
+from .models import (
+    Assignment,
+    DeviceChannel,
+    DeviceOperation,
+    DeviceTelemetry,
+    PublishedVersion,
+    Receipt,
+    iso,
+    now,
+)
 from .schemas import (
     ID,
     Course,
@@ -36,6 +47,7 @@ Action = Literal[
     "substitute",
     "restore",
     "notify",
+    "run_rule",
     "restart_app",
     "activate_cloud",
     "shutdown_system",
@@ -45,7 +57,7 @@ Action = Literal[
 ]
 Status = Literal[
     "pending", "blocked", "applied", "conflict", "expired", "failed", "accepted", "restarting",
-    "updating", "up_to_date",
+    "updating", "up_to_date", "running",
 ]
 PENDING = ("pending", "blocked")
 ACTIVE_UPDATE = ("pending", "updating")
@@ -77,7 +89,15 @@ class SoftwareUpdateTelemetry(Wire):
     instance_id: ID
 
 
+class RuleInfo(Wire):
+    id: Annotated[str, Field(min_length=1, max_length=128)]
+    name: str
+    risks: list[str]
+
+
 class Telemetry(Wire):
+    rule_session: ID | None = None
+    rule_hashes: Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]], Field(max_length=1000)] = Field(default_factory=list)
     build: BuildInfo = Field(default_factory=BuildInfo)
     profile_id: Annotated[str, Field(max_length=128)] = ""
     calendar: NativeProfile | None = None
@@ -128,6 +148,7 @@ class PluginInstallPackage(plugin_market.PluginMarketDownload):
 
 class OperationRequest(Wire):
     action: Action
+    rule_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
     first: DatePoint | None = None
     second: DatePoint | None = None
     source_week: WeekId = ""
@@ -138,6 +159,8 @@ class OperationRequest(Wire):
 
     @model_validator(mode="after")
     def check_args(self):
+        if (self.action == "run_rule") != bool(self.rule_id):
+            raise ValueError("手动执行需要选择一条已发布规则")
         if (self.action == "install_plugin") != (self.plugin is not None):
             raise ValueError("安装插件操作需要选择插件市场发布版本")
         if self.action in SCHEDULE_ACTIONS and self.first is None:
@@ -155,17 +178,18 @@ class OperationRequest(Wire):
         return self
 
     def wire_payload(self):
-        return self.model_dump(exclude={"plugin"} if self.plugin is None else None)
+        return self.model_dump(exclude={k for k in ("plugin", "rule_id") if getattr(self, k) is None})
 
 
 class SaveOperation(Wire):
+    confirm_risk: bool = False
     request_id: ID
     preview_token: Annotated[str, Field(min_length=64, max_length=64)]
     operation: OperationRequest
 
 
 class OperationResult(Wire):
-    status: Literal["blocked", "applied", "conflict", "expired", "failed", "accepted", "updating", "up_to_date"]
+    status: Literal["running", "blocked", "applied", "conflict", "expired", "failed", "accepted", "updating", "up_to_date"]
     reason: Annotated[str, Field(max_length=1000)] = ""
     boot_id: ID | None = None
     target_build: Positive | None = None
@@ -188,6 +212,7 @@ class DateChange(Wire):
 
 
 class OperationPreview(Wire):
+    rule: RuleInfo | None = None
     preview_token: str
     profile_id: str
     changes: list[DateChange]
@@ -208,6 +233,7 @@ class OperationView(Wire):
 
 
 class DeviceOperationsView(Wire):
+    rules: list[RuleInfo] = Field(default_factory=list)
     telemetry: Telemetry | None
     reported_at: str | None
     operations: list[OperationView]
@@ -218,6 +244,8 @@ class DeviceOperationsView(Wire):
 
 
 class DeviceTask(OperationView):
+    rule_hash: str | None = None
+    rule_session: ID | None = None
     operation: OperationRequest
     profile_id: str
     changes: list[DateChange]
@@ -391,6 +419,40 @@ def _ensure_update_idle(device_id):
         raise APIError("operation_pending", "该设备还有未完成的更新任务", 409)
 
 
+def _rules(device, telemetry):
+    if not telemetry or telemetry.reported_at <= now() - timedelta(seconds=75):
+        return
+    state = telemetry.snapshot
+    if not state.get("rule_session") or not state.get("cloud_profile_active") or not state.get("rule_hashes"):
+        return
+    channel = db.session.get(DeviceChannel, (device.id, "profile"))
+    if not channel or not channel.applied_version_id:
+        return
+    version = db.session.get(PublishedVersion, channel.applied_version_id)
+    profile = json.loads(version.payload)["profile"]
+    # Regular timetable updates without a rule field leave the previous rules active.
+    if version.format_version in (2, 4) and not profile.keys() & {"automationRules", "reminderRules"}:
+        previous = select(PublishedVersion.payload, PublishedVersion.format_version).join(
+            Assignment, Assignment.version_id == PublishedVersion.id
+        ).join(Receipt, Receipt.assignment_id == Assignment.id).where(
+            Assignment.device_id == device.id, Assignment.kind == "profile",
+            Assignment.generation < channel.applied_generation, Receipt.result == "applied",
+        ).order_by(Assignment.generation.desc())
+        for payload, fmt in db.session.execute(previous.execution_options(yield_per=1)):
+            profile = json.loads(payload)["profile"]
+            if fmt in (1, 3) or profile.keys() & {"automationRules", "reminderRules"}:
+                break
+    hashes = set(state.get("rule_hashes", []))
+    for rule in profile.get("automationRules", profile.get("reminderRules", [])):
+        if not rule["enabled"]:
+            continue
+        rule.setdefault("automation", {"version": 1, "event": "schedule", "legacy": True,
+                                       "steps": [{"type": "notify", "a": rule["text"]}]})
+        fingerprint = hashlib.sha256(canonical(rule).encode()).hexdigest()
+        if fingerprint in hashes:
+            yield {"id": rule["id"], "name": rule["name"], "risks": automation.risks(rule)}, fingerprint
+
+
 def _prepare(device, operation):
     telemetry = db.session.get(DeviceTelemetry, device.id)
     action = operation.action
@@ -425,6 +487,16 @@ def _prepare(device, operation):
         expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
     request = operation.wire_payload()
     body = {"operation": request, "profile_id": profile_id, "changes": changes}
+    if action == "run_rule":
+        match = next((pair for pair in _rules(device, telemetry) if pair[0]["id"] == operation.rule_id), None)
+        if not match:
+            raise APIError("rule_unavailable", "设备离线或规则已变更、停用，请刷新", 409)
+        info, fingerprint = match
+        if info["risks"]:
+            sharing.permissions(device, {"publish_risky"})
+        body.update(rule=info, rule_hash=fingerprint, profile_id=telemetry.snapshot["profile_id"],
+                    rule_session=telemetry.snapshot["rule_session"])
+        expires_at = now() + timedelta(seconds=70)
     if grant:
         body["plugin_package"] = plugin_market.install_release(operation.plugin.plugin_id, operation.plugin.release_id)
         body["plugin_install_grant"] = grant
@@ -448,10 +520,17 @@ def preview(device_id, operation):
     body, token, _ = _prepare(_operation_device(device_id, operation.action), operation)
     if operation.action == "update_app":
         _ensure_update_idle(device_id)
-    return {"preview_token": token, "profile_id": body["profile_id"], "changes": body["changes"]}
+    return {"preview_token": token, **({"rule": body["rule"]} if "rule" in body else {}), "profile_id": body["profile_id"], "changes": body["changes"]}
 
 
 def _expire(device_id):
+    db.session.execute(
+        update(DeviceOperation).where(
+            DeviceOperation.device_id == device_id, DeviceOperation.status.in_((*PENDING, "running")),
+            DeviceOperation.dispatched_at.is_not(None), DeviceOperation.expires_at <= now(),
+            DeviceOperation.payload["operation"]["action"].as_string() == "run_rule",
+        ).values(status="expired", reason="未收到最终回执，执行结果未知", updated_at=now())
+    )
     db.session.execute(
         update(DeviceOperation)
         .where(
@@ -528,10 +607,12 @@ def enqueue(device_id, request):
             _expire(device.id)
         return _view(previous)
     body, token, expires_at = _prepare(device, request.operation)
+    if body.get("rule", {}).get("risks") and not request.confirm_risk:
+        raise APIError("risk_confirmation", "请确认高风险规则", 422)
     if not secrets.compare_digest(token, request.preview_token):
         message = (
-            "设备连接或市场发布已变化，请重新预览"
-            if request.operation.action in ("update_app", "install_plugin") else "设备课表已变化，请重新预览"
+            "设备连接、规则或市场发布已变化，请重新预览"
+            if request.operation.action in ("update_app", "install_plugin", "run_rule") else "设备课表已变化，请重新预览"
         )
         raise APIError("preview_changed", message, 409)
     _expire(device.id)
@@ -582,7 +663,7 @@ def detail(device_id):
     if telemetry:
         keys = set()
         if "view_telemetry" in allowed:
-            keys.update(telemetry.snapshot.keys() - {"plugin_install_grant", "calendar", "profile_id"})
+            keys.update(telemetry.snapshot.keys() - {"plugin_install_grant", "calendar", "profile_id", "rule_session", "rule_hashes"})
         if "view_calendar" in allowed:
             keys.update(("calendar", "profile_id", "timezone", "utc_offset", "cloud_profile_active"))
         if "screen" in allowed:
@@ -600,6 +681,7 @@ def detail(device_id):
                           DeviceOperation.payload["operation"]["action"].as_string().in_(sorted(allowed)))
     tasks = db.session.scalars(stmt.order_by(DeviceOperation.created_at.desc(), DeviceOperation.id.desc()).limit(30))
     return {
+        "rules": [info for info, _ in _rules(device, telemetry)] if "run_rule" in allowed else [],
         "telemetry": snapshot,
         "reported_at": iso(telemetry.reported_at) if telemetry and "view_telemetry" in allowed else None,
         "power_available": bool(allowed.intersection(POWER_ACTIONS)) and _power_available(device, telemetry),
@@ -637,6 +719,9 @@ def poll(telemetry):
     device = lock_device()
     record = db.session.get(DeviceTelemetry, device.id)
     snapshot = telemetry.model_dump(exclude_none=True)
+    if "calendar" in snapshot:
+        for key in ("automationRules", "reminderRules"):
+            snapshot["calendar"]["profile"].pop(key, None)
     if record is None:
         db.session.add(DeviceTelemetry(device_id=device.id, snapshot=snapshot))
     else:
@@ -677,12 +762,23 @@ def poll(telemetry):
         queue = queue.where((action != "install_plugin") | (grant == telemetry.plugin_install_grant))
     else:
         queue = queue.where(action != "install_plugin")
+    queue = queue.where((action != "run_rule") | DeviceOperation.dispatched_at.is_(None))
     task = db.session.scalar(queue.order_by(DeviceOperation.updated_at, DeviceOperation.id).limit(1))
+    if task and task.payload["operation"]["action"] == "run_rule":
+        if (not telemetry.rule_session or task.payload["rule_session"] != telemetry.rule_session
+                or task.payload["profile_id"] != telemetry.profile_id or not telemetry.cloud_profile_active
+                or task.payload["rule_hash"] not in telemetry.rule_hashes):
+            task.status, task.reason = "conflict", "设备连接或规则已变化"
+            task = None
+        else:
+            task.reason = "已领取，等待执行结果"
+            task.expires_at = now() + timedelta(minutes=15)
     if task and task.dispatched_at is None:
         task.dispatched_at = now()
     return {
         "task": {
             **_view(task),
+            **{k: task.payload[k] for k in ("rule_session", "rule_hash") if k in task.payload},
             **{key: task.payload[key] for key in ("operation", "profile_id", "changes")},
             "expires_at": iso(task.expires_at),
         } if task else None,
@@ -772,6 +868,14 @@ def result(task_id, receipt):
     if task is None:
         raise APIError("not_found", "操作不存在", 404)
     action = task.payload["operation"]["action"]
+    if receipt.status == "running":
+        if action != "run_rule" or not task.dispatched_at:
+            raise APIError("invalid_receipt", "任务未领取或不支持运行回执", 422)
+        if task.status == "pending":
+            task.status, task.reason, task.updated_at = "running", "规则已启动", now()
+        return _view(task)
+    if action == "run_rule" and (not task.dispatched_at or receipt.status not in ("applied", "conflict", "failed")):
+        raise APIError("invalid_receipt", "无效的规则执行回执", 422)
     if action == "update_app":
         return _update_result(task, receipt)
     if action == "install_plugin" and (
@@ -789,7 +893,7 @@ def result(task_id, receipt):
     late_success = (
         task.status == "expired" and receipt.status in ("applied", "accepted") and task.dispatched_at
     )
-    if task.status not in PENDING and not late_success:
+    if task.status not in (*PENDING, "running") and not late_success:
         if (task.status == receipt.status and task.reason == receipt.reason) or task.status == "expired":
             return _view(task)
         raise APIError("receipt_conflict", "该操作已有最终回执", 409)

@@ -25,6 +25,23 @@
   },
   "additionalProperties": false,
   "properties": {
+    "rules_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "preserve",
+            "replace",
+            "clear"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rules Mode"
+    },
     "resources": {
       "items": {
         "$ref": "#/$defs/ResourceRef"

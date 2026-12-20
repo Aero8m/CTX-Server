@@ -19,6 +19,7 @@ import {
   type ValidationIssue,
 } from '../profile'
 import { downloadJson, downloadText } from '../workflow'
+import type { FlowNode } from '../automation'
 import { exportProfileFile, importProfileFile } from '../profileExchange'
 import WeekBoard from '../components/WeekBoard.vue'
 import ProfileEditor from '../components/ProfileEditor.vue'
@@ -47,7 +48,7 @@ const editorItems = [
   { id: 'subjects', label: '科目管理', icon: 'subjects' },
   { id: 'timelines', label: '时间线管理', icon: 'clock' },
   { id: 'weeks', label: '课表管理', icon: 'calendar' },
-  { id: 'rules', label: '提醒规则', icon: 'bell' },
+  { id: 'rules', label: '自动化', icon: 'bell' },
   { id: 'files', label: '导入与备份', icon: 'folder' },
 ]
 const advancedTab = computed<ProfileTab>({
@@ -229,6 +230,43 @@ async function importFile(event: Event) {
   try {
     if (file.size > 2 * 1024 * 1024) throw new Error('文件不能超过 2 MiB')
     const imported = importProfileFile(await file.text(), file.name)
+    const data = (imported.content as NativeProfile)?.profile
+    const audio: { list: FlowNode[]; node: FlowNode; path: string }[] = []
+    function collect(nodes: FlowNode[] | undefined, path: string) {
+      if (!Array.isArray(nodes)) return
+      nodes.forEach((node, i) => {
+        const location = path + ' / ' + (i + 1)
+        if (node.type === 'audio') audio.push({ list: nodes, node, path: location })
+        collect(node.steps, location + ' 主分支')
+        collect(node.else, location + ' 否则')
+      })
+    }
+    for (const rule of data?.automationRules ?? data?.reminderRules ?? []) {
+      collect((rule.automation as FlowNode | undefined)?.steps, rule.name)
+    }
+    if (audio.length) {
+      let remove = false
+      try {
+        await ElMessageBox.confirm(
+          `以下动作使用自定义音频，集控仅支持内置声音。
+${audio.map((item) => item.path).join('、')}。移除后若规则为空，请重新添加动作。关闭窗口可取消导入。`,
+          '导入自动化',
+          {
+            confirmButtonText: '换成系统铃声',
+            cancelButtonText: '移除动作',
+            distinguishCancelAndClose: true,
+          },
+        )
+      } catch (reason) {
+        if (reason !== 'cancel') return
+        remove = true
+      }
+      for (const { list, node } of audio) {
+        const index = list.indexOf(node)
+        if (remove) list.splice(index, 1)
+        else list[index] = { type: 'beep' }
+      }
+    }
     const checked = await post<{ content: NativeProfile; warnings: string[] }>('/resources/validate', {
       kind: 'profile',
       content: imported.content,
@@ -268,7 +306,8 @@ async function exportExchange(format: 'cses' | 'tables') {
   error.value = ''
   try {
     const checked = await post<{ content: NativeProfile }>('/resources/validate', {
-      kind: 'profile', content: draft.value,
+      kind: 'profile',
+      content: draft.value,
     })
     const weeks = checked.content.profile.schedules
     const week = weeks.length === 1 ? weeks[0] : weeks.find((item) => item.id === exportWeek.value)
@@ -433,9 +472,18 @@ async function openPreview() {
         <div class="table-actions" style="margin-top: 20px">
           <el-button @click="downloadJson(draft, 'profile-draft.json')">下载当前内容</el-button>
           <el-button @click="exportExchange('cses')">导出 CSES</el-button>
-          <el-select v-if="draft.profile.schedules.length > 1" v-model="exportWeek" aria-label="导出周课表"
-            placeholder="选择旧版导出的周课表">
-            <el-option v-for="week in draft.profile.schedules" :key="week.id" :value="week.id" :label="week.name" />
+          <el-select
+            v-if="draft.profile.schedules.length > 1"
+            v-model="exportWeek"
+            aria-label="导出周课表"
+            placeholder="选择旧版导出的周课表"
+          >
+            <el-option
+              v-for="week in draft.profile.schedules"
+              :key="week.id"
+              :value="week.id"
+              :label="week.name"
+            />
           </el-select>
           <el-button @click="exportExchange('tables')">导出 tables.json</el-button>
           <router-link to="/guide?task=edit" class="text-link">编辑帮助</router-link>

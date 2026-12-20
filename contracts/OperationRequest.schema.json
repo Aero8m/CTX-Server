@@ -67,6 +67,7 @@
         "substitute",
         "restore",
         "notify",
+        "run_rule",
         "restart_app",
         "activate_cloud",
         "shutdown_system",
@@ -76,6 +77,20 @@
       ],
       "title": "Action",
       "type": "string"
+    },
+    "rule_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Id"
     },
     "first": {
       "anyOf": [
