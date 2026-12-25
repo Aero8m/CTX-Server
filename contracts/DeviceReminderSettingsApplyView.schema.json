@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "updated_count": {
+      "title": "Updated Count",
+      "type": "integer"
+    },
+    "device_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Device Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "updated_count",
+    "device_ids"
+  ],
+  "title": "DeviceReminderSettingsApplyView",
+  "type": "object"
+}

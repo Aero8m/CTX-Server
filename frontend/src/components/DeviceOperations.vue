@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { riskLabels } from '../automation'
 import { computed, ref, watch } from 'vue'
-import { Calendar, Camera, Download, Grid, Operation, SwitchButton, VideoPlay } from '@element-plus/icons-vue'
+import { Bell, Calendar, Camera, Download, Grid, Operation, SwitchButton, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
 import { operationActionLabels, type MarketSelection } from '../types'
@@ -14,11 +14,13 @@ import type {
   OperationPreview,
   DeviceOperationsView,
 } from '../wire'
+import DeviceReminderDialog from './DeviceReminderDialog.vue'
 import DeviceScreen from './DeviceScreen.vue'
 import MarketReleasePicker from './MarketReleasePicker.vue'
 
 const props = defineProps<{
   deviceId: string
+  deviceName?: string
   permissions: Permission[]
   data: DeviceOperationsView
   online: boolean
@@ -59,7 +61,7 @@ const action = ref<OperationRequest['action']>(scheduleOptions.value[0] ?? 'rest
 const sourceWeek = ref('')
 const weekday = ref<number>()
 const subject = ref('')
-const message = ref('')
+const reminderOpen = ref(false)
 const pluginSelection = ref<MarketSelection>()
 const firstDay = ref<DatePreviewView>()
 const secondDay = ref<DatePreviewView>()
@@ -110,7 +112,7 @@ watch(sourceWeek, () => {
   weekday.value = undefined
 })
 watch(
-  [first, second, action, sourceWeek, weekday, subject, message],
+  [first, second, action, sourceWeek, weekday, subject],
   () => {
     preview.value = undefined
   },
@@ -222,7 +224,15 @@ async function submit() {
     {{ scheduleOptions.length ? panelTitles.schedule : '查看课表' }}
   </el-button>
   <el-button
-    v-if="!revoked && (can('notify') || can('restart_app') || can('activate_cloud'))"
+    v-if="!revoked && can('notify')"
+    :icon="Bell"
+    aria-haspopup="dialog"
+    @click="reminderOpen = true"
+  >
+    发送提醒
+  </el-button>
+  <el-button
+    v-if="!revoked && (can('restart_app') || can('activate_cloud'))"
     :disabled="!telemetry"
     :icon="Operation"
     aria-haspopup="dialog"
@@ -282,7 +292,6 @@ async function submit() {
           已确认高风险动作 {{ riskLabels(preview.rule.risks) }}
         </el-checkbox>
       </template>
-      <p v-if="request.action === 'notify'" class="notice-message">{{ request.message }}</p>
       <p v-if="request.action === 'update_app'">
         设备会从 Autobuild 检查更新。有新版本时会下载、校验并尝试安装，安装后重启应用。Windows
         可能要求在设备上授权。
@@ -440,25 +449,7 @@ async function submit() {
       </el-form>
     </template>
     <template v-else-if="panel === 'remote' && !revoked && telemetry">
-      <el-form label-position="top" @submit.prevent>
-        <el-form-item v-if="can('notify')" label="教室通知">
-          <el-input
-            v-model="message"
-            maxlength="1000"
-            aria-label="教室通知"
-            placeholder="输入教室通知"
-            :disabled="busy"
-          />
-        </el-form-item>
-      </el-form>
       <div class="table-actions">
-        <el-button
-          v-if="can('notify')"
-          :disabled="busy || !message.trim()"
-          @click="prepare({ action: 'notify', message })"
-        >
-          准备发送通知
-        </el-button>
         <el-button v-if="can('restart_app')" :disabled="busy" @click="prepare({ action: 'restart_app' })"
           >准备重启应用</el-button
         >
@@ -511,6 +502,13 @@ async function submit() {
       </el-button>
     </template>
   </el-dialog>
+  <DeviceReminderDialog
+    v-if="!revoked && can('notify')"
+    v-model="reminderOpen"
+    :device-id="deviceId"
+    :device-name="deviceName || '当前教室'"
+    :online="online"
+  />
 </template>
 
 <style scoped>

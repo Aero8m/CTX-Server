@@ -6,6 +6,7 @@ from sqlalchemy.exc import OperationalError
 
 from . import operations as ops
 from . import plugin_market as market
+from . import remote_reminders as reminders
 from . import schemas as s
 from . import screens, sharing
 from . import services as service
@@ -678,6 +679,117 @@ def upload_screen_frame(object_id):
 @device_required
 def stop_device_screen(object_id):
     return ok(screens.stop_device(object_id, body(screens.ScreenDeviceStop)))
+
+
+@api.get("/devices/<object_id>/reminder-settings")
+@account_required
+def device_reminder_settings(object_id):
+    return ok(reminders.get_settings(object_id))
+
+
+@api.put("/devices/<object_id>/reminder-settings")
+@account_required
+def save_device_reminder_settings(object_id):
+    return ok(reminders.save_settings(object_id, body(reminders.DeviceReminderConfig)))
+
+
+@api.post("/reminders/settings/apply")
+@account_required
+def apply_reminder_settings():
+    return ok(reminders.apply_settings(body(reminders.DeviceReminderSettingsApply)))
+
+
+@api.get("/reminders/preferences")
+@account_required
+def reminder_preferences():
+    return ok(reminders.get_preferences())
+
+
+@api.post("/reminders/preview")
+@account_required
+def preview_reminder():
+    return ok(reminders.preview(body(reminders.RemoteReminderRequest)))
+
+
+@api.post("/reminders")
+@account_required
+def send_reminder():
+    return ok(reminders.send(body(reminders.RemoteReminderSend)), 201)
+
+
+@api.get("/reminders")
+@account_required
+def list_reminders():
+    device_id = request.args.get("device_id") or None
+    return paginated(
+        reminders.list_reminders_query(device_id),
+        lambda item: reminders._reminder_view(item, include_deliveries=bool(device_id), device_filter=device_id),
+    )
+
+
+@api.get("/reminders/<object_id>")
+@account_required
+def reminder_detail(object_id):
+    device_id = request.args.get("device_id") or None
+    return ok(reminders.detail(object_id, device_id))
+
+
+@api.post("/reminders/<object_id>/cancel")
+@account_required
+def cancel_reminder(object_id):
+    device_id = request.args.get("device_id") or None
+    return ok(reminders.cancel(object_id, device_id))
+
+
+@api.get("/reminders/schedules")
+@account_required
+def list_reminder_schedules():
+    try:
+        page, size = int(request.args.get("page", "1")), int(request.args.get("page_size", "20"))
+        if page < 1 or not 1 <= size <= 100:
+            raise ValueError
+    except ValueError:
+        raise APIError("validation_error", "分页参数无效", 422) from None
+    device_id = request.args.get("device_id") or None
+    items = reminders.list_schedules_filtered(device_id)
+    start = (page - 1) * size
+    return ok({
+        "items": [reminders._schedule_view(item) for item in items[start : start + size]],
+        "total": len(items),
+        "page": page,
+        "page_size": size,
+    })
+
+
+@api.post("/reminders/schedules")
+@account_required
+def create_reminder_schedule():
+    return ok(reminders.create_schedule(body(reminders.RemoteReminderSend)), 201)
+
+
+@api.patch("/reminders/schedules/<object_id>")
+@account_required
+def edit_reminder_schedule(object_id):
+    return ok(reminders.edit_schedule(object_id, body(reminders.RemoteReminderScheduleEdit)))
+
+
+@api.delete("/reminders/schedules/<object_id>")
+@account_required
+def delete_reminder_schedule(object_id):
+    reminders.delete_schedule(object_id)
+    return ok()
+
+
+@api.post("/device/reminders/poll")
+@device_required
+def poll_reminder():
+    return ok(reminders.poll(body(reminders.RemoteReminderPollRequest)))
+
+
+@api.post("/device/reminders/<object_id>/result")
+@device_required
+def reminder_result(object_id):
+    return ok(reminders.result(object_id, body(reminders.RemoteReminderResult)))
 
 
 @api.get("/openapi.json")

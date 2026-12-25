@@ -783,6 +783,18 @@
           ],
           "default": null,
           "title": "Plugin Install Grant"
+        },
+        "remote_reminders": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remote Reminders"
         }
       },
       "title": "Telemetry",

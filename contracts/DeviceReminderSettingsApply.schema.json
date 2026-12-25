@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "DeviceReminderAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "soundEnabled": {
+          "default": false,
+          "title": "Soundenabled",
+          "type": "boolean"
+        },
+        "sound": {
+          "default": "bell",
+          "enum": [
+            "bell",
+            "soft",
+            "double"
+          ],
+          "title": "Sound",
+          "type": "string"
+        },
+        "soundVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Soundvolume",
+          "type": "integer"
+        },
+        "ttsEnabled": {
+          "default": false,
+          "title": "Ttsenabled",
+          "type": "boolean"
+        },
+        "ttsVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ttsvolume",
+          "type": "integer"
+        },
+        "edgeEnabled": {
+          "default": true,
+          "title": "Edgeenabled",
+          "type": "boolean"
+        },
+        "edgeVoice": {
+          "default": "zh-CN-XiaoxiaoNeural",
+          "enum": [
+            "zh-CN-XiaoxiaoNeural",
+            "zh-CN-XiaoyiNeural",
+            "zh-CN-YunxiNeural",
+            "zh-CN-YunjianNeural",
+            "zh-CN-YunyangNeural"
+          ],
+          "title": "Edgevoice",
+          "type": "string"
+        },
+        "voice": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Voice",
+          "type": "string"
+        },
+        "rate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Rate",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Pitch",
+          "type": "number"
+        }
+      },
+      "title": "DeviceReminderAudio",
+      "type": "object"
+    },
+    "DeviceReminderConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "display_mode": {
+          "default": "course_bar",
+          "enum": [
+            "course_bar",
+            "tray",
+            "both",
+            "fullscreen"
+          ],
+          "title": "Display Mode",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "default": 8,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Duration Seconds",
+          "type": "integer"
+        },
+        "audio": {
+          "$ref": "#/$defs/DeviceReminderAudio"
+        }
+      },
+      "title": "DeviceReminderConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "$ref": "#/$defs/DeviceReminderConfig"
+    },
+    "device_ids": {
+      "items": {
+        "pattern": "^[a-f0-9]{32}$",
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "title": "Device Ids",
+      "type": "array"
+    },
+    "group_ids": {
+      "items": {
+        "pattern": "^[a-f0-9]{32}$",
+        "type": "string"
+      },
+      "maxItems": 1000,
+      "title": "Group Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "config"
+  ],
+  "title": "DeviceReminderSettingsApply",
+  "type": "object"
+}

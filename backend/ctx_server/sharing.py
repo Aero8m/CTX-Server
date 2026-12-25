@@ -142,6 +142,7 @@ def access(target):
 
 def reconcile(device_ids, recipient_id=None):
     """Called after a grant/membership change while holding the owner's lock."""
+    from . import remote_reminders
     from .screens import close_for_permission_loss
 
     db.session.flush()
@@ -170,6 +171,7 @@ def reconcile(device_ids, recipient_id=None):
                 item.payload.get("rule", {}).get("risks") and "publish_risky" not in allowed(item)
             ):
                 item.status, item.reason, item.updated_at = "failed", "共享权限已收回，任务已取消", now()
+    remote_reminders.reconcile_permissions(device_ids, recipient_id)
 
 
 def view(share):

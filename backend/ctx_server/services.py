@@ -25,12 +25,14 @@ from .models import (
     DeviceChannel,
     DeviceGroup,
     DeviceOperation,
+    DeviceReminderSettings,
     DeviceShare,
     DeviceTelemetry,
     PairingCode,
     PublishedVersion,
     Receipt,
     Release,
+    RemoteReminderDelivery,
     Resource,
     ScreenSession,
     iso,
@@ -256,12 +258,14 @@ def group_dict(group):
 
 
 def revoke_device(device_id):
+    from . import remote_reminders
     from .screens import purge_device_frames
 
     lock_account(g.account.id)
     device = owned(Device, device_id, lock=True)
     pairing_filter = (PairingCode.device_id == device_id) | (PairingCode.target_device_id == device_id)
     purge_device_frames(device_id)
+    remote_reminders.remove_device_references(device_id)
     db.session.execute(delete(Audit).where(
         (Audit.object_id == device_id)
         | (Audit.detail["device_id"].as_string() == device_id)
@@ -270,7 +274,17 @@ def revoke_device(device_id):
     db.session.execute(delete(PairingCode).where(pairing_filter))
     # Remove references in FK order while holding the same account lock as
     # pairing, publishing and device writes. Published content belongs to the account.
-    for model in (DeviceShare, Receipt, DeviceChannel, Assignment, DeviceOperation, DeviceTelemetry, ScreenSession):
+    for model in (
+        DeviceShare,
+        Receipt,
+        DeviceChannel,
+        Assignment,
+        RemoteReminderDelivery,
+        DeviceReminderSettings,
+        DeviceOperation,
+        DeviceTelemetry,
+        ScreenSession,
+    ):
         db.session.execute(delete(model).where(model.device_id == device_id))
     db.session.delete(device)
 
@@ -774,6 +788,7 @@ def sync_device(payload):
         "qt_screen_snapshots": True,
         "qt_update": True,
         "qt_plugin_install": True,
+        "qt_remote_reminders": True,
     }
 
 

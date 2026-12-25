@@ -146,6 +146,7 @@ class SyncView(Wire):
     qt_screen_snapshots: bool = False
     qt_update: bool = False
     qt_plugin_install: bool = False
+    qt_remote_reminders: bool = False
 
 
 class PreviewDevice(Wire):

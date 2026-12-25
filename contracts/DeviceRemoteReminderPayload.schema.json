@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "DeviceReminderAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "soundEnabled": {
+          "default": false,
+          "title": "Soundenabled",
+          "type": "boolean"
+        },
+        "sound": {
+          "default": "bell",
+          "enum": [
+            "bell",
+            "soft",
+            "double"
+          ],
+          "title": "Sound",
+          "type": "string"
+        },
+        "soundVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Soundvolume",
+          "type": "integer"
+        },
+        "ttsEnabled": {
+          "default": false,
+          "title": "Ttsenabled",
+          "type": "boolean"
+        },
+        "ttsVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ttsvolume",
+          "type": "integer"
+        },
+        "edgeEnabled": {
+          "default": true,
+          "title": "Edgeenabled",
+          "type": "boolean"
+        },
+        "edgeVoice": {
+          "default": "zh-CN-XiaoxiaoNeural",
+          "enum": [
+            "zh-CN-XiaoxiaoNeural",
+            "zh-CN-XiaoyiNeural",
+            "zh-CN-YunxiNeural",
+            "zh-CN-YunjianNeural",
+            "zh-CN-YunyangNeural"
+          ],
+          "title": "Edgevoice",
+          "type": "string"
+        },
+        "voice": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Voice",
+          "type": "string"
+        },
+        "rate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Rate",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Pitch",
+          "type": "number"
+        }
+      },
+      "title": "DeviceReminderAudio",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "delivery_id": {
+      "title": "Delivery Id",
+      "type": "string"
+    },
+    "reminder_id": {
+      "title": "Reminder Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "tts_text": {
+      "title": "Tts Text",
+      "type": "string"
+    },
+    "display_mode": {
+      "enum": [
+        "course_bar",
+        "tray",
+        "both",
+        "fullscreen"
+      ],
+      "title": "Display Mode",
+      "type": "string"
+    },
+    "duration_seconds": {
+      "title": "Duration Seconds",
+      "type": "integer"
+    },
+    "audio": {
+      "$ref": "#/$defs/DeviceReminderAudio"
+    },
+    "expires_at": {
+      "title": "Expires At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "delivery_id",
+    "reminder_id",
+    "title",
+    "message",
+    "tts_text",
+    "display_mode",
+    "duration_seconds",
+    "audio",
+    "expires_at"
+  ],
+  "title": "DeviceRemoteReminderPayload",
+  "type": "object"
+}

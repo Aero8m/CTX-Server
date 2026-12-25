@@ -113,6 +113,7 @@ class Telemetry(Wire):
     boot_id: ID | None = None
     software_update: SoftwareUpdateTelemetry | None = None
     plugin_install_grant: ID | None = None
+    remote_reminders: bool | None = None
 
     @field_validator("calendar", mode="before")
     @classmethod
@@ -540,6 +541,9 @@ def _expire(device_id):
         )
         .values(status="expired", reason="有效期已过", updated_at=now())
     )
+    from . import remote_reminders
+
+    remote_reminders.sync_expired_legacy(device_id)
     db.session.execute(
         update(DeviceOperation)
         .where(
@@ -725,8 +729,14 @@ def poll(telemetry):
     if record is None:
         db.session.add(DeviceTelemetry(device_id=device.id, snapshot=snapshot))
     else:
+        if "remote_reminders" not in snapshot and record.snapshot.get("remote_reminders") is True:
+            snapshot["remote_reminders"] = True
         record.snapshot = snapshot
         record.reported_at = now()
+    from . import remote_reminders
+
+    remote_reminders.materialize_due_schedules(device_id=device.id)
+    remote_reminders.ensure_legacy_operations(device.id)
     _expire(device.id)
     restarting = db.session.scalar(
         select(DeviceOperation)
@@ -775,6 +785,8 @@ def poll(telemetry):
             task.expires_at = now() + timedelta(minutes=15)
     if task and task.dispatched_at is None:
         task.dispatched_at = now()
+        if task.payload["operation"]["action"] == "notify":
+            remote_reminders.sync_legacy_operation(task)
     return {
         "task": {
             **_view(task),
@@ -903,4 +915,8 @@ def result(task_id, receipt):
         task.payload = {**task.payload, "accepted_boot_id": receipt.boot_id}
         task.expires_at = now() + timedelta(minutes=5)
     task.status, task.reason, task.updated_at = status, receipt.reason, now()
+    if action == "notify":
+        from . import remote_reminders
+
+        remote_reminders.sync_legacy_operation(task)
     return _view(task)

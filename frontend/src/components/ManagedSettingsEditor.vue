@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { defaultReminder, displayFormat } from '../display'
+import { EDGE_VOICE_IDS } from '../reminderAudio'
 import type { DisplayConfig } from '../wire'
 
 const config = defineModel<DisplayConfig>({ required: true })
@@ -19,13 +20,7 @@ const soundTypes = [
   ['ended', '下课', 'endedText'],
   ['soon', '课前', 'soonText'],
 ] as const
-const voices = [
-  'zh-CN-XiaoxiaoNeural',
-  'zh-CN-XiaoyiNeural',
-  'zh-CN-YunxiNeural',
-  'zh-CN-YunjianNeural',
-  'zh-CN-YunyangNeural',
-]
+const voices = EDGE_VOICE_IDS
 function manageSound(enabled: boolean) {
   const reminder = config.value.reminderConfig!
   const defaults = () => ({ soundEnabled: false, sound: 'bell' as const, ttsEnabled: false, ttsText: '' })

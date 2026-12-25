@@ -4,6 +4,7 @@ from flask import current_app, has_app_context
 
 from . import operations as ops
 from . import plugin_market as market
+from . import remote_reminders as reminders
 from . import responses as r
 from . import schemas as s
 from . import screens
@@ -72,6 +73,21 @@ OPERATIONS = [
     ("post", "/device/screen/poll", None, "bearer", "领取当前待处理的截屏请求"),
     ("post", "/device/screen/{object_id}/frame", None, "bearer", "上传当前截屏请求的一张 JPEG"),
     ("post", "/device/screen/{object_id}/stop", screens.ScreenDeviceStop, "bearer", "报告截屏失败"),
+    ("get", "/devices/{object_id}/reminder-settings", None, "cookie", "查询单设备提醒设置"),
+    ("put", "/devices/{object_id}/reminder-settings", reminders.DeviceReminderConfig, "cookie", "保存单设备提醒设置"),
+    ("post", "/reminders/settings/apply", reminders.DeviceReminderSettingsApply, "cookie", "批量复制设备提醒设置"),
+    ("get", "/reminders/preferences", None, "cookie", "读取跨浏览器保存的上次发送参数"),
+    ("post", "/reminders/preview", reminders.RemoteReminderRequest, "cookie", "预览远程提醒及设备生效配置"),
+    ("post", "/reminders", reminders.RemoteReminderSend, "cookie", "发送立即或定时单次远程提醒"),
+    ("get", "/reminders", None, "cookie", "远程提醒发送记录"),
+    ("get", "/reminders/{object_id}", None, "cookie", "远程提醒详情"),
+    ("post", "/reminders/{object_id}/cancel", None, "cookie", "取消未领取的远程提醒"),
+    ("get", "/reminders/schedules", None, "cookie", "周期提醒计划列表"),
+    ("post", "/reminders/schedules", reminders.RemoteReminderSend, "cookie", "创建周期提醒计划"),
+    ("patch", "/reminders/schedules/{object_id}", reminders.RemoteReminderScheduleEdit, "cookie", "修改或启停周期提醒计划"),
+    ("delete", "/reminders/schedules/{object_id}", None, "cookie", "删除周期提醒计划"),
+    ("post", "/device/reminders/poll", reminders.RemoteReminderPollRequest, "bearer", "领取待执行的远程提醒"),
+    ("post", "/device/reminders/{object_id}/result", reminders.RemoteReminderResult, "bearer", "提交远程提醒回执"),
     ("get", market.PREFIX + "/catalog", None, "none", "搜索已上架插件"),
     ("get", market.PREFIX + "/catalog/{plugin_id}", None, "none", "插件详情和可下载版本"),
     ("get", market.PREFIX + "/catalog/{plugin_id}/versions/{version}/download", None, "none", "下载插件包"),
@@ -98,6 +114,18 @@ OPERATION_RESPONSES = {
     "stop_screen": screens.ScreenView,
     "poll_screen": screens.ScreenPollView,
     "stop_device_screen": screens.ScreenView,
+    "device_reminder_settings": reminders.DeviceReminderSettingsView,
+    "save_device_reminder_settings": reminders.DeviceReminderSettingsView,
+    "apply_reminder_settings": reminders.DeviceReminderSettingsApplyView,
+    "reminder_preferences": reminders.RemoteReminderPreferencesView,
+    "preview_reminder": reminders.RemoteReminderPreview,
+    "send_reminder": reminders.RemoteReminderView,
+    "reminder_detail": reminders.RemoteReminderView,
+    "cancel_reminder": reminders.RemoteReminderCancelView,
+    "create_reminder_schedule": reminders.RemoteReminderScheduleView,
+    "edit_reminder_schedule": reminders.RemoteReminderScheduleView,
+    "poll_reminder": reminders.RemoteReminderPollView,
+    "reminder_result": reminders.RemoteReminderResultView,
     "plugin_market_catalog": market.PluginMarketCatalogView,
     "plugin_market_detail": market.PluginMarketDetail,
     "plugin_market_submissions": market.PluginMarketSubmissionsView,
@@ -114,7 +142,16 @@ def wire_schemas():
     classes.update({model.__name__: model for model in OPERATION_RESPONSES.values()})
     classes.update({
         model.__name__: model
-        for model in (market.PluginMarketListing, market.PluginMarketDownload, market.PluginMarketReleaseDownload)
+        for model in (
+            market.PluginMarketListing,
+            market.PluginMarketDownload,
+            market.PluginMarketReleaseDownload,
+            reminders.RemoteReminderView,
+            reminders.RemoteReminderScheduleView,
+            reminders.RemoteReminderDeliveryView,
+            reminders.DeviceRemoteReminderPayload,
+            reminders.RemoteReminderPreferences,
+        )
     })
     return {name: schema.model_json_schema() for name, schema in classes.items()}
 
@@ -150,6 +187,8 @@ def build_openapi():
             "resources": "ResourceView",
             "releases": "ReleaseView",
             "pairing_codes": "PairingView",
+            "list_reminders": "RemoteReminderView",
+            "list_reminder_schedules": "RemoteReminderScheduleView",
         }
         if endpoint in paged:
             data_schema = {
@@ -171,6 +210,8 @@ def build_openapi():
             "rollback_release",
             "enqueue_operation",
             "open_screen",
+            "send_reminder",
+            "create_reminder_schedule",
         }
         success_schema = {
             "type": "object",
@@ -225,6 +266,7 @@ def build_openapi():
             })
         if method == "get" and path in (
             "/devices", "/groups", "/shares", "/resources", "/releases", "/pairing-codes",
+            "/reminders", "/reminders/schedules",
             market.PREFIX + "/catalog", market.PREFIX + "/submissions",
         ):
             parameters.extend(
@@ -278,6 +320,8 @@ def build_openapi():
             "/shares": ["direction", "status"],
             "/resources": ["q", "kind", "archived"],
             "/releases": ["device_id"],
+            "/reminders": ["device_id"],
+            "/reminders/schedules": ["device_id"],
             market.PREFIX + "/catalog": ["q"],
         }
         if method == "get" and path in filters:

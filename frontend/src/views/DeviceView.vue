@@ -237,6 +237,7 @@ async function revoke() {
           :key="device.id + device.permissions.join()"
           :permissions="device.permissions"
           :device-id="device.id"
+          :device-name="device.name"
           :data="operations"
           :online="device.online"
           :revoked="!!device.revoked_at"

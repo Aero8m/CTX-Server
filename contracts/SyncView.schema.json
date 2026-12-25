@@ -171,6 +171,11 @@
       "default": false,
       "title": "Qt Plugin Install",
       "type": "boolean"
+    },
+    "qt_remote_reminders": {
+      "default": false,
+      "title": "Qt Remote Reminders",
+      "type": "boolean"
     }
   },
   "required": [

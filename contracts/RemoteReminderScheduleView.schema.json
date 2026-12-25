@@ -1,0 +1,116 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "tts_text": {
+      "title": "Tts Text",
+      "type": "string"
+    },
+    "ttl_minutes": {
+      "title": "Ttl Minutes",
+      "type": "integer"
+    },
+    "target_device_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Device Ids",
+      "type": "array"
+    },
+    "target_count": {
+      "title": "Target Count",
+      "type": "integer"
+    },
+    "timezone": {
+      "title": "Timezone",
+      "type": "string"
+    },
+    "time_of_day": {
+      "title": "Time Of Day",
+      "type": "string"
+    },
+    "weekdays": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Weekdays",
+      "type": "array"
+    },
+    "end_date": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "End Date"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "next_run_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Run At"
+    },
+    "last_run_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Run At"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "message",
+    "tts_text",
+    "ttl_minutes",
+    "target_device_ids",
+    "target_count",
+    "timezone",
+    "time_of_day",
+    "weekdays",
+    "end_date",
+    "enabled",
+    "next_run_at",
+    "last_run_at",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "RemoteReminderScheduleView",
+  "type": "object"
+}

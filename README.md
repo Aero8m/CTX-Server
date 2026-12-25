@@ -1,119 +1,205 @@
 # CTX-Server
 
-ClassTopLand Next 的账号、设备、课表与展示配置管理服务。提供 Flask API、Vue 管理端、不可变发布历史和可持久化的模拟设备。
+**ClassTopLand Next** 的云端管理服务，提供账号与设备管理、课表与展示配置编辑、不可变发布历史、设备共享、插件市场以及可持久化的模拟设备。
 
-首版支持用户名密码注册、图形验证码、设备配对和分组、原生 JSON 档案导入、网页课表档案新建与编辑、课程条／外观／桌面倒计时／窗口规则／插件启用偏好配置、发布预览、双通道应用回执和回滚。课表草稿和发布正文按账号隔离。设备离线时保留最后成功应用的内容。
+仓库包含三部分：
 
-**设备共享**　创建者在「教室设备」的教室卡片或「管理分组」中选择「共享」，填写对方用户名并勾选权限。对方在「收到的邀请」接受后即可使用。单台和分组授权取并集，分组成员变动自动生效。升级已有服务需要执行下方数据库迁移，Qt 客户端无需重新配对。详见[共享操作说明](docs/USABILITY.md#设备共享)。
+- **后端（`backend/ctx_server/`）**：Flask API、SQLAlchemy 数据模型、校验、认证与设备协议实现，以及 Python 模拟设备。
+- **管理端（`frontend/`）**：Vue 3 + TypeScript 中文控制台，覆盖课表编排、展示配置、教室运维和插件市场。
+- **共享契约（`contracts/`）**：OpenAPI 与 JSON Schema 定义，用于同步前后端类型（`frontend/src/wire.ts` 由契约生成）。
 
-## 本地启动
+## 核心功能
 
-需要 Python 3.13+、Node.js 24 和 npm。在仓库根目录执行对应命令。
+| 模块 | 主要能力 |
+| --- | --- |
+| 账号与安全 | 用户名密码注册、图形验证码、数据库会话、CSRF 防护、固定窗口限流 |
+| 设备与分组 | 配对码配对、重新配对、分组管理、在线状态、撤销与清理、独立双通道同步 |
+| 设备共享 | 按单台或分组共享给其他账号，支持细粒度权限预设、邀请接受/拒绝/退出与实时撤销 |
+| 课表与自动化 | 原生 JSON 档案导入、网页新建与可视化编辑（科目、时间线、周课表、自动化规则）、日期预览 |
+| 展示配置 | 外观、课程条、全局提醒、桌面倒计时、窗口拦截、插件偏好、自动更新开关（按格式版本协商） |
+| 发布与回滚 | 发布预览、固定目标与幂等提交、双通道应用回执、不可变历史与一键回滚 |
+| 远程运维 | 临时调课、通知、应用重启、Windows 电源操作、远程应用更新、插件静默安装、规则单台执行与实时截屏 |
+| 插件市场 | 从 GitHub Release 读取 `.ctxpkg` 并直接上架，内置周期同步校验，下载时流式反代透传包体 |
 
-- Windows：`.\dev.cmd`，也可以在资源管理器中双击 `dev.cmd`。
-- Linux：`bash dev.sh`。
+> **提示**　课表草稿与发布正文按账号隔离；设备离线时继续保留最后一次成功应用的内容。
 
-脚本会在缺少依赖时安装，默认使用 Flask 实例目录下的 `ctx-development.db`（SQLite）。执行数据库迁移后，在同一终端启动 Flask 和 Vite，按 Ctrl+C 停止两者。打开 [本地管理端](http://127.0.0.1:5173) 即可使用。Vite 将 `/api/` 代理到 `127.0.0.1:5000`。如需使用已创建的 MySQL 开发库，在运行脚本前设置当前终端的 `DATABASE_URL`。
+## 快速开始
 
-### 手动启动
+### 环境要求
 
-MySQL 验收需要 MySQL 8.0+。下面是手动连接 MySQL 开发库的 PowerShell 命令。
+- Python 3.13+
+- Node.js 24 与 npm
+- 可选：MySQL 8.0+（仅在连接 MySQL 开发库或运行 MySQL 验收时需要）
+- 可选：Docker Desktop / Docker Engine（仅在启动测试库或容器部署时需要）
+
+### 一键本地启动（推荐）
+
+在仓库根目录执行：
+
+- **Windows**：运行 `.\dev.cmd`（也可在资源管理器中双击 `dev.cmd`）
+- **Linux / macOS**：运行 `bash dev.sh`
+
+脚本会自动完成以下事情：
+
+1. 在缺少依赖时创建 `.venv` 并安装后端、前端依赖；
+2. 默认使用 Flask 实例目录下的 SQLite 文件 `ctx-development.db` 并执行数据库迁移；
+3. 在同一终端启动 Flask（`http://127.0.0.1:5000`）与 Vite（`http://127.0.0.1:5173`），按 `Ctrl+C` 一并停止。
+
+启动后打开 **[http://127.0.0.1:5173](http://127.0.0.1:5173)** 即可使用。Vite 会把 `/api/` 请求代理到 `127.0.0.1:5000`。如需连接已创建的 MySQL 开发库，在运行脚本前于当前终端设置 `DATABASE_URL` 即可。
+
+### 手动启动（连接 MySQL 开发库）
+
+1. **安装后端依赖**（PowerShell，在仓库根目录）：
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.lock
+   .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e backend
+   ```
+
+   > 开发锁文件已固定 `setuptools` 和 `wheel`，安装本项目时无需重新解析运行依赖。
+
+2. **可选：用 Docker 启动临时测试数据库**
+
+   ```powershell
+   docker compose -f compose.test.yaml up -d --wait
+   ```
+
+   `compose.test.yaml` 使用临时内存存储，仅用于开发和测试；对应连接串见 `backend/.env.example`。
+
+3. **执行迁移并启动 API**
+
+   ```powershell
+   $env:CTX_ENV = 'development'
+   $env:DATABASE_URL = 'mysql+pymysql://ctx_user:your-password@127.0.0.1:3306/ctx_dev?charset=utf8mb4'
+   $env:SECRET_KEY = 'development-only-change-before-deploy'
+   Set-Location backend
+   ..\.venv\Scripts\python.exe -m flask --app ctx_server:create_app db upgrade
+   ..\.venv\Scripts\python.exe -m flask --app ctx_server:create_app run --host 127.0.0.1 --port 5000
+   ```
+
+4. **在另一个终端启动前端**
+
+   ```powershell
+   Set-Location frontend
+   npm ci
+   npm run dev
+   ```
+
+   打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，注册账号后即可生成配对码。浏览器只访问 Vite 开发服务器，不直接请求后端端口。
+
+## 管理端使用概览
+
+登录后进入工作台，首次使用按 **「准备课表 → 连接教室 → 发布到教室」** 即可完成闭环：
+
+- **我的课表**：按客户端分区提供「基本信息、科目管理、时间线管理、课表管理、自动化、导入与备份」。时间线支持拖动、缩放、撤销与重做；发布自动化规则时可选择保留、替换或清空；已有临时调课数据在导入、保存和发布时会被保留。
+- **我的配置**：采用列表与独立编辑页，按「外观、课程条、全局提醒、桌面倒计时、窗口拦截、插件、自动更新」分区，支持组件预览、拖动排序和课程间距设置。
+- **教室设备与共享**：配对向导会等待设备真实完成配对。创建者在教室卡片、详情页或「管理分组」中选择「共享」，填写对方用户名并勾选权限；对方在「收到的邀请」接受后即可使用。单台与分组授权取并集，分组成员变动自动生效。升级已有服务需执行数据库迁移，Qt 客户端无需重新配对。
+- **发布与结果**：点击「保存并发布」后选择教室并核对预览，提交后在结果页确认各教室是否生效。
+- **插件市场**：支持未登录浏览目录。注册用户在「插件市场 → 我的插件」填写 GitHub 仓库（`owner/name`）后，市场读取最新正式 Release 的首个 `.ctxpkg` 直接上架；发布者或市场管理员（`PLUGIN_MARKET_ADMIN_ID`）可下架、重新上架或删除记录。服务端默认每 5 分钟自动同步校验并在有新正式 Release 时自动上架，下载时流式反代透传包体。
+
+> **客户端兼容提示**　ClassTopLand Next 桌面客户端支持云同步；窗口拦截、自动更新、全局提醒、自动化规则等能力依赖客户端声明对应的格式版本（详见[数据格式](docs/FORMATS.md)）。没有桌面客户端时，也可以直接用下方模拟设备体验完整流程。
+
+完整操作与验收清单见 [管理端使用与易用性验收](docs/USABILITY.md)。
+
+## 使用模拟设备
+
+在网页生成配对码后，于仓库根目录执行：
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.lock
-.\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e backend
-```
-
-开发锁文件同时固定 setuptools 和 wheel，安装本项目时不需要重新解析运行依赖。
-
-配置一个已创建的开发数据库，然后执行迁移并启动 API：
-
-```powershell
-$env:CTX_ENV = 'development'
-$env:DATABASE_URL = 'mysql+pymysql://ctx_user:your-password@127.0.0.1:3306/ctx_dev?charset=utf8mb4'
-$env:SECRET_KEY = 'development-only-change-before-deploy'
-Set-Location backend
-..\.venv\Scripts\python.exe -m flask --app ctx_server:create_app db upgrade
-..\.venv\Scripts\python.exe -m flask --app ctx_server:create_app run --host 127.0.0.1 --port 5000
-```
-
-在另一个终端启动前端：
-
-```powershell
-Set-Location frontend
-npm ci
-npm run dev
-```
-
-打开 [本地管理端](http://127.0.0.1:5173)，注册账号，生成配对码。Vite 将 `/api/` 代理到 `127.0.0.1:5000`，浏览器不直接连接后端端口。
-
-已有 Docker 引擎时，可先启动一次性的测试数据库：
-
-```powershell
-docker compose -f compose.test.yaml up -d --wait
-```
-
-对应数据库地址见 `backend/.env.example`。`compose.test.yaml` 使用临时内存存储，仅用于开发和测试。
-
-## 管理端使用
-
-登录后进入工作台，按「准备课表 → 连接教室 → 发布到教室」完成首次使用。档案编辑按客户端分为「基本信息、科目管理、时间线管理、课表管理」，使用表格与弹窗编辑，时间线支持拖动、缩放、撤销和重做。自动化分区支持提醒、触发器、分支与循环，发布时可保留、替换或清空规则，已有临时调课数据在导入、保存与发布时保留。“我的配置”采用列表与独立编辑页，按客户端分为「外观、课程条、桌面倒计时、窗口拦截、插件」，支持组件预览、拖动排序和课程间距设置。编辑区沿用网页版风格，通过顶部横向标签切换分区，内容直接铺在页面中。点击「保存并发布」后，选择教室、核对可读预览，再到结果页确认是否生效。「我的配置」和「使用帮助」为独立导航入口，账号设置从头像入口进入。
-
-配对向导会等待设备真实完成配对。ClassTopLand Next 桌面客户端支持云同步；窗口拦截与插件偏好需要支持配置格式 v2 的版本，也可以使用下方模拟设备验证发布流程。操作说明、兼容入口和真人验收清单见 [管理端使用与易用性验收](docs/USABILITY.md)。
-
-## 插件市场
-
-仓库维护者通过 GitHub Release 发布 `.ctxpkg`。注册用户在「插件市场 → 我的插件」填写仓库，市场会读取最新正式 Release 的首个插件包并直接上架，发布者（或通过 `PLUGIN_MARKET_ADMIN_ID` 指定的市场管理员）可随时下架、重新上架或删除版本记录。服务端内置周期同步（默认每 5 分钟）会自动校验既有版本并在仓库发布新正式 Release 时自动上架新版，下载时流式反代透传插件包，不缓存二进制包体。在网页或 ClassTopLand Next 插件中心均可下载安装。市场目录支持未登录浏览。仓库与管理员配置见 [插件市场部署](docs/DEPLOYMENT.md#插件市场)。
-
-## 模拟一台设备
-
-从网页取得配对码后，在仓库根目录执行：
-
-```powershell
+# 首次配对并执行一次同步
 .\.venv\Scripts\python.exe -m ctx_server.simulator --server http://127.0.0.1:5000 --state-dir .device-state/classroom-1 --pair ABCDEFGH2345 --once
+
+# 持续轮询同步
 .\.venv\Scripts\python.exe -m ctx_server.simulator --server http://127.0.0.1:5000 --state-dir .device-state/classroom-1
 ```
 
-在网页导入或新建 `examples/profiles/minimal.json` 对应的课表档案、保存展示配置并发布，模拟设备会下载、保存并发送回执。状态目录包含设备凭证和最后应用内容，应保留在该设备上；同一目录不能同时运行两个模拟进程。
+在网页导入或新建 `examples/profiles/minimal.json` 对应的课表档案、保存展示配置并发布，模拟设备会下载、校验、保存并发送回执。
 
-故障演示使用 `--block-local-edit`、`--fail-save`、`--drop-receipt`、`--repeat-receipt` 或 `--offline`。去掉故障参数并重新运行即可验证恢复。`--drop-receipt` 保留待发送回执，下一次正常启动会先补发。
+> 状态目录保存设备凭证和最后应用内容，请勿删除；**同一状态目录不能同时运行两个模拟进程**。
 
-在模拟设备命令上加 `--simulate-updates`，即可在设备详情或「分组运维」发起远程更新，并通过「我的配置 → 自动更新」发布开关。模拟设备初始运行 Build 1，默认可更新到 Build 2。用 `--available-build` 指定其他目标，用 `--fail-update` 模拟安装失败。现有 Qt 客户端需支持新协议后才能接收这些操作。详见 [设备协议](docs/DEVICE_PROTOCOL.md)。
+常用故障与更新模拟参数：
 
-## 测试和构建
+| 参数 | 作用 |
+| --- | --- |
+| `--block-local-edit` | 模拟本地有未保存编辑，上报 `blocked/local_edit` |
+| `--fail-save` | 模拟磁盘写入失败，上报 `failed` |
+| `--drop-receipt` | 暂存待发送回执而不上传，下次正常启动时优先补发 |
+| `--repeat-receipt` | 重复发送回执，用于验证服务端幂等去重 |
+| `--offline` | 模拟设备离线，保留本地最后应用内容 |
+| `--simulate-updates` | 开启远程应用更新模拟（初始 Build 1，默认可更新到 Build 2） |
+| `--available-build <N>` | 指定模拟的目标 Build 编号（配合 `--simulate-updates`） |
+| `--fail-update` | 模拟远程更新安装失败 |
+
+去掉故障参数后重新运行即可验证恢复。更多协议细节见 [设备协议与 Qt 接入](docs/DEVICE_PROTOCOL.md)。
+
+## 测试与构建
 
 ```powershell
-# 快速测试；MySQL 专项会明确跳过
+# 后端快速测试（MySQL 专项会自动跳过）
 .\.venv\Scripts\python.exe -m pytest backend/tests -q
 
-# 真实数据库验证：仅使用名称含 test 的隔离数据库，测试会清空其中的业务表
+# 后端真实数据库测试（仅限名称含 test 的隔离库，会清空业务表）
 $env:TEST_DATABASE_URL = 'mysql+pymysql://ctx_test:ctx-test-password@127.0.0.1:33306/ctx_test?charset=utf8mb4'
 $env:TEST_MIGRATION_DATABASE_URL = 'mysql+pymysql://ctx_test:ctx-test-password@127.0.0.1:33306/ctx_migration_test?charset=utf8mb4'
 .\.venv\Scripts\python.exe -m pytest backend/tests -q
 
+# 前端单元测试与生产构建
 Set-Location frontend
 npm test
 npm run build
+
+# Playwright 端到端测试（独立使用 5001 / 5174 端口）
 npx playwright install chromium
 $env:E2E_DATABASE_URL = 'mysql+pymysql://ctx_test:ctx-test-password@127.0.0.1:33306/ctx_e2e_test?charset=utf8mb4'
 npm run test:e2e
 ```
 
-浏览器测试独立使用 5001／5174 端口；未设置 `E2E_DATABASE_URL` 时使用隔离 SQLite 文件。验证码测试通过测试进程直接准备数据库记录，生产 HTTP 接口不存在固定验证码或测试后门。
+未设置 `E2E_DATABASE_URL` 时，端到端测试使用隔离的 SQLite 文件。验证码用例由测试进程直接写入数据库准备数据，生产 HTTP 接口不存在固定验证码或测试后门。
 
-## 文档与目录
+## 更新接口契约
 
-- [部署、迁移和备份恢复](docs/DEPLOYMENT.md)
-- [API 使用与事务规则](docs/API.md)
-- [设备协议和 Qt 接入](docs/DEVICE_PROTOCOL.md)
-- [原生档案与展示配置](docs/FORMATS.md)
-- [管理端使用与易用性验收](docs/USABILITY.md)
-- [实现结构与验收记录](docs/IMPLEMENTATION.md)
-- [OpenAPI](contracts/openapi.json)，运行时也可读取 `/api/v1/openapi.json`
-- `backend/ctx_server/`：认证、模型、业务服务、校验及模拟设备。
-- `frontend/`：中文管理界面；`frontend/src/wire.ts` 由后端契约生成。
+修改后端请求／响应模型后，按顺序重新生成契约与前端类型并一并提交：
 
-更新协议后，在 `backend` 目录运行 `python -m flask --app ctx_server:create_app export-contracts --output ../contracts`，再在 `frontend` 执行 `npm run contracts` 并提交生成结果。
+```powershell
+# 1. 在 backend/ 导出 OpenAPI 与 JSON Schema
+Set-Location backend
+..\.venv\Scripts\python.exe -m flask --app ctx_server:create_app export-contracts --output ../contracts
 
-桌面端浏览市场需要支持该入口的 ClassTopLand Next 版本。已下载的插件包也可从客户端的插件中心手动安装。
+# 2. 在 frontend/ 重新生成 src/wire.ts
+Set-Location ../frontend
+npm run contracts
+```
+
+## 目录结构
+
+```text
+CTX-Server/
+├── backend/
+│   ├── ctx_server/          # Flask API、模型、业务服务、校验、插件市场、模拟设备
+│   ├── migrations/          # Alembic 数据库迁移
+│   └── tests/               # 后端单元测试与 MySQL 专项测试
+├── frontend/
+│   ├── src/                 # Vue 3 + TypeScript 管理端（wire.ts 为生成文件）
+│   └── tests/               # Playwright 浏览器端到端测试
+├── contracts/               # OpenAPI 与 JSON Schema（运行时亦可访问 /api/v1/openapi.json）
+├── deploy/                  # Nginx 示例配置与测试库初始化 SQL
+├── docs/                    # 协议、格式、部署、API 与验收文档
+├── examples/                # 最小课表档案与默认展示配置示例
+├── scripts/dev.py           # 本地前后端联动启动脚本
+├── compose*.yaml            # Docker Compose 生产、共享网络与测试数据库配置
+├── dev.cmd / dev.sh         # Windows / Linux 一键启动入口
+└── .env.example             # 生产环境变量模板
+```
+
+## 文档索引
+
+| 文档 | 适合何时阅读 |
+| --- | --- |
+| [管理端使用与易用性验收](docs/USABILITY.md) | 了解各页面入口、日常操作流程、设备共享步骤和真人验收清单 |
+| [部署、迁移与恢复](docs/DEPLOYMENT.md) | 生产部署、环境变量配置、Nginx 配置、插件市场运维、备份恢复与故障排查 |
+| [API 与业务规则](docs/API.md) | 对接 HTTP 接口、了解认证/CSRF/限流、事务锁顺序、共享权限和发布幂等规则 |
+| [设备协议与 Qt 接入](docs/DEVICE_PROTOCOL.md) | 接入桌面客户端、排查设备配对/同步/回执、远程运维、更新和截屏问题 |
+| [数据格式](docs/FORMATS.md) | 核对原生档案、展示配置各版本（v1/v2/v4/v5/v6）字段边界、默认值与摘要规则 |
+| [实现结构与验收记录](docs/IMPLEMENTATION.md) | 了解架构取舍、阶段交付情况以及各里程碑的历史验证记录 |
+| [OpenAPI 定义](contracts/openapi.json) | 查看完整接口请求与响应结构（运行时也可访问 `/api/v1/openapi.json`） |

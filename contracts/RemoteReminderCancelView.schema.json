@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "canceled_count": {
+      "title": "Canceled Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "canceled_count"
+  ],
+  "title": "RemoteReminderCancelView",
+  "type": "object"
+}

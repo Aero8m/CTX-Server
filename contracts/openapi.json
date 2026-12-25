@@ -3848,6 +3848,939 @@
         ]
       }
     },
+    "/devices/{object_id}/reminder-settings": {
+      "get": {
+        "summary": "查询单设备提醒设置",
+        "operationId": "get_devices_object_id_reminder-settings",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeviceReminderSettingsView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "保存单设备提醒设置",
+        "operationId": "put_devices_object_id_reminder-settings",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeviceReminderSettingsView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceReminderConfig"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/settings/apply": {
+      "post": {
+        "summary": "批量复制设备提醒设置",
+        "operationId": "post_reminders_settings_apply",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeviceReminderSettingsApplyView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceReminderSettingsApply"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/preferences": {
+      "get": {
+        "summary": "读取跨浏览器保存的上次发送参数",
+        "operationId": "get_reminders_preferences",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderPreferencesView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/preview": {
+      "post": {
+        "summary": "预览远程提醒及设备生效配置",
+        "operationId": "post_reminders_preview",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderPreview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders": {
+      "post": {
+        "summary": "发送立即或定时单次远程提醒",
+        "operationId": "post_reminders",
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderSend"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "远程提醒发送记录",
+        "operationId": "get_reminders",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Paged"
+                        }
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/RemoteReminderView"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/{object_id}": {
+      "get": {
+        "summary": "远程提醒详情",
+        "operationId": "get_reminders_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/{object_id}/cancel": {
+      "post": {
+        "summary": "取消未领取的远程提醒",
+        "operationId": "post_reminders_object_id_cancel",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderCancelView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/schedules": {
+      "get": {
+        "summary": "周期提醒计划列表",
+        "operationId": "get_reminders_schedules",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Paged"
+                        }
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/RemoteReminderScheduleView"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "创建周期提醒计划",
+        "operationId": "post_reminders_schedules",
+        "responses": {
+          "201": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderScheduleView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderSend"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/reminders/schedules/{object_id}": {
+      "patch": {
+        "summary": "修改或启停周期提醒计划",
+        "operationId": "patch_reminders_schedules_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderScheduleView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderScheduleEdit"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "删除周期提醒计划",
+        "operationId": "delete_reminders_schedules_object_id",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/device/reminders/poll": {
+      "post": {
+        "summary": "领取待执行的远程提醒",
+        "operationId": "post_device_reminders_poll",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderPollView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderPollRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ]
+      }
+    },
+    "/device/reminders/{object_id}/result": {
+      "post": {
+        "summary": "提交远程提醒回执",
+        "operationId": "post_device_reminders_object_id_result",
+        "responses": {
+          "200": {
+            "description": "成功响应",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RemoteReminderResultView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorView"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoteReminderResult"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "deviceAuth": []
+          }
+        ]
+      }
+    },
     "/plugin-market/catalog": {
       "get": {
         "summary": "搜索已上架插件",
@@ -6052,6 +6985,18 @@
             ],
             "default": null,
             "title": "Plugin Install Grant"
+          },
+          "remote_reminders": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Remote Reminders"
           }
         },
         "title": "Telemetry",
@@ -6163,6 +7108,457 @@
           "reason"
         ],
         "title": "ScreenDeviceStop",
+        "type": "object"
+      },
+      "DeviceReminderAudio": {
+        "additionalProperties": false,
+        "properties": {
+          "soundEnabled": {
+            "default": false,
+            "title": "Soundenabled",
+            "type": "boolean"
+          },
+          "sound": {
+            "default": "bell",
+            "enum": [
+              "bell",
+              "soft",
+              "double"
+            ],
+            "title": "Sound",
+            "type": "string"
+          },
+          "soundVolume": {
+            "default": 80,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Soundvolume",
+            "type": "integer"
+          },
+          "ttsEnabled": {
+            "default": false,
+            "title": "Ttsenabled",
+            "type": "boolean"
+          },
+          "ttsVolume": {
+            "default": 80,
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Ttsvolume",
+            "type": "integer"
+          },
+          "edgeEnabled": {
+            "default": true,
+            "title": "Edgeenabled",
+            "type": "boolean"
+          },
+          "edgeVoice": {
+            "default": "zh-CN-XiaoxiaoNeural",
+            "enum": [
+              "zh-CN-XiaoxiaoNeural",
+              "zh-CN-XiaoyiNeural",
+              "zh-CN-YunxiNeural",
+              "zh-CN-YunjianNeural",
+              "zh-CN-YunyangNeural"
+            ],
+            "title": "Edgevoice",
+            "type": "string"
+          },
+          "voice": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Voice",
+            "type": "string"
+          },
+          "rate": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": -1,
+            "title": "Rate",
+            "type": "number"
+          },
+          "pitch": {
+            "default": 0,
+            "maximum": 1,
+            "minimum": -1,
+            "title": "Pitch",
+            "type": "number"
+          }
+        },
+        "title": "DeviceReminderAudio",
+        "type": "object"
+      },
+      "DeviceReminderConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "display_mode": {
+            "default": "course_bar",
+            "enum": [
+              "course_bar",
+              "tray",
+              "both",
+              "fullscreen"
+            ],
+            "title": "Display Mode",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "default": 8,
+            "maximum": 300,
+            "minimum": 1,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/DeviceReminderAudio"
+          }
+        },
+        "title": "DeviceReminderConfig",
+        "type": "object"
+      },
+      "DeviceReminderSettingsApply": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/DeviceReminderConfig"
+          },
+          "device_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "group_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Group Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "DeviceReminderSettingsApply",
+        "type": "object"
+      },
+      "ScheduleSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "utc_offset": {
+            "anyOf": [
+              {
+                "maximum": 50400,
+                "minimum": -50400,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Utc Offset"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scheduled At"
+          },
+          "time_of_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Time Of Day"
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 7,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Weekdays"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Date"
+          }
+        },
+        "title": "ScheduleSpec",
+        "type": "object"
+      },
+      "RemoteReminderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Title",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "tts_text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Tts Text",
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "default": 15,
+            "maximum": 1440,
+            "minimum": 1,
+            "title": "Ttl Minutes",
+            "type": "integer"
+          },
+          "send_mode": {
+            "default": "immediate",
+            "enum": [
+              "immediate",
+              "once",
+              "recurring"
+            ],
+            "title": "Send Mode",
+            "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "device_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "group_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Group Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "RemoteReminderRequest",
+        "type": "object"
+      },
+      "RemoteReminderSend": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "reminder": {
+            "$ref": "#/components/schemas/RemoteReminderRequest"
+          }
+        },
+        "required": [
+          "request_id",
+          "preview_token",
+          "reminder"
+        ],
+        "title": "RemoteReminderSend",
+        "type": "object"
+      },
+      "RemoteReminderScheduleEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Enabled"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Message"
+          },
+          "tts_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tts Text"
+          },
+          "ttl_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ttl Minutes"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "RemoteReminderScheduleEdit",
+        "type": "object"
+      },
+      "RemoteReminderPollRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_supported": {
+            "default": true,
+            "title": "Audio Supported",
+            "type": "boolean"
+          },
+          "tts_supported": {
+            "default": true,
+            "title": "Tts Supported",
+            "type": "boolean"
+          },
+          "edge_tts_supported": {
+            "default": true,
+            "title": "Edge Tts Supported",
+            "type": "boolean"
+          }
+        },
+        "title": "RemoteReminderPollRequest",
+        "type": "object"
+      },
+      "RemoteReminderResult": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "applied",
+              "failed",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RemoteReminderResult",
         "type": "object"
       },
       "PluginMarketSubmit": {
@@ -7693,6 +9089,11 @@
             "default": false,
             "title": "Qt Plugin Install",
             "type": "boolean"
+          },
+          "qt_remote_reminders": {
+            "default": false,
+            "title": "Qt Remote Reminders",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8908,6 +10309,771 @@
           "session"
         ],
         "title": "ScreenPollView",
+        "type": "object"
+      },
+      "DeviceReminderSettingsView": {
+        "additionalProperties": false,
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "remote_reminders_supported": {
+            "title": "Remote Reminders Supported",
+            "type": "boolean"
+          },
+          "customized": {
+            "title": "Customized",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/DeviceReminderConfig"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "device_id",
+          "device_name",
+          "online",
+          "remote_reminders_supported",
+          "customized",
+          "config",
+          "updated_at"
+        ],
+        "title": "DeviceReminderSettingsView",
+        "type": "object"
+      },
+      "DeviceReminderSettingsApplyView": {
+        "additionalProperties": false,
+        "properties": {
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          },
+          "device_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Device Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "updated_count",
+          "device_ids"
+        ],
+        "title": "DeviceReminderSettingsApplyView",
+        "type": "object"
+      },
+      "RemoteReminderPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Title",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Message",
+            "type": "string"
+          },
+          "tts_text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Tts Text",
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "default": 15,
+            "maximum": 1440,
+            "minimum": 1,
+            "title": "Ttl Minutes",
+            "type": "integer"
+          },
+          "send_mode": {
+            "default": "immediate",
+            "enum": [
+              "immediate",
+              "once",
+              "recurring"
+            ],
+            "title": "Send Mode",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 128,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "utc_offset": {
+            "anyOf": [
+              {
+                "maximum": 50400,
+                "minimum": -50400,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Utc Offset"
+          },
+          "time_of_day": {
+            "default": "08:00:00",
+            "title": "Time Of Day",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          },
+          "device_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "group_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          }
+        },
+        "title": "RemoteReminderPreferences",
+        "type": "object"
+      },
+      "RemoteReminderPreferencesView": {
+        "additionalProperties": false,
+        "properties": {
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RemoteReminderPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "preferences"
+        ],
+        "title": "RemoteReminderPreferencesView",
+        "type": "object"
+      },
+      "PreviewDowngradedDevice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "legacy_ready": {
+            "title": "Legacy Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "online",
+          "legacy_ready",
+          "reason"
+        ],
+        "title": "PreviewDowngradedDevice",
+        "type": "object"
+      },
+      "PreviewRichDevice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/DeviceReminderConfig"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "online",
+          "config"
+        ],
+        "title": "PreviewRichDevice",
+        "type": "object"
+      },
+      "RemoteReminderPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "send_mode": {
+            "enum": [
+              "immediate",
+              "once",
+              "recurring"
+            ],
+            "title": "Send Mode",
+            "type": "string"
+          },
+          "available_at": {
+            "title": "Available At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewRichDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "downgraded": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewDowngradedDevice"
+            },
+            "title": "Downgraded",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preview_token",
+          "send_mode",
+          "available_at",
+          "expires_at",
+          "devices",
+          "downgraded"
+        ],
+        "title": "RemoteReminderPreview",
+        "type": "object"
+      },
+      "DeliveryCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "delivered": {
+            "default": 0,
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "applied": {
+            "default": 0,
+            "title": "Applied",
+            "type": "integer"
+          },
+          "expired": {
+            "default": 0,
+            "title": "Expired",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "canceled": {
+            "default": 0,
+            "title": "Canceled",
+            "type": "integer"
+          }
+        },
+        "title": "DeliveryCounts",
+        "type": "object"
+      },
+      "RemoteReminderDeliveryView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "rich",
+              "legacy"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "delivered",
+              "applied",
+              "expired",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "settings_snapshot": {
+            "$ref": "#/components/schemas/DeviceReminderConfig"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Operation Id"
+          },
+          "dispatched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatched At"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "device_id",
+          "device_name",
+          "mode",
+          "status",
+          "reason",
+          "settings_snapshot",
+          "dispatched_at",
+          "updated_at"
+        ],
+        "title": "RemoteReminderDeliveryView",
+        "type": "object"
+      },
+      "RemoteReminderView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "schedule_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Id"
+          },
+          "send_mode": {
+            "enum": [
+              "immediate",
+              "once",
+              "recurring"
+            ],
+            "title": "Send Mode",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "tts_text": {
+            "title": "Tts Text",
+            "type": "string"
+          },
+          "available_at": {
+            "title": "Available At",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DeliveryCounts"
+          },
+          "deliveries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RemoteReminderDeliveryView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Deliveries"
+          }
+        },
+        "required": [
+          "id",
+          "schedule_id",
+          "send_mode",
+          "title",
+          "message",
+          "tts_text",
+          "available_at",
+          "expires_at",
+          "created_at",
+          "counts"
+        ],
+        "title": "RemoteReminderView",
+        "type": "object"
+      },
+      "RemoteReminderCancelView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "canceled_count": {
+            "title": "Canceled Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "canceled_count"
+        ],
+        "title": "RemoteReminderCancelView",
+        "type": "object"
+      },
+      "RemoteReminderScheduleView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "tts_text": {
+            "title": "Tts Text",
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "title": "Ttl Minutes",
+            "type": "integer"
+          },
+          "target_device_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Device Ids",
+            "type": "array"
+          },
+          "target_count": {
+            "title": "Target Count",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "time_of_day": {
+            "title": "Time Of Day",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weekdays",
+            "type": "array"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "message",
+          "tts_text",
+          "ttl_minutes",
+          "target_device_ids",
+          "target_count",
+          "timezone",
+          "time_of_day",
+          "weekdays",
+          "end_date",
+          "enabled",
+          "next_run_at",
+          "last_run_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RemoteReminderScheduleView",
+        "type": "object"
+      },
+      "DeviceRemoteReminderPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "reminder_id": {
+            "title": "Reminder Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "tts_text": {
+            "title": "Tts Text",
+            "type": "string"
+          },
+          "display_mode": {
+            "enum": [
+              "course_bar",
+              "tray",
+              "both",
+              "fullscreen"
+            ],
+            "title": "Display Mode",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/DeviceReminderAudio"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "reminder_id",
+          "title",
+          "message",
+          "tts_text",
+          "display_mode",
+          "duration_seconds",
+          "audio",
+          "expires_at"
+        ],
+        "title": "DeviceRemoteReminderPayload",
+        "type": "object"
+      },
+      "RemoteReminderPollView": {
+        "additionalProperties": false,
+        "properties": {
+          "reminder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRemoteReminderPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "poll_after_seconds": {
+            "title": "Poll After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reminder",
+          "poll_after_seconds"
+        ],
+        "title": "RemoteReminderPollView",
+        "type": "object"
+      },
+      "RemoteReminderResultView": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "delivered",
+              "applied",
+              "expired",
+              "failed",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "updated_at"
+        ],
+        "title": "RemoteReminderResultView",
         "type": "object"
       },
       "PluginMarketListing": {

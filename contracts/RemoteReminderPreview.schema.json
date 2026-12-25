@@ -1,0 +1,227 @@
+{
+  "$defs": {
+    "DeviceReminderAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "soundEnabled": {
+          "default": false,
+          "title": "Soundenabled",
+          "type": "boolean"
+        },
+        "sound": {
+          "default": "bell",
+          "enum": [
+            "bell",
+            "soft",
+            "double"
+          ],
+          "title": "Sound",
+          "type": "string"
+        },
+        "soundVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Soundvolume",
+          "type": "integer"
+        },
+        "ttsEnabled": {
+          "default": false,
+          "title": "Ttsenabled",
+          "type": "boolean"
+        },
+        "ttsVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ttsvolume",
+          "type": "integer"
+        },
+        "edgeEnabled": {
+          "default": true,
+          "title": "Edgeenabled",
+          "type": "boolean"
+        },
+        "edgeVoice": {
+          "default": "zh-CN-XiaoxiaoNeural",
+          "enum": [
+            "zh-CN-XiaoxiaoNeural",
+            "zh-CN-XiaoyiNeural",
+            "zh-CN-YunxiNeural",
+            "zh-CN-YunjianNeural",
+            "zh-CN-YunyangNeural"
+          ],
+          "title": "Edgevoice",
+          "type": "string"
+        },
+        "voice": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Voice",
+          "type": "string"
+        },
+        "rate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Rate",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Pitch",
+          "type": "number"
+        }
+      },
+      "title": "DeviceReminderAudio",
+      "type": "object"
+    },
+    "DeviceReminderConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "display_mode": {
+          "default": "course_bar",
+          "enum": [
+            "course_bar",
+            "tray",
+            "both",
+            "fullscreen"
+          ],
+          "title": "Display Mode",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "default": 8,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Duration Seconds",
+          "type": "integer"
+        },
+        "audio": {
+          "$ref": "#/$defs/DeviceReminderAudio"
+        }
+      },
+      "title": "DeviceReminderConfig",
+      "type": "object"
+    },
+    "PreviewDowngradedDevice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "online": {
+          "title": "Online",
+          "type": "boolean"
+        },
+        "legacy_ready": {
+          "title": "Legacy Ready",
+          "type": "boolean"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "online",
+        "legacy_ready",
+        "reason"
+      ],
+      "title": "PreviewDowngradedDevice",
+      "type": "object"
+    },
+    "PreviewRichDevice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "online": {
+          "title": "Online",
+          "type": "boolean"
+        },
+        "config": {
+          "$ref": "#/$defs/DeviceReminderConfig"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "online",
+        "config"
+      ],
+      "title": "PreviewRichDevice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "preview_token": {
+      "title": "Preview Token",
+      "type": "string"
+    },
+    "send_mode": {
+      "enum": [
+        "immediate",
+        "once",
+        "recurring"
+      ],
+      "title": "Send Mode",
+      "type": "string"
+    },
+    "available_at": {
+      "title": "Available At",
+      "type": "string"
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Expires At"
+    },
+    "devices": {
+      "items": {
+        "$ref": "#/$defs/PreviewRichDevice"
+      },
+      "title": "Devices",
+      "type": "array"
+    },
+    "downgraded": {
+      "items": {
+        "$ref": "#/$defs/PreviewDowngradedDevice"
+      },
+      "title": "Downgraded",
+      "type": "array"
+    }
+  },
+  "required": [
+    "preview_token",
+    "send_mode",
+    "available_at",
+    "expires_at",
+    "devices",
+    "downgraded"
+  ],
+  "title": "RemoteReminderPreview",
+  "type": "object"
+}

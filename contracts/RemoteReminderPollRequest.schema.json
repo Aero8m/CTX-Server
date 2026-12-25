@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "audio_supported": {
+      "default": true,
+      "title": "Audio Supported",
+      "type": "boolean"
+    },
+    "tts_supported": {
+      "default": true,
+      "title": "Tts Supported",
+      "type": "boolean"
+    },
+    "edge_tts_supported": {
+      "default": true,
+      "title": "Edge Tts Supported",
+      "type": "boolean"
+    }
+  },
+  "title": "RemoteReminderPollRequest",
+  "type": "object"
+}

@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "DeviceReminderAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "soundEnabled": {
+          "default": false,
+          "title": "Soundenabled",
+          "type": "boolean"
+        },
+        "sound": {
+          "default": "bell",
+          "enum": [
+            "bell",
+            "soft",
+            "double"
+          ],
+          "title": "Sound",
+          "type": "string"
+        },
+        "soundVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Soundvolume",
+          "type": "integer"
+        },
+        "ttsEnabled": {
+          "default": false,
+          "title": "Ttsenabled",
+          "type": "boolean"
+        },
+        "ttsVolume": {
+          "default": 80,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ttsvolume",
+          "type": "integer"
+        },
+        "edgeEnabled": {
+          "default": true,
+          "title": "Edgeenabled",
+          "type": "boolean"
+        },
+        "edgeVoice": {
+          "default": "zh-CN-XiaoxiaoNeural",
+          "enum": [
+            "zh-CN-XiaoxiaoNeural",
+            "zh-CN-XiaoyiNeural",
+            "zh-CN-YunxiNeural",
+            "zh-CN-YunjianNeural",
+            "zh-CN-YunyangNeural"
+          ],
+          "title": "Edgevoice",
+          "type": "string"
+        },
+        "voice": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Voice",
+          "type": "string"
+        },
+        "rate": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Rate",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Pitch",
+          "type": "number"
+        }
+      },
+      "title": "DeviceReminderAudio",
+      "type": "object"
+    },
+    "DeviceReminderConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "display_mode": {
+          "default": "course_bar",
+          "enum": [
+            "course_bar",
+            "tray",
+            "both",
+            "fullscreen"
+          ],
+          "title": "Display Mode",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "default": 8,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Duration Seconds",
+          "type": "integer"
+        },
+        "audio": {
+          "$ref": "#/$defs/DeviceReminderAudio"
+        }
+      },
+      "title": "DeviceReminderConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "device_id": {
+      "title": "Device Id",
+      "type": "string"
+    },
+    "device_name": {
+      "title": "Device Name",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "rich",
+        "legacy"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "delivered",
+        "applied",
+        "expired",
+        "failed",
+        "canceled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "settings_snapshot": {
+      "$ref": "#/$defs/DeviceReminderConfig"
+    },
+    "operation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Operation Id"
+    },
+    "dispatched_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Dispatched At"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "device_id",
+    "device_name",
+    "mode",
+    "status",
+    "reason",
+    "settings_snapshot",
+    "dispatched_at",
+    "updated_at"
+  ],
+  "title": "RemoteReminderDeliveryView",
+  "type": "object"
+}

@@ -1,0 +1,92 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Title",
+      "type": "string"
+    },
+    "message": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Message",
+      "type": "string"
+    },
+    "tts_text": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Tts Text",
+      "type": "string"
+    },
+    "ttl_minutes": {
+      "default": 15,
+      "maximum": 1440,
+      "minimum": 1,
+      "title": "Ttl Minutes",
+      "type": "integer"
+    },
+    "send_mode": {
+      "default": "immediate",
+      "enum": [
+        "immediate",
+        "once",
+        "recurring"
+      ],
+      "title": "Send Mode",
+      "type": "string"
+    },
+    "timezone": {
+      "default": "UTC",
+      "maxLength": 128,
+      "title": "Timezone",
+      "type": "string"
+    },
+    "utc_offset": {
+      "anyOf": [
+        {
+          "maximum": 50400,
+          "minimum": -50400,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Utc Offset"
+    },
+    "time_of_day": {
+      "default": "08:00:00",
+      "title": "Time Of Day",
+      "type": "string"
+    },
+    "weekdays": {
+      "items": {
+        "maximum": 7,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "title": "Weekdays",
+      "type": "array"
+    },
+    "device_ids": {
+      "items": {
+        "pattern": "^[a-f0-9]{32}$",
+        "type": "string"
+      },
+      "title": "Device Ids",
+      "type": "array"
+    },
+    "group_ids": {
+      "items": {
+        "pattern": "^[a-f0-9]{32}$",
+        "type": "string"
+      },
+      "title": "Group Ids",
+      "type": "array"
+    }
+  },
+  "title": "RemoteReminderPreferences",
+  "type": "object"
+}

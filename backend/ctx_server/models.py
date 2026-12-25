@@ -38,6 +38,7 @@ class Account(Base):
     active = db.Column(db.Boolean, nullable=False, default=True)
     console_color = db.Column(db.String(7), nullable=False, server_default="#1191d3")
     console_mode = db.Column(db.String(6), nullable=False, server_default="system")
+    reminder_preferences = db.Column(db.JSON, nullable=True)
 
 
 class PluginMarketSubmission(Base):
@@ -163,6 +164,87 @@ class DeviceTelemetry(db.Model):
     device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), primary_key=True)
     snapshot = db.Column(db.JSON, nullable=False)
     reported_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class DeviceReminderSettings(db.Model):
+    __tablename__ = "device_reminder_settings"
+    __table_args__ = TABLE_OPTIONS
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), primary_key=True)
+    display_mode = db.Column(db.String(16), nullable=False, default="course_bar")
+    duration_seconds = db.Column(db.Integer, nullable=False, default=8)
+    audio = db.Column(db.JSON, nullable=False)
+    updated_by = db.Column(db.String(32), db.ForeignKey("accounts.id"))
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+
+
+class RemoteReminderSchedule(Base):
+    __tablename__ = "remote_reminder_schedules"
+    __table_args__ = (
+        db.UniqueConstraint("actor_id", "request_id", name="uq_remote_reminder_schedule_req"),
+        TABLE_OPTIONS,
+    )
+    actor_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False, index=True)
+    request_id = db.Column(db.String(32), nullable=False)
+    title = db.Column(db.String(100), nullable=False, default="")
+    message = db.Column(db.String(1000), nullable=False)
+    tts_text = db.Column(db.String(1000), nullable=False, default="")
+    ttl_minutes = db.Column(db.Integer, nullable=False, default=15)
+    target_device_ids = db.Column(db.JSON, nullable=False)
+    timezone = db.Column(db.String(128), nullable=False)
+    time_of_day = db.Column(db.String(8), nullable=False)
+    weekdays = db.Column(db.JSON, nullable=False)
+    end_date = db.Column(db.Date)
+    enabled = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    next_run_at = db.Column(db.DateTime, index=True)
+    last_run_at = db.Column(db.DateTime)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+
+
+class RemoteReminder(Base):
+    __tablename__ = "remote_reminders"
+    __table_args__ = (
+        db.UniqueConstraint("actor_id", "request_id", name="uq_remote_reminder_req"),
+        db.UniqueConstraint("schedule_id", "scheduled_for", name="uq_remote_reminder_occurrence"),
+        TABLE_OPTIONS,
+    )
+    actor_id = db.Column(db.String(32), db.ForeignKey("accounts.id"), nullable=False, index=True)
+    request_id = db.Column(db.String(32), nullable=False)
+    schedule_id = db.Column(
+        db.String(32), db.ForeignKey("remote_reminder_schedules.id", ondelete="SET NULL"), index=True
+    )
+    scheduled_for = db.Column(db.DateTime)
+    send_mode = db.Column(db.String(16), nullable=False, default="immediate")
+    title = db.Column(db.String(100), nullable=False, default="")
+    message = db.Column(db.String(1000), nullable=False)
+    tts_text = db.Column(db.String(1000), nullable=False, default="")
+    available_at = db.Column(db.DateTime, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+
+
+class RemoteReminderDelivery(Base):
+    __tablename__ = "remote_reminder_deliveries"
+    __table_args__ = (
+        db.UniqueConstraint("reminder_id", "device_id", name="uq_remote_reminder_delivery_target"),
+        db.Index(
+            "ix_remote_reminder_deliveries_queue",
+            "device_id",
+            "status",
+            "dispatched_at",
+            "updated_at",
+        ),
+        TABLE_OPTIONS,
+    )
+    reminder_id = db.Column(
+        db.String(32), db.ForeignKey("remote_reminders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    device_id = db.Column(db.String(32), db.ForeignKey("devices.id"), nullable=False, index=True)
+    mode = db.Column(db.String(10), nullable=False, default="rich")
+    settings_snapshot = db.Column(db.JSON, nullable=False)
+    operation_id = db.Column(db.String(32), db.ForeignKey("device_operations.id"), unique=True)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    reason = db.Column(db.String(1000), nullable=False, default="")
+    dispatched_at = db.Column(db.DateTime)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now)
 
 
 class DeviceOperation(Base):
