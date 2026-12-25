@@ -3,13 +3,40 @@
   min-width: 0;
 }
 .client-editor-nav {
+  position: relative;
   margin-bottom: 24px;
   border-bottom: 1px solid var(--line);
+}
+.client-editor-nav.fade-left::before,
+.client-editor-nav.fade-right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  width: 28px;
+  z-index: 2;
+  pointer-events: none;
+}
+.client-editor-nav.fade-left::before {
+  left: 0;
+  background: linear-gradient(to right, var(--canvas), transparent);
+}
+.client-editor-nav.fade-right::after {
+  right: 0;
+  background: linear-gradient(to left, var(--canvas), transparent);
 }
 .client-editor-menu {
   display: flex;
   gap: 24px;
   overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 28px;
+  padding-right: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.client-editor-menu::-webkit-scrollbar {
+  display: none;
 }
 .client-editor-menu button {
   position: relative;
@@ -24,6 +51,7 @@
   cursor: pointer;
   font-size: 14px;
   white-space: nowrap;
+  scroll-snap-align: center;
 }
 .client-editor-menu button:hover {
   color: var(--el-color-primary);
@@ -344,35 +372,83 @@
 }
 @media (max-width: 760px) {
   .client-editor-menu {
-    gap: 20px;
+    gap: 16px;
+  }
+  .client-editor-menu button {
+    min-height: 44px;
+    padding: 10px 2px;
+    font-size: 13px;
+    gap: 5px;
   }
   .client-editor-nav {
-    margin-bottom: 20px;
+    margin-bottom: 14px;
   }
   .client-page-title {
-    font-size: 18px;
+    font-size: 17px;
+    margin-bottom: 12px;
   }
-  .client-editor-actions {
-    gap: 8px;
+  .client-editor-main :is(input, textarea, select, .el-select, .el-button, .timeline-point) {
+    scroll-margin-block: 72px 136px;
   }
   .client-setting-row {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px 12px;
+    min-height: 48px;
+    padding: 10px 0;
   }
   .client-setting-row > label,
   .client-setting-row > .setting-label {
-    flex: 1 1 120px;
+    flex: 1 1 160px;
   }
   .client-setting-row .el-select,
   .client-setting-row .el-input,
   .client-setting-row .el-date-editor {
-    width: min(100%, 220px);
+    width: 100%;
+  }
+  .client-setting-row .el-input-number {
+    width: min(100%, 160px);
+  }
+  .client-setting-row:has(> .el-switch),
+  .client-setting-row:has(> .el-color-picker) {
+    flex-wrap: nowrap;
   }
   .client-component-row {
+    display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+  }
+  .client-component-row > .component-grip {
+    display: none;
+  }
+  .client-component-row > .component-name {
+    flex: 1 0 calc(100% - 60px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .client-component-row > .el-button {
+    min-height: 36px;
+    padding-inline: 12px;
   }
   .client-toolbar .grow {
     display: none;
+  }
+  .timeline-scroll {
+    height: 340px;
+  }
+}
+@media (pointer: coarse) {
+  .component-grip {
+    display: none;
+  }
+  .timeline-point:not(.selected) {
+    touch-action: pan-y;
+  }
+  .timeline-point.selected {
+    touch-action: none;
+  }
+  .timeline-resize {
+    height: 12px;
   }
 }

@@ -385,8 +385,8 @@ defineExpose({ focusIssue })
         @current-change="selectedRow = $event?.index ?? -1"
         @row-dblclick="open(mobileDay, $event.index)"
       >
-        <el-table-column type="index" label="序号" width="64" />
-        <el-table-column label="科目" min-width="150"
+        <el-table-column type="index" label="序号" width="48" />
+        <el-table-column label="科目" min-width="88"
           ><template #default="{ row }">
             <el-button
               link
@@ -399,11 +399,11 @@ defineExpose({ focusIssue })
             </p>
           </template></el-table-column
         >
-        <el-table-column label="开始时间" min-width="115"
-          ><template #default="{ row }">{{ row.course.startTime }}</template></el-table-column
+        <el-table-column label="开始时间" min-width="76"
+          ><template #default="{ row }"><span class="tabular-time">{{ row.course.startTime }}</span></template></el-table-column
         >
-        <el-table-column label="结束时间" min-width="115"
-          ><template #default="{ row }">{{ row.course.endTime }}</template></el-table-column
+        <el-table-column label="结束时间" min-width="76"
+          ><template #default="{ row }"><span class="tabular-time">{{ row.course.endTime }}</span></template></el-table-column
         >
         <template #empty
           ><el-empty :description="currentDay ? '暂无课程' : '请先添加星期'" :image-size="60"
@@ -562,3 +562,22 @@ defineExpose({ focusIssue })
     >
   </div>
 </template>
+
+<style scoped>
+.tabular-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.schedule-manager :deep(.el-table .el-button.is-link) {
+  height: auto;
+  padding: 2px 0;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .schedule-manager :deep(.el-table .cell) {
+    padding-inline: 4px;
+  }
+}
+</style>

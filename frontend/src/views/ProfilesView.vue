@@ -52,7 +52,7 @@ async function archive(resource: Resource) {
         v-model="q"
         placeholder="搜索课表名称"
         clearable
-        style="max-width: 260px"
+        class="list-search"
         @keyup.enter="filterChanged"
         @clear="filterChanged"
       /><el-switch v-model="archived" active-text="已归档" @change="filterChanged" />
@@ -90,3 +90,15 @@ async function archive(resource: Resource) {
     />
   </section>
 </template>
+
+<style scoped>
+.list-search {
+  max-width: 260px;
+}
+@media (max-width: 720px) {
+  .list-search {
+    width: 100%;
+    max-width: none;
+  }
+}
+</style>

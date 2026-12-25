@@ -30,7 +30,8 @@ input {
   width: 100%;
   max-width: 1900px;
   margin-inline: auto;
-  padding-inline: var(--workspace-gutter);
+  padding-left: max(var(--workspace-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--workspace-gutter), env(safe-area-inset-right));
 }
 .topbar-inner {
   display: grid;
@@ -299,6 +300,7 @@ h1 {
 }
 .login-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--surface);
@@ -576,22 +578,27 @@ h1 {
     gap: 8px;
   }
   .main {
-    padding-block: 25px;
+    padding-block: 16px calc(32px + env(safe-area-inset-bottom));
   }
-  .workspace-badge {
+  .workspace-badge--optional {
     display: none;
   }
+  .workspace-badge {
+    padding: 6px 12px;
+    flex-shrink: 0;
+  }
   h1 {
-    font-size: 25px;
+    font-size: 22px;
+    margin: 6px 0 4px;
   }
   .stats {
     gap: 8px;
   }
   .stat {
-    padding: 16px;
+    padding: 14px;
   }
   .stat-number {
-    font-size: 25px;
+    font-size: 24px;
   }
   .stat-number small {
     display: none;
@@ -600,7 +607,9 @@ h1 {
     grid-template-columns: 1fr;
   }
   .panel {
-    padding: 18px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: 10px;
   }
   .login-page {
     grid-template-columns: 1fr;
@@ -613,7 +622,8 @@ h1 {
     font-size: 20px;
   }
   .page-header {
-    margin-bottom: 22px;
+    margin-bottom: 16px;
+    gap: 12px;
   }
   .toolbar {
     gap: 8px;

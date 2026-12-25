@@ -247,54 +247,63 @@ function addPlugin() {
           >新增规则</el-button
         >
       </div>
-      <el-table
-        :data="config.windowInterceptionConfig.rules"
-        empty-text="暂无规则；发布空列表会清除设备现有规则。"
-      >
-        <el-table-column label="程序路径" min-width="240">
-          <template #default="{ row, $index }"
-            ><el-input
+      <div v-if="config.windowInterceptionConfig.rules.length" class="window-rules-list" role="list">
+        <div class="window-rules-head" aria-hidden="true">
+          <span>程序路径</span>
+          <span>窗口类名</span>
+          <span>标题包含</span>
+          <span>启用</span>
+          <span>操作</span>
+        </div>
+        <div
+          v-for="(row, $index) in config.windowInterceptionConfig.rules"
+          :key="$index"
+          class="window-rule-row"
+          role="listitem"
+        >
+          <div class="window-rule-field">
+            <span class="window-rule-label">程序路径</span>
+            <el-input
               v-model="row.exePath"
               :maxlength="32768"
               :aria-label="`第${$index + 1}条程序路径`"
               placeholder="C:/Apps/example.exe"
-          /></template>
-        </el-table-column>
-        <el-table-column label="窗口类名" min-width="180">
-          <template #default="{ row, $index }"
-            ><el-input
+            />
+          </div>
+          <div class="window-rule-field">
+            <span class="window-rule-label">窗口类名</span>
+            <el-input
               v-model="row.className"
               :maxlength="256"
               :aria-label="`第${$index + 1}条窗口类名`"
               placeholder="窗口类名（必填）"
-          /></template>
-        </el-table-column>
-        <el-table-column label="标题包含" min-width="180">
-          <template #default="{ row, $index }"
-            ><el-input
+            />
+          </div>
+          <div class="window-rule-field">
+            <span class="window-rule-label">标题包含</span>
+            <el-input
               v-model="row.titleContains"
               :maxlength="1000"
               :aria-label="`第${$index + 1}条标题条件`"
               placeholder="不限（可选）"
-          /></template>
-        </el-table-column>
-        <el-table-column label="启用" width="80">
-          <template #default="{ row, $index }"
-            ><el-switch v-model="row.enabled" :aria-label="`启用第${$index + 1}条规则`"
-          /></template>
-        </el-table-column>
-        <el-table-column label="操作" width="80">
-          <template #default="{ $index }"
-            ><el-button
+            />
+          </div>
+          <div class="window-rule-actions">
+            <label class="window-rule-toggle">
+              <span class="window-rule-label">启用</span>
+              <el-switch v-model="row.enabled" :aria-label="`启用第${$index + 1}条规则`" />
+            </label>
+            <el-button
               text
               type="danger"
               :aria-label="`删除第${$index + 1}条规则`"
               @click="config.windowInterceptionConfig.rules.splice($index, 1)"
               >删除</el-button
-            ></template
-          >
-        </el-table-column>
-      </el-table>
+            >
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="暂无规则；发布空列表会清除设备现有规则。" :image-size="60" />
       <p class="form-hint">
         程序路径与窗口类名必填。设备保存成功后重新应用规则，恢复不再匹配的本次隐藏窗口。窗口拦截仅支持
         Windows。
@@ -385,5 +394,71 @@ function addPlugin() {
 .plugin-add-form .el-input {
   flex: 1;
   min-width: 180px;
+}
+.window-rules-list {
+  display: grid;
+  gap: 0;
+}
+.window-rules-head,
+.window-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 130px;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.window-rules-head {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 60px 58px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.window-rule-label {
+  display: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.window-rule-field {
+  min-width: 0;
+}
+.window-rule-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.window-rule-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .window-rules-list {
+    gap: 12px;
+  }
+  .window-rules-head {
+    display: none;
+  }
+  .window-rule-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--subtle);
+  }
+  .window-rule-label {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .window-rule-toggle .window-rule-label {
+    margin-bottom: 0;
+  }
+  .window-rule-actions {
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
 }
 </style>

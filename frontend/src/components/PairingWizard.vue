@@ -195,3 +195,18 @@ const server = window.location.origin
     >
   </el-dialog>
 </template>
+
+<style scoped>
+@media (max-width: 720px) {
+  :deep(.el-steps--simple) {
+    padding: 10px 4px;
+  }
+  :deep(.el-steps--simple .el-step__title) {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  :deep(.el-steps--simple .el-step__arrow) {
+    margin-inline: 2px;
+  }
+}
+</style>

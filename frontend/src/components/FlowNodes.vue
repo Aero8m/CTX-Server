@@ -109,4 +109,13 @@ small {
   color: var(--el-text-color-secondary);
   font-size: 13px;
 }
+@media (max-width: 720px) {
+  .flow-node {
+    padding: 9px;
+  }
+  .flow-row .el-select {
+    flex: 1 1 calc(100% - 28px);
+    min-width: 0;
+  }
+}
 </style>

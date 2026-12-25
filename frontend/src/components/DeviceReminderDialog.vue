@@ -1017,5 +1017,9 @@ function currentDeviceDelivery(item: RemoteReminderView) {
   .two-col {
     grid-template-columns: minmax(0, 1fr);
   }
+  .summary-strip {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
 }
 </style>

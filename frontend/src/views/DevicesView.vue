@@ -245,19 +245,19 @@ async function deleteGroup(group: Group) {
           ><el-button type="primary" @click="pairing = true">连接教室</el-button>
         </div>
       </div>
-      <div class="toolbar">
+      <div class="toolbar devices-filter-bar">
         <el-input
           v-model="q"
           placeholder="搜索教室名称"
           clearable
-          style="max-width: 220px"
+          class="filter-search"
           @keyup.enter="filterChanged"
           @clear="filterChanged"
         /><el-select
           v-model="groupId"
           clearable
           placeholder="全部分组"
-          style="width: 180px"
+          class="filter-group"
           @change="filterChanged"
           ><el-option
             v-for="group in groups"
@@ -357,15 +357,35 @@ async function deleteGroup(group: Group) {
       /><el-button type="primary" :loading="groupBusy" @click="addGroup">添加</el-button>
     </div>
     <el-table :data="ownedGroups"
-      ><el-table-column prop="name" label="分组名称" /><el-table-column label="操作" width="190"
+      ><el-table-column prop="name" label="分组名称" min-width="110" /><el-table-column
+        label="操作"
+        width="148"
         ><template #default="{ row }"
-          ><el-button link type="primary" @click="target = { name: row.name, group_id: row.id }"
-            >共享</el-button
-          >
-          <el-button link @click="renameGroup(row)">重命名</el-button
-          ><el-button link type="danger" @click="deleteGroup(row)">删除</el-button></template
+          ><div class="table-actions">
+            <el-button link type="primary" @click="target = { name: row.name, group_id: row.id }"
+              >共享</el-button
+            >
+            <el-button link @click="renameGroup(row)">重命名</el-button
+            ><el-button link type="danger" @click="deleteGroup(row)">删除</el-button>
+          </div></template
         ></el-table-column
       ></el-table
     ></el-dialog
   >
 </template>
+
+<style scoped>
+.filter-search {
+  max-width: 220px;
+}
+.filter-group {
+  width: 180px;
+}
+@media (max-width: 720px) {
+  .filter-search,
+  .filter-group {
+    width: 100%;
+    max-width: none;
+  }
+}
+</style>

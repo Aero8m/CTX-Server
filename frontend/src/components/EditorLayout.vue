@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useSectionMotion } from '../useSectionMotion'
 import {
   Document,
@@ -21,14 +21,44 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{ save: [] }>()
+const menu = ref<HTMLElement>()
+const fadeLeft = ref(false)
+const fadeRight = ref(false)
+let menuObserver: ResizeObserver | undefined
+
+function updateMenuFade() {
+  const el = menu.value
+  if (!el) return
+  fadeLeft.value = el.scrollLeft > 4
+  fadeRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+}
+async function revealActive(instant = false) {
+  await nextTick()
+  const button = menu.value?.querySelector<HTMLElement>('button.active')
+  button?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', inline: 'center', block: 'nearest' })
+  updateMenuFade()
+}
 function shortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault()
     if (!props.disabled) emit('save')
   }
 }
-onMounted(() => window.addEventListener('keydown', shortcut))
-onUnmounted(() => window.removeEventListener('keydown', shortcut))
+watch(active, () => void revealActive(false))
+onMounted(() => {
+  window.addEventListener('keydown', shortcut)
+  window.addEventListener('resize', updateMenuFade)
+  if (typeof ResizeObserver !== 'undefined' && menu.value) {
+    menuObserver = new ResizeObserver(updateMenuFade)
+    menuObserver.observe(menu.value)
+  }
+  void revealActive(true)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', shortcut)
+  window.removeEventListener('resize', updateMenuFade)
+  menuObserver?.disconnect()
+})
 const icons: Record<string, typeof Document> = {
   document: Document,
   subjects: Reading,
@@ -50,8 +80,13 @@ useSectionMotion(content, active)
 <template>
   <div class="client-editor">
     <header class="client-editor-actions panel editor-toolbar"><slot name="footer" /></header>
-    <div class="client-editor-nav" role="navigation" :aria-label="`${title}分区`">
-      <div class="client-editor-menu">
+    <div
+      class="client-editor-nav"
+      :class="{ 'fade-left': fadeLeft, 'fade-right': fadeRight }"
+      role="navigation"
+      :aria-label="`${title}分区`"
+    >
+      <div ref="menu" class="client-editor-menu" @scroll.passive="updateMenuFade">
         <button
           v-for="item in items"
           :key="item.id"

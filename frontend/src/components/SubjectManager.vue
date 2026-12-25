@@ -140,7 +140,7 @@ defineExpose({ focusIssue, add })
       @current-change="selected = $event || undefined"
       @row-dblclick="open($event)"
     >
-      <el-table-column label="科目名称" min-width="150"
+      <el-table-column label="科目名称" min-width="96"
         ><template #default="{ row, $index }">
           <el-button
             link
@@ -160,11 +160,11 @@ defineExpose({ focusIssue, add })
           </p>
         </template></el-table-column
       >
-      <el-table-column prop="simplifiedName" label="简称" min-width="100" />
-      <el-table-column prop="teacher" label="教师" min-width="140" />
+      <el-table-column prop="simplifiedName" label="简称" min-width="64" />
+      <el-table-column prop="teacher" label="教师" min-width="96" />
       <template #empty><el-empty description="暂无科目" :image-size="60" /></template>
     </el-table>
-    <p class="form-hint">选择科目后编辑，或双击表格行。修改科目名称会同步更新课程和提醒。</p>
+    <p class="form-hint">点按科目名称或选择后编辑（桌面端也可双击行）。修改科目名称会同步更新课程和提醒。</p>
   </div>
   <el-dialog
     class="client-editor-dialog"
@@ -202,3 +202,18 @@ defineExpose({ focusIssue, add })
     >
   </el-dialog>
 </template>
+
+<style scoped>
+.subject-manager :deep(.el-table .el-button.is-link) {
+  height: auto;
+  padding: 2px 0;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .subject-manager :deep(.el-table .cell) {
+    padding-inline: 4px;
+  }
+}
+</style>

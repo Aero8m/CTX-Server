@@ -99,7 +99,7 @@ async function logout() {
                 <h1>{{ pageRoute.meta.title }}</h1>
                 <p>{{ pageRoute.meta.caption }}</p>
               </div>
-              <router-link to="/guide" class="workspace-badge">需要帮助？</router-link>
+              <router-link to="/guide" class="workspace-badge workspace-badge--optional">需要帮助？</router-link>
             </header>
             <component :is="Component" />
           </div>

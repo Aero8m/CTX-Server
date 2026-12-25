@@ -51,6 +51,7 @@ function issueFor(index: number) {
 
 <template>
   <div class="course-list">
+    <p class="form-hint course-scroll-hint">左右滑动可编辑全部时间与操作列</p>
     <el-table :data="courses" size="small" :data-testid="`${testIdPrefix}-table`">
       <el-table-column label="科目" min-width="170">
         <template #default="{ row, $index }">
@@ -146,8 +147,18 @@ function issueFor(index: number) {
 }
 .course-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
   margin-top: 10px;
+}
+.course-scroll-hint {
+  display: none;
+  margin: 0 0 6px;
+}
+@media (max-width: 720px) {
+  .course-scroll-hint {
+    display: block;
+  }
 }
 </style>

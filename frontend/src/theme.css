@@ -62,9 +62,18 @@ body {
   min-height: 100vh;
 }
 .shell .topbar {
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  backdrop-filter: blur(24px) saturate(140%);
+  background: transparent;
   color: var(--el-text-color-regular);
+}
+.shell .topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  pointer-events: none;
 }
 .primary-nav a.active {
   position: relative;

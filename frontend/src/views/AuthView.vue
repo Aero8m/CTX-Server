@@ -142,3 +142,20 @@ onMounted(async () => {
     </section>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 720px) {
+  .login-form {
+    padding-block: 28px;
+  }
+  .captcha-row {
+    flex-wrap: wrap;
+  }
+  .captcha-row .el-input {
+    flex: 1 1 140px;
+  }
+  .captcha-row img {
+    flex-shrink: 0;
+  }
+}
+</style>

@@ -129,7 +129,7 @@ async function save() {
 </template>
 <style scoped>
 .share-form {
-  max-height: 60vh;
+  max-height: calc(100dvh - 200px);
   overflow-y: auto;
   padding-right: 10px;
   overflow-wrap: anywhere;
@@ -152,7 +152,9 @@ async function save() {
 }
 .share-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
   margin-top: 10px;
 }
 .share-footer span {

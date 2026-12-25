@@ -189,7 +189,7 @@ onMounted(() => void loadCatalog())
               />
             </svg>
           </div>
-          <div>
+          <div class="market-detail-meta">
             <h2>{{ detail.name }}</h2>
             <p class="muted">{{ detail.author }} · {{ detail.plugin_id }} · 插件 API v{{ detail.api_version }}</p>
           </div>
@@ -200,11 +200,11 @@ onMounted(() => void loadCatalog())
           <pre class="market-permissions">{{ JSON.stringify(detail.permissions, null, 2) }}</pre>
         </details>
         <el-table :data="detail.releases">
-          <el-table-column prop="version" label="版本" min-width="130" />
-          <el-table-column label="大小" min-width="100">
+          <el-table-column prop="version" label="版本" min-width="96" />
+          <el-table-column label="大小" min-width="78">
             <template #default="{ row }">{{ (row.size / 1024).toFixed(1) }} KiB</template>
           </el-table-column>
-          <el-table-column label="下载" min-width="115">
+          <el-table-column label="下载" min-width="92">
             <template #default="{ row }">
               <a :href="row.download_path" download class="market-link">下载插件包</a>
             </template>
@@ -297,9 +297,21 @@ onMounted(() => void loadCatalog())
             >
           </div>
           <p v-if="submissionsError" role="alert">插件记录加载失败。请刷新重试。</p>
-          <el-table :data="submissions?.items ?? []" v-loading="submissionsBusy" empty-text="暂未发布插件">
-            <el-table-column label="插件" min-width="210">
-              <template #default="{ row }">
+          <div v-loading="submissionsBusy" class="market-submissions">
+            <template v-if="submissions?.items.length">
+              <div class="market-submissions-head" :class="{ 'is-admin': isAdmin }" aria-hidden="true">
+                <span>插件</span>
+                <span v-if="isAdmin">发布者</span>
+                <span>GitHub Release</span>
+                <span>状态</span>
+                <span>操作</span>
+              </div>
+              <article
+                v-for="row in submissions.items"
+                :key="row.id"
+                class="market-submission-row"
+                :class="{ 'is-admin': isAdmin }"
+              >
                 <div class="market-table-plugin">
                   <div class="market-icon market-icon-sm" aria-hidden="true">
                     <img
@@ -315,7 +327,7 @@ onMounted(() => void loadCatalog())
                       />
                     </svg>
                   </div>
-                  <div>
+                  <div class="market-detail-meta">
                     <router-link
                       v-if="row.status === 'approved'"
                       :to="'/plugins/' + encodeURIComponent(row.plugin_id)"
@@ -326,65 +338,67 @@ onMounted(() => void loadCatalog())
                     <div class="muted">{{ row.plugin_id }} · {{ row.version }}</div>
                   </div>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column v-if="isAdmin" label="发布者" min-width="110">
-              <template #default="{ row }">
-                {{ row.owner_username || '—' }}
-              </template>
-            </el-table-column>
-            <el-table-column label="GitHub Release" min-width="210">
-              <template #default="{ row }">
-                <a :href="row.release_url" target="_blank" rel="noopener noreferrer">
-                  {{ row.repository }}
-                </a>
-                <div class="muted">{{ row.asset }}</div>
-                <details>
-                  <summary>权限与摘要</summary>
-                  <p class="market-digest">
-                    SHA-256 <code>{{ row.sha256 }}</code>
-                  </p>
-                  <pre class="market-permissions">{{ JSON.stringify(row.permissions, null, 2) }}</pre>
-                </details>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" min-width="140">
-              <template #default="{ row }">
-                {{ statusLabels[row.status] ?? row.status }}
-                <span v-if="row.reason" class="muted"> · {{ row.reason }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" min-width="150">
-              <template #default="{ row }">
-                <el-button
-                  v-if="row.status === 'approved'"
-                  type="danger"
-                  link
-                  :loading="actingId === row.id"
-                  :disabled="submissionsBusy || Boolean(actingId)"
-                  @click="unlistPlugin(row)"
-                  >下架</el-button
-                >
-                <el-button
-                  v-else
-                  type="primary"
-                  link
-                  :loading="actingId === row.id"
-                  :disabled="submissionsBusy || Boolean(actingId)"
-                  @click="publishPlugin(row)"
-                  >重新上架</el-button
-                >
-                <el-button
-                  type="danger"
-                  link
-                  :loading="actingId === row.id"
-                  :disabled="submissionsBusy || Boolean(actingId)"
-                  @click="deletePlugin(row)"
-                  >删除</el-button
-                >
-              </template>
-            </el-table-column>
-          </el-table>
+                <div v-if="isAdmin" class="market-sub-cell">
+                  <span class="market-sub-label">发布者</span>
+                  <span>{{ row.owner_username || '—' }}</span>
+                </div>
+                <div class="market-sub-cell">
+                  <span class="market-sub-label">GitHub Release</span>
+                  <div class="market-detail-meta">
+                    <a :href="row.release_url" target="_blank" rel="noopener noreferrer">
+                      {{ row.repository }}
+                    </a>
+                    <div class="muted">{{ row.asset }}</div>
+                    <details>
+                      <summary>权限与摘要</summary>
+                      <p class="market-digest">
+                        SHA-256 <code>{{ row.sha256 }}</code>
+                      </p>
+                      <pre class="market-permissions">{{ JSON.stringify(row.permissions, null, 2) }}</pre>
+                    </details>
+                  </div>
+                </div>
+                <div class="market-sub-cell">
+                  <span class="market-sub-label">状态</span>
+                  <div>
+                    <el-tag :type="row.status === 'approved' ? 'success' : 'info'" size="small">
+                      {{ statusLabels[row.status] ?? row.status }}
+                    </el-tag>
+                    <span v-if="row.reason" class="muted"> · {{ row.reason }}</span>
+                  </div>
+                </div>
+                <div class="market-sub-actions">
+                  <el-button
+                    v-if="row.status === 'approved'"
+                    type="danger"
+                    link
+                    :loading="actingId === row.id"
+                    :disabled="submissionsBusy || Boolean(actingId)"
+                    @click="unlistPlugin(row)"
+                    >下架</el-button
+                  >
+                  <el-button
+                    v-else
+                    type="primary"
+                    link
+                    :loading="actingId === row.id"
+                    :disabled="submissionsBusy || Boolean(actingId)"
+                    @click="publishPlugin(row)"
+                    >重新上架</el-button
+                  >
+                  <el-button
+                    type="danger"
+                    link
+                    :loading="actingId === row.id"
+                    :disabled="submissionsBusy || Boolean(actingId)"
+                    @click="deletePlugin(row)"
+                    >删除</el-button
+                  >
+                </div>
+              </article>
+            </template>
+            <el-empty v-else-if="!submissionsBusy && !submissionsError" description="暂未发布插件" :image-size="60" />
+          </div>
           <el-pagination
             v-if="submissions && submissions.total > submissions.page_size"
             layout="prev, pager, next"
@@ -522,5 +536,72 @@ onMounted(() => void loadCatalog())
 }
 .market-submission-heading {
   margin-top: 1.5rem;
+}
+.market-detail-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-submissions {
+  display: grid;
+}
+.market-submissions-head,
+.market-submission-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.8fr) 128px;
+  gap: 10px 14px;
+  align-items: start;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--el-border-color-light);
+  font-size: 13px;
+}
+.market-submissions-head.is-admin,
+.market-submission-row.is-admin {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.8fr) 128px;
+}
+.market-submissions-head {
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.market-sub-label {
+  display: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.market-sub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .market-submissions {
+    gap: 12px;
+  }
+  .market-submissions-head {
+    display: none;
+  }
+  .market-submission-row,
+  .market-submission-row.is-admin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--subtle);
+  }
+  .market-sub-cell {
+    display: grid;
+    gap: 4px;
+  }
+  .market-sub-label {
+    display: block;
+  }
+  .market-sub-actions {
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .market-submission .el-button {
+    width: 100%;
+  }
 }
 </style>

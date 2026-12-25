@@ -290,7 +290,7 @@ async function confirmPublish() {
               :value="item.id" /></el-select
         ></el-form-item>
         <el-form-item v-if="profileId" label="设备上的自动化与提醒">
-          <el-radio-group v-model="rulesMode">
+          <el-radio-group v-model="rulesMode" class="publish-rules-mode">
             <el-radio value="preserve">保留设备规则</el-radio>
             <el-radio value="replace">用档案规则全部替换</el-radio>
             <el-radio value="clear">清空设备规则</el-radio>
@@ -389,3 +389,14 @@ async function confirmPublish() {
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (max-width: 720px) {
+  .publish-rules-mode {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+</style>

@@ -15,30 +15,226 @@
   }
 }
 @media (max-width: 720px) {
+  /* Native app-like compact chrome: slim sticky topbar + single-row fixed bottom tab bar. */
+  .shell {
+    --topbar-sticky-height: calc(50px + env(safe-area-inset-top));
+    --mobile-tabbar-height: 58px;
+  }
+  .shell .topbar {
+    position: sticky;
+    top: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .shell .topbar-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'brand account';
+    min-height: 49px;
+    padding-block: 5px;
+    gap: 8px;
+  }
   .topbar .brand {
     font-size: 15px;
+    gap: 7px;
+  }
+  .topbar .brand-icon {
+    width: 28px;
+    height: 28px;
   }
   .topbar-account {
     font-size: 12px;
+    gap: 2px;
   }
-  .topbar-account a {
-    padding-inline: 6px;
+  .topbar-account a,
+  .topbar-account .el-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding-inline: 7px;
+    border-radius: 10px;
   }
   .topbar-username {
-    max-width: min(22vw, 8rem);
+    max-width: min(22vw, 7rem);
   }
-  .primary-nav {
+  .shell .primary-nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+    padding: 4px max(2px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom))
+      max(2px, env(safe-area-inset-right));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -2px 14px rgb(0 0 0 / 6%);
   }
-  .primary-nav a {
+  .shell .primary-nav a {
+    flex-direction: column;
     justify-content: center;
-    padding-inline: 4px;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 49px;
+    padding: 4px 1px;
+    border-radius: 10px;
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .shell .primary-nav a .el-icon {
+    font-size: 19px;
+    padding: 2px 8px;
+    box-sizing: content-box;
+    border-radius: 999px;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+  .shell .primary-nav a.active {
+    background: transparent;
+    color: var(--el-color-primary);
+    font-weight: 600;
+  }
+  .shell .primary-nav a.active .el-icon {
+    background: var(--tint);
+  }
+  .shell .primary-nav a.active::after {
+    display: none;
+  }
+  .shell .main {
+    padding-bottom: calc(var(--mobile-tabbar-height) + 20px + env(safe-area-inset-bottom));
+  }
+  .shell .main:has(.client-editor) {
+    padding-bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom));
+  }
+  .shell .eyebrow {
+    font-size: 9.5px;
+    letter-spacing: 1.4px;
+  }
+  .shell .page-header p {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* Touch ergonomics and preventing iOS Safari input focus zoom. */
+  a,
+  button,
+  summary,
+  .el-button,
+  .el-switch,
+  .el-checkbox,
+  .el-radio {
+    touch-action: manipulation;
+  }
+  .el-input__inner,
+  .el-textarea__inner,
+  .el-select__input,
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Shared mobile section layout. */
+  .section-title {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  /* Modals, alerts, toasts, and pickers must fit within narrow screens. */
+  .el-dialog {
+    max-width: calc(100vw - 16px);
+    margin: 12px auto !important;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .el-dialog__header {
+    padding-bottom: 12px;
+  }
+  .el-dialog__body {
+    max-height: calc(100dvh - 170px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .el-dialog__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+  }
+  .el-message-box {
+    width: min(420px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .el-message-box__btns {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .el-message {
+    min-width: 0;
+    max-width: calc(100vw - 24px);
+    top: max(12px, env(safe-area-inset-top)) !important;
+  }
+  .el-picker__popper.el-popper,
+  .el-select__popper.el-popper,
+  .el-popover.el-popper {
+    max-width: calc(100vw - 16px);
+  }
+  .el-date-picker {
+    max-width: calc(100vw - 20px);
+  }
+  .el-date-picker .el-picker-panel__body {
+    overflow-x: auto;
+  }
+  .el-time-panel {
+    max-width: calc(100vw - 20px);
+  }
+  .el-tabs__item {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  /* Compact tables & wrapping pagination. */
+  .el-table {
     font-size: 12px;
   }
+  .el-table .cell {
+    padding-inline: 6px;
+    line-height: 1.45;
+  }
+  .el-table th.el-table__cell {
+    height: 38px;
+  }
+  .el-table td.el-table__cell {
+    height: auto;
+    padding-block: 10px;
+  }
+  .el-table__body-wrapper,
+  .el-scrollbar__wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+  .el-pagination {
+    justify-content: center;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    margin-top: 16px;
+  }
+  .el-pagination .el-pager li {
+    min-width: 28px;
+    height: 28px;
+    line-height: 28px;
+  }
+
   .profile-dialog .el-dialog__body {
-    max-height: 72vh;
+    max-height: 72dvh;
   }
   .profile-editor-grid,
   .profile-rule-grid {
@@ -46,5 +242,27 @@
   }
   .profile-resource-row {
     align-items: stretch;
+  }
+}
+/* Allow tiny screens (<360px) to scroll the single-row tab bar without clipping labels. */
+@media (max-width: 359px) {
+  .shell .primary-nav {
+    grid-template-columns: repeat(7, minmax(52px, 1fr));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .shell .primary-nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Unpin bottom chrome in short landscape viewports or when keyboard shrinks height drastically. */
+@media (max-width: 720px) and (max-height: 500px) {
+  .shell .primary-nav {
+    position: static;
+    margin-top: 12px;
+  }
+  .shell .main,
+  .shell .main:has(.client-editor) {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }

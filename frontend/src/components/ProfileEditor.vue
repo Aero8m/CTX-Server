@@ -665,7 +665,7 @@ defineExpose({ focusIssue })
                 v-model="rule.name"
                 maxlength="100"
                 placeholder="规则名称"
-                style="max-width: 220px"
+                class="rule-name-input"
                 @change="changed"
               />
               <span class="grow"></span>
@@ -872,12 +872,19 @@ defineExpose({ focusIssue })
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.rule-name-input {
+  max-width: 220px;
+}
 @media (max-width: 850px) {
   .automation-layout {
     grid-template-columns: 1fr;
   }
   .rule-nav {
     max-height: 150px;
+  }
+  .rule-name-input {
+    max-width: none;
+    flex: 1 1 160px;
   }
 }
 </style>

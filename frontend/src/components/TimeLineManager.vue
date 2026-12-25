@@ -226,6 +226,11 @@ function styleFor(index: number) {
 }
 function startDrag(event: PointerEvent, index: number) {
   if (event.button !== 0) return
+  // On touch screens, require tapping a slot to select it first so vertical scrolling stays smooth.
+  if (event.pointerType === 'touch' && selected.value !== index) {
+    select(index)
+    return
+  }
   select(index)
   const value = points.value[index]!,
     from = timeToSeconds(value.startTime),
@@ -361,7 +366,7 @@ defineExpose({ focusIssue })
               </button>
             </div>
           </div>
-          <p class="form-hint">拖动调整位置，拖动上下边缘调整起止时间；每次吸附 5 分钟。</p>
+          <p class="form-hint">拖动调整位置，拖动上下边缘调整起止时间；每次吸附 5 分钟。触屏可先点选时段再拖动，或用下方表单编辑。</p>
         </section>
         <section class="panel client-card timeline-inspector">
           <h3>编辑时段</h3>
