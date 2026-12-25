@@ -116,21 +116,8 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_index("ix_remote_reminder_deliveries_queue", table_name="remote_reminder_deliveries")
-    op.drop_index("ix_remote_reminder_deliveries_device_id", table_name="remote_reminder_deliveries")
-    op.drop_index("ix_remote_reminder_deliveries_reminder_id", table_name="remote_reminder_deliveries")
     op.drop_table("remote_reminder_deliveries")
-
-    op.drop_index("ix_remote_reminders_expires_at", table_name="remote_reminders")
-    op.drop_index("ix_remote_reminders_available_at", table_name="remote_reminders")
-    op.drop_index("ix_remote_reminders_schedule_id", table_name="remote_reminders")
-    op.drop_index("ix_remote_reminders_actor_id", table_name="remote_reminders")
     op.drop_table("remote_reminders")
-
-    op.drop_index("ix_remote_reminder_schedules_next_run_at", table_name="remote_reminder_schedules")
-    op.drop_index("ix_remote_reminder_schedules_enabled", table_name="remote_reminder_schedules")
-    op.drop_index("ix_remote_reminder_schedules_actor_id", table_name="remote_reminder_schedules")
     op.drop_table("remote_reminder_schedules")
-
     op.drop_table("device_reminder_settings")
     op.drop_column("accounts", "reminder_preferences")
