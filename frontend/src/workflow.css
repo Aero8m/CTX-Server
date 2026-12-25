@@ -529,10 +529,6 @@ details .code-block {
   .wizard-footer .text-link {
     font-size: 12px;
   }
-  .el-dialog {
-    padding: 18px;
-    margin-top: 6vh;
-  }
   .el-dialog .el-step.is-simple .el-step__head {
     display: none;
   }

@@ -18,7 +18,7 @@
   /* Native app-like compact chrome: slim sticky topbar + single-row fixed bottom tab bar. */
   .shell {
     --topbar-sticky-height: calc(50px + env(safe-area-inset-top));
-    --mobile-tabbar-height: 58px;
+    --mobile-tabbar-height: 60px;
   }
   .shell .topbar {
     position: sticky;
@@ -62,48 +62,111 @@
     inset: auto 0 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0;
-    padding: 4px max(2px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom))
-      max(2px, env(safe-area-inset-right));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 4px max(6px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-right));
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     backdrop-filter: blur(22px) saturate(160%);
     -webkit-backdrop-filter: blur(22px) saturate(160%);
     border-top: 1px solid var(--line);
     box-shadow: 0 -2px 14px rgb(0 0 0 / 6%);
   }
-  .shell .primary-nav a {
+  .shell .primary-nav a,
+  .shell .primary-nav .nav-more-btn {
+    display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
-    min-height: 49px;
-    padding: 4px 1px;
+    min-height: 51px;
+    padding: 4px 2px;
+    border: 0;
     border-radius: 10px;
-    font-size: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
     line-height: 1.2;
-    letter-spacing: -0.02em;
+    white-space: nowrap;
+    cursor: pointer;
   }
-  .shell .primary-nav a .el-icon {
-    font-size: 19px;
-    padding: 2px 8px;
+  .shell .primary-nav a .el-icon,
+  .shell .primary-nav .nav-more-btn .el-icon {
+    font-size: 20px;
+    padding: 2px 12px;
     box-sizing: content-box;
     border-radius: 999px;
     transition:
       background-color 180ms ease,
       color 180ms ease;
   }
-  .shell .primary-nav a.active {
+  .shell .primary-nav a.active,
+  .shell .primary-nav .nav-more-btn.active {
     background: transparent;
     color: var(--el-color-primary);
     font-weight: 600;
   }
-  .shell .primary-nav a.active .el-icon {
+  .shell .primary-nav a.active .el-icon,
+  .shell .primary-nav .nav-more-btn.active .el-icon {
     background: var(--tint);
   }
   .shell .primary-nav a.active::after {
     display: none;
+  }
+  .more-sheet-list {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+  .more-sheet-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--subtle);
+    color: var(--el-text-color-primary);
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease;
+  }
+  .more-sheet-item.active {
+    border-color: var(--el-color-primary-light-5);
+    background: var(--tint);
+    color: var(--el-color-primary);
+  }
+  .more-sheet-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--el-color-primary);
+    font-size: 19px;
+  }
+  .more-sheet-text {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .more-sheet-text strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .more-sheet-text small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .more-sheet-arrow {
+    flex-shrink: 0;
+    color: var(--muted);
   }
   .shell .main {
     padding-bottom: calc(var(--mobile-tabbar-height) + 20px + env(safe-area-inset-bottom));
@@ -145,34 +208,90 @@
     row-gap: 10px;
   }
 
-  /* Modals, alerts, toasts, and pickers must fit within narrow screens. */
+  /* Bottom-sheet dialogs on mobile: use full screen width with zero wasted side margins. */
+  .el-overlay-dialog {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+  }
   .el-dialog {
-    max-width: calc(100vw - 16px);
-    margin: 12px auto !important;
-    border-radius: 12px;
-    padding: 16px;
+    --el-dialog-width: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: 100%;
+    max-height: min(90dvh, calc(100dvh - max(20px, env(safe-area-inset-top))));
+    margin: 0 !important;
+    padding: 0;
+    border-radius: 16px 16px 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    overflow: hidden;
+  }
+  .el-dialog::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+    pointer-events: none;
+    z-index: 2;
   }
   .el-dialog__header {
-    padding-bottom: 12px;
+    flex-shrink: 0;
+    padding: 18px 46px 10px max(16px, env(safe-area-inset-left));
+    margin: 0;
+  }
+  .el-dialog__headerbtn {
+    top: 8px;
+    right: max(4px, env(safe-area-inset-right));
+    width: 40px;
+    height: 40px;
   }
   .el-dialog__body {
-    max-height: calc(100dvh - 170px);
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0 max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
   .el-dialog__footer {
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 12px;
+    padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .el-dialog__footer .el-button {
+    min-height: 38px;
+    margin-left: 0;
+  }
+  .el-dialog .el-steps {
+    margin-bottom: 12px;
+  }
+  .el-dialog .el-form-item {
+    margin-bottom: 12px;
+  }
+  .el-dialog .el-form-item:last-child {
+    margin-bottom: 0;
   }
   .el-message-box {
-    width: min(420px, calc(100vw - 24px));
+    width: min(360px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
     padding: 16px;
-    border-radius: 12px;
+    border-radius: 14px;
   }
   .el-message-box__btns {
     flex-wrap: wrap;
@@ -234,7 +353,7 @@
   }
 
   .profile-dialog .el-dialog__body {
-    max-height: 72dvh;
+    max-height: none;
   }
   .profile-editor-grid,
   .profile-rule-grid {
@@ -242,17 +361,6 @@
   }
   .profile-resource-row {
     align-items: stretch;
-  }
-}
-/* Allow tiny screens (<360px) to scroll the single-row tab bar without clipping labels. */
-@media (max-width: 359px) {
-  .shell .primary-nav {
-    grid-template-columns: repeat(7, minmax(52px, 1fr));
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .shell .primary-nav::-webkit-scrollbar {
-    display: none;
   }
 }
 /* Unpin bottom chrome in short landscape viewports or when keyboard shrinks height drastically. */
@@ -264,5 +372,15 @@
   .shell .main,
   .shell .main:has(.client-editor) {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .el-dialog {
+    max-height: calc(100dvh - 12px);
+  }
+  .el-dialog__header {
+    padding-top: 14px;
+    padding-bottom: 6px;
+  }
+  .el-dialog__footer {
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom));
   }
 }

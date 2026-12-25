@@ -1020,6 +1020,12 @@ function currentDeviceDelivery(item: RemoteReminderView) {
   .summary-strip {
     flex-wrap: wrap;
     gap: 6px 10px;
+    padding: 8px 10px;
+  }
+  .schedule-box,
+  .preview-summary,
+  .list-card {
+    padding: 10px;
   }
 }
 </style>

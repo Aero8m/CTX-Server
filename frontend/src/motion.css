@@ -169,6 +169,22 @@ details[open] > :not(summary) {
     transform: translateY(0) scale(1);
   }
 }
+@keyframes sheet-arrive {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 720px) {
+  .dialog-fade-enter-active .el-dialog {
+    animation: sheet-arrive 260ms var(--motion-ease);
+  }
+  .dialog-fade-leave-active .el-dialog {
+    animation: sheet-arrive 180ms ease reverse;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -160,4 +160,15 @@ async function save() {
 .share-footer span {
   margin-right: auto;
 }
+@media (max-width: 720px) {
+  .share-form {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .share-footer {
+    width: 100%;
+    margin-top: 0;
+  }
+}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Monitor,
@@ -10,6 +11,8 @@ import {
   Grid,
   User,
   SwitchButton,
+  MoreFilled,
+  ArrowRight,
 } from '@element-plus/icons-vue'
 import AppearancePanel from './components/AppearancePanel.vue'
 import { useConsoleTheme } from './theme'
@@ -20,14 +23,35 @@ const auth = useAuth(),
   router = useRouter()
 useConsoleTheme(auth)
 const links = [
-  { path: '/home', label: '工作台', icon: House },
-  { path: '/profiles', label: '我的课表', icon: Calendar },
-  { path: '/display', label: '我的配置', icon: Setting },
-  { path: '/devices', label: '教室设备', icon: Monitor },
-  { path: '/releases', label: '发布记录', icon: Upload },
-  { path: '/plugins', label: '插件市场', icon: Grid },
-  { path: '/guide', label: '使用帮助', icon: Reading },
+  { path: '/home', label: '工作台', shortLabel: '工作台', desc: '', icon: House },
+  { path: '/profiles', label: '我的课表', shortLabel: '课表', desc: '', icon: Calendar },
+  { path: '/display', label: '我的配置', shortLabel: '配置', desc: '', icon: Setting },
+  { path: '/devices', label: '教室设备', shortLabel: '教室', desc: '', icon: Monitor },
+  { path: '/releases', label: '发布记录', shortLabel: '发布', desc: '查看每次更新送达哪些教室', icon: Upload },
+  { path: '/plugins', label: '插件市场', shortLabel: '插件', desc: '浏览和下载插件', icon: Grid },
+  { path: '/guide', label: '使用帮助', shortLabel: '帮助', desc: '按正在做的事情查找答案', icon: Reading },
 ]
+const primaryLinks = links.slice(0, 4)
+const moreLinks = links.slice(4)
+const moreOpen = ref(false)
+const mobileQuery = typeof window !== 'undefined' ? window.matchMedia('(max-width: 720px)') : null
+const isMobile = ref(mobileQuery?.matches ?? false)
+function syncMobile(event?: MediaQueryListEvent) {
+  isMobile.value = event ? event.matches : (mobileQuery?.matches ?? false)
+  if (!isMobile.value) moreOpen.value = false
+}
+onMounted(() => mobileQuery?.addEventListener('change', syncMobile))
+onUnmounted(() => mobileQuery?.removeEventListener('change', syncMobile))
+watch(
+  () => route.path,
+  () => {
+    moreOpen.value = false
+  },
+)
+const isLinkActive = (path: string) =>
+  route.path.startsWith(path) || (path === '/releases' && route.path === '/publish')
+const isMoreActive = computed(() => moreLinks.some((link) => isLinkActive(link.path)))
+const visibleNavLinks = computed(() => (isMobile.value ? primaryLinks : links))
 async function logout() {
   if (route.path !== '/home') {
     const failure = await router.push('/home')
@@ -68,16 +92,25 @@ async function logout() {
         </router-link>
         <nav class="primary-nav" aria-label="主要导航">
           <router-link
-            v-for="link in links"
+            v-for="link in visibleNavLinks"
             :key="link.path"
             :to="link.path"
-            :class="{
-              active:
-                route.path.startsWith(link.path) || (link.path === '/releases' && route.path === '/publish'),
-            }"
+            :aria-label="isMobile ? link.label : undefined"
+            :class="{ active: isLinkActive(link.path) }"
           >
-            <el-icon><component :is="link.icon" /></el-icon>{{ link.label }}
+            <el-icon><component :is="link.icon" /></el-icon>{{ isMobile ? link.shortLabel : link.label }}
           </router-link>
+          <button
+            v-if="isMobile"
+            type="button"
+            class="nav-more-btn"
+            :class="{ active: isMoreActive || moreOpen }"
+            aria-haspopup="dialog"
+            :aria-expanded="moreOpen"
+            @click="moreOpen = true"
+          >
+            <el-icon><MoreFilled /></el-icon>更多
+          </button>
         </nav>
         <div class="topbar-account">
           <AppearancePanel :key="auth.account.id" :account="auth.account" />
@@ -89,6 +122,25 @@ async function logout() {
         </div>
       </div>
     </header>
+    <el-dialog v-if="isMobile" v-model="moreOpen" title="更多功能" append-to-body>
+      <nav class="more-sheet-list" aria-label="更多导航">
+        <router-link
+          v-for="link in moreLinks"
+          :key="link.path"
+          :to="link.path"
+          class="more-sheet-item"
+          :class="{ active: isLinkActive(link.path) }"
+          @click="moreOpen = false"
+        >
+          <span class="more-sheet-icon"><el-icon><component :is="link.icon" /></el-icon></span>
+          <span class="more-sheet-text">
+            <strong>{{ link.label }}</strong>
+            <small>{{ link.desc }}</small>
+          </span>
+          <el-icon class="more-sheet-arrow"><ArrowRight /></el-icon>
+        </router-link>
+      </nav>
+    </el-dialog>
     <main class="main">
       <router-view v-slot="{ Component, route: pageRoute }">
         <Transition name="page" mode="out-in" appear>

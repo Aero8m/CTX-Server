@@ -804,9 +804,15 @@ test('keeps display and help in primary navigation, restores route motion and re
   })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(navigation.getByRole('link', { name: '我的配置', exact: true })).toBeVisible()
-  await expect(navigation.getByRole('link', { name: '使用帮助', exact: true })).toBeVisible()
+  const moreButton = navigation.getByRole('button', { name: '更多', exact: true })
+  await expect(moreButton).toBeVisible()
   await assertNoOverflow(page)
-  await navigation.getByRole('link', { name: '使用帮助', exact: true }).click()
+  await moreButton.click()
+  const moreSheet = page.getByRole('dialog', { name: '更多功能', exact: true })
+  await expect(moreSheet.getByRole('link', { name: /发布记录/ })).toBeVisible()
+  await expect(moreSheet.getByRole('link', { name: /插件市场/ })).toBeVisible()
+  await expect(moreSheet.getByRole('link', { name: /使用帮助/ })).toBeVisible()
+  await moreSheet.getByRole('link', { name: /使用帮助/ }).click()
   await expect(page.getByRole('heading', { name: '使用帮助', exact: true })).toBeVisible()
   await page.screenshot({
     path: '../.cache/screenshots/navigation-mobile.png',
